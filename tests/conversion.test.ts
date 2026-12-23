@@ -303,6 +303,18 @@ test("ranges across a year boundary agree in day-first and month-first settings"
       instants: overnight,
     },
     {
+      text: "December 31 at 11pm to 1am UTC on January 1, 2028",
+      instants: overnight,
+    },
+    {
+      text: "December 31 - 11pm UTC to January 1, 2028 1am UTC",
+      instants: overnight,
+    },
+    {
+      text: "December 31 at 11 to January 1, 2028 1am UTC",
+      instants: ["2027-12-31T11:00:00Z", "2028-01-01T01:00:00Z"],
+    },
+    {
       text: "December 31 at midnight UTC to January 1, 2028 1am UTC",
       instants: ["2027-12-31T00:00:00Z", "2028-01-01T01:00:00Z"],
     },
@@ -310,7 +322,7 @@ test("ranges across a year boundary agree in day-first and month-first settings"
       text: "December 28 at 11pm UTC to January 12, 2028 1am UTC",
       instants: ["2027-12-28T23:00:00Z", "2028-01-12T01:00:00Z"],
     },
-    // Neither endpoint crosses here; the stated year applies to both.
+    // This range stays within one year; the stated year applies to both.
     {
       text: "December 30 at 11pm UTC to December 31, 2028 1am UTC",
       instants: ["2028-12-30T23:00:00Z", "2028-12-31T01:00:00Z"],
@@ -333,29 +345,80 @@ test("ranges across a year boundary agree in day-first and month-first settings"
         expect(warnings).toEqual([]);
       }
 });
-test("day-first leap day ranges inherit the later stated year", () => {
+test("29 February takes a leap year before a range supplies its stated year", () => {
   for (const dateOrder of ["dmy", "mdy"] as const)
-    expect(
-      convert("February 29 at 11pm UTC to March 1, 2028 1am UTC", {
-        ...options,
-        dateOrder,
-        referenceDate: "2024-01-01",
-      }).results.map((r) => r.instant),
-    ).toEqual(["2028-02-29T23:00:00Z", "2028-03-01T01:00:00Z"]);
-});
-test("day-first two-digit dates are days only beside a clock or complete range end", () => {
-  const dayFirst: ConversionOptions = {
+    for (const referenceDate of ["2024-01-01", "2026-04-06", "2030-12-31"]) {
+      const leap = { ...options, dateOrder, referenceDate };
+      for (const text of [
+        "February 29 at 11pm UTC to March 1, 2028 1am UTC",
+        "Feb 29 11pm UTC to March 1, 2028 1am UTC",
+        "29 February at 11pm UTC to 1 March 2028 1am UTC",
+      ])
+        expect(convert(text, leap).results.map((r) => r.instant)).toEqual([
+          "2028-02-29T23:00:00Z",
+          "2028-03-01T01:00:00Z",
+        ]);
+      expect(convert("February 29, 2027 at 3pm UTC", leap).results).toEqual([]);
+    }
+  const [result] = convert("February 29 at 3pm UTC", {
     ...options,
     dateOrder: "dmy",
     referenceDate: "2026-04-06",
-  };
-  expect(convert("April 12 at 3pm UTC", dayFirst).results[0].instant).toBe(
-    "2026-04-12T15:00:00Z",
-  );
+  }).results;
+  expect(result.instant).toBe("2028-02-29T15:00:00Z");
+  expect(result.assumptions).toContain("Year assumed: 2028");
+});
+test("written dates name the same day in day-first and month-first settings", () => {
+  for (const { text, instants } of [
+    { text: "April 12 at 3pm UTC", instants: ["2026-04-12T15:00:00Z"] },
+    { text: "3pm UTC on April 12", instants: ["2026-04-12T15:00:00Z"] },
+    { text: "April 12, Sunday 3pm UTC", instants: ["2026-04-12T15:00:00Z"] },
+    {
+      text: "April 12 3pm\nApril 13 4pm",
+      instants: ["2026-04-12T15:00:00Z", "2026-04-13T16:00:00Z"],
+    },
+    {
+      text: "April 5, 3pm\nApril 12, 3pm\nApril 19, 3pm\nApril 26, 3pm",
+      instants: [
+        "2026-04-05T15:00:00Z",
+        "2026-04-12T15:00:00Z",
+        "2026-04-19T15:00:00Z",
+        "2026-04-26T15:00:00Z",
+      ],
+    },
+    {
+      text: "April 12 3pm to 5pm\nApril 13 3pm to 5pm",
+      instants: [
+        "2026-04-12T15:00:00Z",
+        "2026-04-12T17:00:00Z",
+        "2026-04-13T15:00:00Z",
+        "2026-04-13T17:00:00Z",
+      ],
+    },
+  ])
+    for (const dateOrder of ["dmy", "mdy"] as const)
+      expect(
+        convert(text, { ...options, dateOrder }).results.map((r) => r.instant),
+      ).toEqual(instants);
+  const dayFirst: ConversionOptions = { ...options, dateOrder: "dmy" };
+  expect(convert("April 12", dayFirst).results.map((r) => r.dateOnly)).toEqual([
+    "2026-04-12",
+  ]);
   expect(
-    convert("December 28 to January 12, 2028", dayFirst).results[0].dateOnly,
-  ).toBe("2027-12-28");
-  expect(convert("December 2031", dayFirst).results[0].dateOnly).toBe(
-    "2031-12-01",
-  );
+    convert("December 2031", dayFirst).results.map((r) => r.dateOnly),
+  ).toEqual(["2031-12-01"]);
+});
+test("a blank line keeps a written date out of an unrelated paragraph's clock", () => {
+  for (const dateOrder of ["dmy", "mdy"] as const)
+    for (const { text, instant } of [
+      {
+        text: "The invoice covers April 25\n\n3pm UTC call",
+        instant: "2026-04-06T15:00:00Z",
+      },
+      { text: "April 25\n\n3pm UTC", instant: "2026-04-25T15:00:00Z" },
+      { text: "## April 25\n\n3pm UTC", instant: "2026-04-25T15:00:00Z" },
+    ])
+      expect(
+        convert(text, { ...options, dateOrder }).results.map((r) => r.instant),
+      ).toEqual([instant]);
 });

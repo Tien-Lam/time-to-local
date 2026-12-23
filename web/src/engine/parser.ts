@@ -46,6 +46,46 @@ export function numericDateOrder(
       : fallback;
 }
 function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
+  // Chrono's day-first configuration declines "December 31", leaving its
+  // month/year parser to claim December 2031 with a certain year. The setting
+  // orders numeric dates only; a written month already identifies the day. Do
+  // not decide from nearby text: the converter also reparses the date alone.
+  const writtenDates = parser.parsers.filter(
+    (candidate) => "shouldSkipYearLikeDate" in candidate,
+  );
+  if (writtenDates.length !== 1)
+    throw new Error(
+      "Chrono written date adapter requires review after dependency upgrade",
+    );
+  // Chrono.clone() shares parser instances; keep the override on our own copy.
+  parser.parsers[parser.parsers.indexOf(writtenDates[0])] = Object.create(
+    writtenDates[0],
+    { shouldSkipYearLikeDate: { value: false } },
+  );
+  // Chrono implies the year closest to the reference and then drops 29 February
+  // when that year has none, before a range can supply its stated year.
+  parser.refiners.unshift({
+    refine: (_context, results) => {
+      for (const { start } of results) {
+        const year = start.get("year")!;
+        if (
+          start.isCertain("year") ||
+          !start.isCertain("day") ||
+          start.get("month") !== 2 ||
+          start.get("day") !== 29
+        )
+          continue;
+        const leapYear = [0, 1, -1, 2, -2, 3, -3, 4, -4]
+          .map((offset) => year + offset)
+          .find(
+            (y) =>
+              Temporal.PlainDate.from({ year: y, month: 1, day: 1 }).inLeapYear,
+          );
+        start.imply("year", leapYear!);
+      }
+      return results;
+    },
+  });
   // Annotate each parser-owned date before date/time and range merging. Chrono
   // swaps an impossible month; the saved preference is then not the used order.
   parser.refiners.unshift({
@@ -103,7 +143,9 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
           (from.start.isOnlyTime() && forwardDates.get(context)?.has(to)))
       )
         return false;
-      const paragraphBreak = /\n\s*\n/.test(between);
+      // A written date's own match can already include the blank line.
+      const trailing = from.text.match(/\s*$/)![0];
+      const paragraphBreak = /\n\s*\n/.test(trailing + between);
       // A standalone date heading may deliberately precede a blank separator.
       // Keep its existing merge/span/disclosure; this adds no new context grammar.
       const heading =
@@ -513,65 +555,5 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
   });
   return parser;
 }
-// Chrono's day-first configuration declines a two-digit "December 31", so its
-// month/year parser claims December 2031 with a certain year. That year then
-// overrides the one a range should inherit. A following clock, or a range to a
-// complete date, shows the digits are a day; otherwise keep Chrono's reading.
-const clockLead = new RegExp(
-  `^(?:[\\s,:]|(?:at|from|${abbreviations})\\b)+`,
-  "i",
-);
-const rangeLead = /^\s*(?:(?:to|until|through|till)\s+|[-–]\s*)/i;
-function readClockedDays(parser: Chrono, clocks: Chrono): Chrono {
-  type WrittenDateParser = Parser & {
-    shouldSkipYearLikeDate: boolean;
-    innerExtract: (
-      context: ParsingContext,
-      match: RegExpMatchArray,
-    ) => ReturnType<Parser["extract"]>;
-  };
-  const writtenDates = parser.parsers.filter(
-    (candidate) =>
-      (candidate as Partial<WrittenDateParser>).shouldSkipYearLikeDate,
-  ) as WrittenDateParser[];
-  if (writtenDates.length !== 1 || !writtenDates[0].innerExtract)
-    throw new Error(
-      "Chrono written date adapter requires review after dependency upgrade",
-    );
-  // Chrono.clone() shares parser instances with the English singleton, so
-  // override copies rather than the original.
-  const native = writtenDates[0];
-  const dayReader = Object.create(native, {
-    shouldSkipYearLikeDate: { value: false },
-  }) as WrittenDateParser;
-  const adapter = Object.create(native) as WrittenDateParser;
-  adapter.innerExtract = (context, match) => {
-    const date = native.innerExtract(context, match);
-    if (date) return date;
-    const end = match.index! + match[0].length;
-    const following = context.text.slice(end, end + 60);
-    const parseAfter = (lead: RegExp) => {
-      const prefix = following.match(lead)?.[0];
-      if (!prefix) return;
-      const next = clocks.parse(
-        following.slice(prefix.length),
-        context.reference.instant,
-      )[0];
-      return next?.index === 0 ? next.start : undefined;
-    };
-    const clock = parseAfter(clockLead);
-    const rangeEnd = parseAfter(rangeLead);
-    const hasClock =
-      clock &&
-      !clock.isCertain("day") &&
-      (clock.isCertain("hour") || clock.tags().has("casualReference/midnight"));
-    const endsOnDate = dateParts.every((part) => rangeEnd?.isCertain(part));
-    return hasClock || endsOnDate
-      ? dayReader.innerExtract(context, match)
-      : null;
-  };
-  parser.parsers[parser.parsers.indexOf(native)] = adapter;
-  return parser;
-}
 export const monthFirst = extend(en.casual.clone(), "mdy"),
-  dayFirst = readClockedDays(extend(en.GB.clone(), "dmy"), monthFirst);
+  dayFirst = extend(en.GB.clone(), "dmy");
