@@ -262,10 +262,7 @@ function cityChoices(
     (token) => (/^(?:in|at)$/i.test(token) && token !== "AT" ? token : "|"),
   );
   const cities = [
-    // "9pm EST in the evening" names no city.
-    ...withoutZones.matchAll(
-      /\b(?:in|at)\s+(?!the\s*(?:$|[^\s\p{L}]|morning|afternoon|evening|night))([\p{L}][\p{L} .'-]{1,40})/giu,
-    ),
+    ...withoutZones.matchAll(/\b(?:in|at)\s+([\p{L}][\p{L} .'-]{1,40})/giu),
   ];
   if (!cities.length) return;
   const choices: ZoneChoice[] = [];
@@ -1007,6 +1004,8 @@ function convertWording(
         ) >= 0,
     )!;
   };
+  const endOfClock = ({ index, text: own }: (typeof parsed)[number]) =>
+    index + own.length - own.match(/\D*$/)![0].length;
   /** The halves of the day that "8-11 EST" may mean. */
   const halvesOf = (index: number): (0 | 12)[] | undefined => {
     const { index: at, text: own } = parsed[index];
@@ -1045,6 +1044,14 @@ function convertWording(
           ),
       ].map((match): 0 | 12 => (match[1] ? 0 : 12));
     const before = text.slice(from, last);
+    // "Breakfast at 8 ET, morning call at 9 ET": the first time's text may
+    // reach over the comma to a word that belongs here.
+    const clause = text
+      .slice(
+        previous < 0 ? line : Math.max(line, endOfClock(parsed[previous])),
+        last,
+      )
+      .match(/[,;|][^,;|]*$/)?.[0];
     const after = text.slice(
       last,
       parsed[following] &&
@@ -1055,14 +1062,16 @@ function convertWording(
       said(
         after
           .replace(
-            /^[ \t]?\(?(?:(?!T(?:onight|his|omorrow)|Morning|Afternoon|Evening)[A-Z][\w/+:-]*\)?[ \t]?){0,2}(?:time\b)?/,
+            /^[ \t]?(?:\((?=[^\s)]+\)))?(?:(?!T(?:onight|his|omorrow)|Morning|Afternoon|Evening)[A-Z][\w/+:-]*\)?[ \t]?){0,2}(?:time\b)?/,
             "",
           )
           .match(
-            /^(?!,[^\n.;!?)]*?(?:morning|afternoon|evening|night)[ \t]+[^\n.,;!?)]),?[ \t]?\(?(?:(?:in|on|the|this|today|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)[ \t]){0,3}(?:morning|breakfast|afternoon|evening|tonight|night|dinner)\b/i,
+            // After a comma or a bracket it must stand alone: in "8 ET, dinner at
+            // 7 ET" it belongs to the next event.
+            /^[ \t]{0,3}(?:(?:(?:in|on|at|the|this|next|every|today|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)[ \t]){0,3}(?:morning|breakfast|afternoon|evening|tonight|night|dinner)\b|[,(–-][ \t]?(?:(?:in|on|at|the|this|next|every|today|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)[ \t]){0,3}(?:morning|breakfast|afternoon|evening|tonight|night|dinner)[ \t]*(?:$|[\n.,;!?)]))/i,
           )?.[0] ?? "",
       )[0] ??
-      said(before.slice(before.lastIndexOf(",") + 1)).at(-1) ??
+      said(clause ?? before).at(-1) ??
       said(after.split(/[\n.,;!?]|\b(?:and|or|then|but)\b/, 1)[0])[0] ??
       // "Tonight, 8 ET", unless an earlier time on the line took the word.
       (/\d/.test(text.slice(line, first)) ? undefined : said(before).at(-1));

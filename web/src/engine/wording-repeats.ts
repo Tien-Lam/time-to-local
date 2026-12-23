@@ -19,7 +19,7 @@ export interface Repeat {
 
 const NAMES = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const day =
-  "(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:days?)?(?![a-z])(?:\\.(?=[ \\t]?(?:[\\d,–&/:(-]|and\\b|to\\b|thr|mon|tue|wed|thu|fri|sat|sun)))?";
+  "(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:days?)?(?![a-z])(?:\\.(?=[ \\t]?(?:[\\d,–&/:(-]|and\\b|to\\b|at\\b[ \\t]\\d|thr|mon|tue|wed|thu|fri|sat|sun)))?";
 const every = "(?:(?:every|each)[ \\t])?";
 const days = `(?:${[
   `${every}${day}[ \\t]?(?:-|–|—|to|through|thru|till?)[ \\t]?${every}${day}`,

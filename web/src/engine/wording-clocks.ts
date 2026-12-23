@@ -286,6 +286,13 @@ export const CLOCKS: Rule[] = [
       return `${String(Math.floor(moved / 60)).padStart(2, "0")}:${String(moved % 60).padStart(2, "0")}`;
     },
   ],
+  // "9pm EST in the evening" says it twice.
+  [
+    rule(
+      `(?<keep>\\d[ \\t]?[ap]\\.?m\\b\\.?(?:${gap}(?:${abbreviations})\\b)?)[ \\t]in[ \\t]the[ \\t](?:morning|afternoon|evening)\\b`,
+    ),
+    () => " ",
+  ],
   // "8-11 EST", "at 8 EST", "18-20 CET". The seconds mark an hour that says
   // neither am nor pm, so that both are shown. "April 8-11 EST" is a date.
   [
@@ -310,6 +317,13 @@ export const CLOCKS: Rule[] = [
       "g",
     ),
     (match) => (notHours(match) ? undefined : bareHour(match.groups!.hour)),
+  ],
+  // "9 EST in the evening" names no city, but it does say which half.
+  [
+    rule(
+      `(?<keep>:00:00${gap}(?:${abbreviations})\\b[ \\t])in(?=[ \\t]the[ \\t](?:morning|afternoon|evening)\\b)`,
+    ),
+    () => " ",
   ],
 ];
 

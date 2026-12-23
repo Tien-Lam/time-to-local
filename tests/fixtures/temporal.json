@@ -22399,9 +22399,7 @@
     "instants": [
       "2026-04-06T13:00:00Z",
       "2026-04-06T16:00:00Z",
-      "2026-04-06T05:00:00Z",
       "2026-04-06T17:00:00Z",
-      "2026-04-06T09:00:00Z",
       "2026-04-06T21:00:00Z"
     ],
     "sourceZone": "Asia/Kathmandu"
@@ -22711,6 +22709,83 @@
     "name": "real text: Standup 9am ET Fridays. Can we talk at 6am PT?",
     "text": "Standup 9am ET Fridays. Can we talk at 6am PT?",
     "instants": ["2026-04-10T13:00:00Z", "2026-04-06T13:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Breakfast at 8 ET, dinner at 7 ET",
+    "text": "Breakfast at 8 ET, dinner at 7 ET",
+    "instants": ["2026-04-06T12:00:00Z", "2026-04-06T23:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Morning: from 9 to 12 ET, Afternoon: from 1 to 5 ET",
+    "text": "Morning: from 9 to 12 ET, Afternoon: from 1 to 5 ET",
+    "instants": [
+      "2026-04-06T13:00:00Z",
+      "2026-04-06T16:00:00Z",
+      "2026-04-06T17:00:00Z",
+      "2026-04-06T21:00:00Z"
+    ],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Friday morning at 9 ET (Friday evening is full)",
+    "text": "Friday morning at 9 ET (Friday evening is full)",
+    "instants": ["2026-04-10T13:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Tomorrow morning at 9 ET, dinner after",
+    "text": "Tomorrow morning at 9 ET, dinner after",
+    "instants": ["2026-04-07T13:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: The morning flight lands at 9 ET at night",
+    "text": "The morning flight lands at 9 ET at night",
+    "instants": ["2026-04-07T01:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: This morning we agreed to meet at 9 ET next Friday night",
+    "text": "This morning we agreed to meet at 9 ET next Friday night",
+    "instants": ["2026-04-18T01:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Tonight's show repeats at 9 ET every morning",
+    "text": "Tonight's show repeats at 9 ET every morning",
+    "instants": ["2026-04-06T13:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: at 8 ET (tonight)",
+    "text": "at 8 ET (tonight)",
+    "instants": ["2026-04-07T00:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Every Tue. at 7pm ET",
+    "text": "Every Tue. at 7pm ET",
+    "instants": ["2026-04-07T23:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 5pm in the evening Paris time",
+    "text": "5pm in the evening Paris time",
+    "instants": ["2026-04-06T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Breakfast at 8 ET, morning call at 9 ET",
+    "text": "Breakfast at 8 ET, morning call at 9 ET",
+    "instants": ["2026-04-06T12:00:00Z", "2026-04-06T13:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: After the morning call we meet at 9 EST in the evening",
+    "text": "After the morning call we meet at 9 EST in the evening",
+    "instants": ["2026-04-07T02:00:00Z"],
     "sourceZone": "Asia/Kathmandu"
   }
 ]
