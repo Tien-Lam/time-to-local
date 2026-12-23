@@ -23,7 +23,7 @@ const NOT_CLOCKS = rule(
   "i",
 );
 const SCORE = rule(
-  "\\b(?:(?<!sign[ \\t]|open[ \\t])(?:up|down|over)[ \\t]|final(?:[ \\t]score)?[ \\t:]{1,3}|(?:won|win|lead|leads|led|leading|trail|trails|trailing|lost|lose|beat|beats|defeated|finished|score|scored)\\b[^\\n.;]{0,30})$",
+  "\\b(?:(?<!sign[ \\t]|open[ \\t])(?:up|down|over)[ \\t]|final(?:[ \\t](?:score|was))*[ \\t:]{1,3}|(?:won|win|lead|leads|led|leading|trail|trails|trailing|lost|lose|beat|beats|defeated|finished|score|scored)\\b[^\\n.;]{0,30})$",
   "i",
 );
 const shortMonth = "(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)";
@@ -83,9 +83,9 @@ export const CHARACTERS: Rule[] = [
   [
     /(?<keep>^[ \t]{0,6})[-–—](?=[ \t])/gm,
     ({ index, input }) => {
-      const next = input!.indexOf("\n", index);
+      const next = input!.indexOf("\n", index) + 1 || index!;
       const last = input!.lastIndexOf("\n", index! - 2) + 1;
-      return [last, next + 1].some(
+      return [last, next].some(
         (line) =>
           line !== index &&
           (line || last < index!) &&

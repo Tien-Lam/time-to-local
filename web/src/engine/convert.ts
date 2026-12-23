@@ -1021,7 +1021,8 @@ function convertWording(
     let following = index + 1;
     while (parsed[following] && !/\d/.test(parsed[following].text)) following++;
     const last = at + clocks.at(-1)!.index! + clocks.at(-1)![0].length;
-    const line = text.lastIndexOf("\n", at) + 1;
+    const first = at + clocks[0].index!;
+    const line = text.lastIndexOf("\n", first) + 1;
     const from = Math.max(
       line,
       previous < 0
@@ -1037,19 +1038,17 @@ function convertWording(
           ),
       ].map((match): 0 | 12 => (match[1] ? 0 : 12));
     const before = text.slice(from, last);
+    const after = text.slice(
+      last,
+      parsed[following] &&
+        parsed[following].index + parsed[following].text.search(/\d/),
+    );
     const half =
+      // "8 ET tonight" says more than "This morning we agreed on 8 ET".
+      said(after.split(/[\n.,;!?]|\b(?:and|or|then|but)\b/, 1)[0])[0] ??
       said(before.slice(before.lastIndexOf(",") + 1)).at(-1) ??
-      said(
-        text
-          .slice(
-            last,
-            parsed[following] &&
-              parsed[following].index + parsed[following].text.search(/\d/),
-          )
-          .match(/^[^\n.,;!?]*/)![0],
-      )[0] ??
       // "Tonight, 8 ET", unless an earlier time on the line took the word.
-      (/\d/.test(text.slice(line, at)) ? undefined : said(before).at(-1));
+      (/\d/.test(text.slice(line, first)) ? undefined : said(before).at(-1));
     return half === undefined ? [0, 12] : [half];
   };
   // The dates of the last weekday named, by timezone.
@@ -1072,7 +1071,9 @@ function convertWording(
   for (let i = 0; i < parsed.length; i++) {
     const r = parsed[i],
       block = paragraph(text, r.index);
-    listInstants = linked[i - 1] ? [...listInstants, ...ownInstants] : [];
+    // "8pm ET Fridays, 5pm PT" is one moment, however the two are joined.
+    listInstants =
+      linked[i - 1] || repeatOf[i - 1] ? [...listInstants, ...ownInstants] : [];
     ownInstants = [];
     if (ownWeekdays.size) weekdays = ownWeekdays;
     ownWeekdays = new Map();
@@ -1860,10 +1861,15 @@ function convertWording(
                       neighbour!.ahead?.includes(instant)),
                 );
               // The next Monday 9am in Tokyo may be a week after "Sunday 8pm ET".
-              const shifts = repeat
-                ? [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7]
-                : [1, -1];
+              // Other repeating days are another event, even at the same hour.
+              const shifts =
+                repeat && repeat !== repeatOf[i - 1]
+                  ? []
+                  : repeatOf[i - 1]
+                    ? [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7]
+                    : [1, -1];
               listShift = listed(0) ? undefined : shifts.find(listed);
+              if (listShift || listed(0)) repeatOf[i] ??= repeatOf[i - 1];
               if (listShift && repeat)
                 assumptions = assumptions.filter(
                   (value) => !value.startsWith("Repeats "),

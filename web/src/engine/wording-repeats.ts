@@ -23,6 +23,7 @@ const day =
 const every = "(?:(?:every|each)[ \\t])?";
 const days = `(?:${[
   `${every}${day}[ \\t]?(?:-|–|—|to|through|thru|till?)[ \\t]?${every}${day}`,
+  `${every}${day}(?:[ \\t]?[/+&][ \\t]?${every}${day})+`,
   `${every}${day}(?:,[ \\t]?${every}${day}){0,6},?[ \\t]?(?:and[ \\t]|&[ \\t]?)${every}${day}`,
   `${every}${day}(?:[ \\t]?[,/+][ \\t]?${every}${day})+`,
   `(?:every|each)[ \\t]${day}`,
@@ -37,9 +38,17 @@ const AFTER_CLOCK = rule(
   `${clockEnd}(?:${gap}\\(?(?:${abbreviations})\\)?)?(?<comma>,?)[ \\t]{1,2}(?:on[ \\t])?\\(?$`,
   "i",
 );
+// "3pm London Fridays", "9am UTC+8 daily".
+const PLACE_NAME =
+  /(?:[ \t]\(?(?![AP]\.?M\b)[A-Z][\w/+:-]*\)?){1,3}(?:[ \t]time)?(?=,?[ \t]{1,2}(?:on[ \t])?\(?$)/;
 // "Mon-Fri 9am-5pm", "Every Tuesday at 7pm", "Mon-Fri:" above its times.
 const BEFORE_CLOCK = rule(
   `^(?<between>[ \\t]{0,2}[,:(–|-]?[ \\t]{0,3}\\n?[ \\t]{0,3})(?<at>(?:(?:at|from|between|@)[ \\t]?)?)(?<clock>${clock})`,
+  "i",
+);
+// "Fri 5pm-9pm" ahead of "Sat-Sun 11am" on one line.
+const COLUMN = rule(
+  `(?<![\\w-])${day}[ \\t]?[,:]?[ \\t]{1,2}(?:at[ \\t])?${clock}`,
   "i",
 );
 const EXPLICIT =
@@ -56,7 +65,7 @@ function placeOf(
 ): "leading" | "trailing" | undefined {
   const explicit = EXPLICIT.test(written);
   if (!explicit && NOT_REPEATING.test(before)) return;
-  const first = before.match(AFTER_CLOCK);
+  const first = before.replace(PLACE_NAME, "").match(AFTER_CLOCK);
   const next = after.match(BEFORE_CLOCK)?.groups;
   const joined = /\b(?:to|through|thru|till?)\b|[-–—]/i.test(written);
   if (first && !(next && first.groups!.comma)) {
@@ -113,16 +122,24 @@ export function repeatingDays(message: Rewriter): Repeat[] {
   message.blank(DAYS, (match, end) => {
     const start = match.index!;
     const last = repeats.at(-1);
+    const line = text
+      .slice(Math.max(0, start - 200), start)
+      .replace(/^[^]*\n/, "");
     const place = placeOf(
       match[0],
       text.slice(Math.max(0, start - 50), start),
       text.slice(end, end + 60),
-      !!last && !last.trailing && !/\n/.test(text.slice(last.end, start)),
+      COLUMN.test(line) ||
+        (!!last && !last.trailing && last.end > start - line.length),
     );
     if (!place) return false;
     const trailing = place === "trailing";
     repeats.push({ start, end, days: daysOf(match[0]), trailing });
-    return trailing || REPEATING;
+    if (!trailing) return REPEATING;
+    // "9am daily\n- 3pm Friday": the next item's dash is not a range's.
+    return /^[^\n\w]*\n[ \t]*[-–—]/.test(text.slice(end, end + 20))
+      ? "•"
+      : true;
   });
   return repeats;
 }
