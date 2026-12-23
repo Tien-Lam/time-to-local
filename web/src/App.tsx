@@ -17,7 +17,7 @@ import {
   resultSummary,
 } from "./engine/presentation";
 import { ResultCard } from "./components/Results";
-import { resolveCity, validZone, zoneName } from "./engine/zones";
+import { resolveZone, zoneName } from "./engine/zones";
 import {
   DEFAULTS,
   type Preferences,
@@ -63,12 +63,6 @@ const examples = [
 ];
 const UPDATE_STORAGE_WARNING =
   "Copy your message somewhere safe, then clear it before updating. This browser cannot preserve it during a reload.";
-function resolveZone(value: string, fallback: string): string | undefined {
-  if (!value.trim()) return fallback;
-  if (validZone(value.trim())) return value.trim();
-  const cities = resolveCity(value).zones;
-  return cities.length === 1 ? cities[0] : undefined;
-}
 
 export interface AppProps {
   booting?: boolean;
@@ -720,6 +714,15 @@ export default function App({
     () => applyEdits(conversion.results, edits),
     [conversion.results, edits],
   );
+  const detectedZones = useMemo(() => {
+    const labels: Record<string, string> = {};
+    for (const { group, sourceLabel } of conversion.results)
+      labels[group] =
+        labels[group] === undefined || labels[group] === sourceLabel
+          ? sourceLabel
+          : "several meanings";
+    return labels;
+  }, [conversion.results]);
   const groups = targetZone ? resultGroups(results) : [];
   const skipped = groups.some((group) =>
     group.entries.some((entry) => !entry.instant && !entry.dateOnly),
@@ -1141,6 +1144,7 @@ export default function App({
                     }
                     onInterpret={openInterpretation}
                     edits={edits}
+                    detectedZones={detectedZones}
                     editing={editing}
                     onEditingChange={setEditing}
                     onEdit={editReading}

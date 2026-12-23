@@ -1668,6 +1668,7 @@ function convertWording(
                   }
                 : {}),
               instant,
+              ...(exactNow ? { exact: true } : {}),
               sourceZone: choice.zone,
               sourceLabel: choice.label,
               interpretation:
@@ -1709,6 +1710,7 @@ function convertWording(
       original: match[0],
       sourceIndex: match.index!,
       instant: instant.toString(),
+      exact: true,
       sourceZone: "UTC",
       sourceLabel: "UTC",
       assumptions: [],

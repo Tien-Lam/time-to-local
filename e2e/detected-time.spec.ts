@@ -152,6 +152,71 @@ test("a new message discards edits, and a new source timezone keeps them", async
   await expect(page.locator(".wheel")).toHaveCount(0);
 });
 
+const zoneField = (page: Page) =>
+  page.getByRole("combobox", { name: "Timezone of this time" });
+
+test("the detected timezone can be replaced by typing or choosing", async ({
+  page,
+}) => {
+  await open(page, "April 9, 2026 3pm CST", "24");
+  await expect(page.locator(".hero-time")).toHaveText(["21:00", "07:00"]);
+  await zoneField(page).fill("shang");
+  await expect(page.locator(".detected-zone .field-note")).toContainText(
+    "Still using CST",
+  );
+  await expect(page.locator(".hero-time")).toHaveCount(2);
+  await page.getByRole("option", { name: /Shanghai/ }).click();
+  await expect(page.locator(".hero-time")).toHaveText(["07:00"]);
+  await expect(page.locator(".ambiguity")).toHaveCount(0);
+  await expect(page.locator(".source-label")).toHaveText("Shanghai");
+  await wheel(page, "Hour").press("ArrowDown");
+  await expect(page.locator(".hero-time")).toHaveText(["08:00"]);
+  // Escape closes an open list before the editor.
+  await zoneField(page).fill("Tokyo");
+  await expect(page.locator(".hero-time")).toHaveText(["07:00"]);
+  await expect(page.getByRole("option", { name: /Tokyo/ })).toBeVisible();
+  await zoneField(page).press("Escape");
+  await expect(page.getByRole("option")).toHaveCount(0);
+  await expect(zoneField(page)).toBeVisible();
+  await page.getByRole("button", { name: "Undo edit" }).click();
+  await expect(zoneField(page)).toHaveValue("");
+  await expect(page.locator(".hero-time")).toHaveText(["21:00", "07:00"]);
+  await zoneField(page).fill("Tokyo");
+  await zoneField(page).fill("");
+  await expect(page.locator(".hero-time")).toHaveText(["21:00", "07:00"]);
+});
+
+test("the timezone list stays beside its field as the lines above change", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, "April 9, 2026 3pm CST");
+  await zoneField(page).scrollIntoViewIfNeeded();
+  await zoneField(page).pressSequentially("Los Angeles");
+  await expect(page.locator(".source-label")).toHaveText("Los Angeles");
+  await expect
+    .poll(async () => {
+      const list = (await page.locator(".choice-popover").boundingBox())!;
+      const field = (await page
+        .locator(".detected-zone .choice-control")
+        .boundingBox())!;
+      return (
+        list.y + list.height <= field.y || list.y >= field.y + field.height
+      );
+    })
+    .toBe(true);
+});
+
+test("moments and plain dates offer no timezone", async ({ page }) => {
+  await open(page, "now in Tokyo");
+  await expect(wheel(page, "Hour")).toBeVisible();
+  await expect(zoneField(page)).toHaveCount(0);
+  await page.getByLabel("Message with a date or time").fill("April 9, 2026");
+  await page.getByRole("button", { name: /^Edit date:/ }).click();
+  await expect(wheel(page, "Day")).toBeVisible();
+  await expect(zoneField(page)).toHaveCount(0);
+});
+
 test("a range can be corrected end by end", async ({ page }) => {
   await open(page, "April 9, 2026 9am-11am UTC", "24");
   await wheel(page, "Day").press("ArrowDown");

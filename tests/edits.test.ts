@@ -139,6 +139,81 @@ describe("corrected readings", () => {
     ]);
   });
 
+  test("read the same clock in a chosen timezone", () => {
+    const results = read("April 9, 2026 3pm");
+    const [edited] = applyEdits(results, {
+      [results[0].group]: { zone: "Asia/Tokyo" },
+    });
+    expect(edited.instant).toBe("2026-04-09T06:00:00Z");
+    expect(edited.sourceLabel).toBe("Tokyo");
+    expect(edited.assumptions).toEqual(["Timezone edited: Tokyo"]);
+    const [both] = applyEdits(results, {
+      [results[0].group]: { zone: "Asia/Tokyo", time: "16:00:00" },
+    });
+    expect(both.instant).toBe("2026-04-09T07:00:00Z");
+  });
+
+  test("settle an ambiguous timezone, and the day it implied", () => {
+    const plain = read("April 9, 2026 3pm CST");
+    const chosen = applyEdits(plain, {
+      [plain[0].group]: { zone: "Asia/Shanghai" },
+    });
+    expect(instants(chosen)).toEqual(["2026-04-09T07:00:00Z"]);
+    expect(resultGroups(chosen)[0].ambiguous).toBe(false);
+    const late = { ...options, now: "2026-04-08T18:00:00Z" };
+    const today = convert("CST today 3pm", late).results;
+    const zoned = (zone: string) =>
+      applyEdits(today, { [today[0].group]: { zone } });
+    expect(instants(zoned("Asia/Shanghai"))).toEqual(["2026-04-09T07:00:00Z"]);
+    // London is neither meaning, so either day may still be the right one.
+    const london = zoned("Europe/London");
+    expect(instants(london)).toEqual([
+      "2026-04-08T14:00:00Z",
+      "2026-04-09T14:00:00Z",
+    ]);
+    expect(london.map((result) => result.interpretation)).toEqual([
+      "Date context: CST · US Central Standard",
+      "Date context: CST · China Standard",
+    ]);
+    expect(london[0].assumptions).toContain(
+      "Date context timezone: CST · US Central Standard",
+    );
+  });
+
+  test("share a range's new timezone only when the message shared one", () => {
+    const moved = (text: string, end?: string) => {
+      const results = read(text);
+      return instants(
+        applyEdits(results, {
+          [results[0].group]: { zone: "Asia/Tokyo" },
+          ...(end ? { [results.at(-1)!.group]: { zone: end } } : {}),
+        }),
+      );
+    };
+    expect(moved("April 9, 2026 9am-11am UTC")).toEqual([
+      "2026-04-09T00:00:00Z",
+      "2026-04-09T02:00:00Z",
+    ]);
+    expect(moved("April 9, 2026 9am-11am UTC", "UTC")).toEqual([
+      "2026-04-09T00:00:00Z",
+      "2026-04-09T11:00:00Z",
+    ]);
+    expect(moved("April 9, 2026 9am-11am CST")).toEqual([
+      "2026-04-09T00:00:00Z",
+      "2026-04-09T02:00:00Z",
+    ]);
+    expect(moved("April 9, 2026 3pm UTC to 5pm JST")).toEqual([
+      "2026-04-09T06:00:00Z",
+      "2026-04-09T08:00:00Z",
+    ]);
+  });
+
+  test("mark instants that no timezone can change", () => {
+    expect(read("now in Tokyo")[0].exact).toBe(true);
+    expect(read("Epoch 1775736000")[0].exact).toBe(true);
+    expect(read("April 9, 2026 3pm UTC")[0].exact).toBeUndefined();
+  });
+
   test("offer both occurrences of a repeated hour, and settle them again", () => {
     const single = read("April 5, 2026 5am Australia/Sydney");
     const repeated = applyEdits(single, {

@@ -19,6 +19,8 @@ export interface TimeResult {
   numericDate?: { date: string; order: "mdy" | "dmy" };
   instant?: string;
   dateOnly?: string;
+  /** "Now" or a timestamp: an instant that no source timezone can change. */
+  exact?: boolean;
   sourceZone: string;
   sourceLabel: string;
   interpretation?: string;
