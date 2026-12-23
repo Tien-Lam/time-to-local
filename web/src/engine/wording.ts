@@ -10,6 +10,7 @@ import {
 } from "./zones";
 import { CHARACTERS, CLOCKS, LABELS, OFFSETS } from "./wording-clocks";
 import { DATES, NEXT_DAY } from "./wording-dates";
+import { DEADLINES, PAIRS } from "./wording-pairs";
 import { zoneNotes } from "./wording-notes";
 import type { ZoneNote } from "./wording-notes";
 import {
@@ -226,7 +227,7 @@ const ZONES: Rule[] = [
   // "4:00 AM (UTC+8)", "2:30 p.m. (Eastern)", "18:00 local time (CST)".
   [
     rule(
-      `(?<keep>${clockOrDateEnd})(?<local>${gap},?[ \\t]?(?:(?:your[ \\t])?local(?:[ \\t]time)?[ \\t]?)?)(?:\\((?<round>[^()\\n]{1,60})\\)|\\[(?<square>[^\\[\\]\\n]{1,60})\\])`,
+      `(?<keep>${clockOrDateEnd})(?<local>${gap},?[ \\t]?(?:(?:your[ \\t])?(?:local(?:[ \\t]time)?|server[ \\t]time)[ \\t]?)?)(?:\\((?<round>[^()\\n]{1,60})\\)|\\[(?<square>[^\\[\\]\\n]{1,60})\\])`,
     ),
     ({ groups }) => {
       const { local, round, square } = groups!;
@@ -290,10 +291,12 @@ export function reword(text: string): Wording & { notes: ZoneNote[] } {
   for (const [pattern, change] of [
     ...CHARACTERS,
     ...CLOCKS,
+    ...PAIRS,
     ...OFFSETS,
     ...ZONES,
     ...LABELS,
     ...DATES,
+    ...DEADLINES,
   ])
     message.replace(pattern, change);
   message.mark(NEXT_DAY);

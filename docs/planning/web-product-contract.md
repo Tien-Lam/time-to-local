@@ -14,6 +14,9 @@ Implementation contract for TIE-292. The app is a private, English-first timezon
 - Shorthand needs a zone beside it before digits count as a clock: `2000-2300 EST`, `8:30p EST`, `15h30 CET`, `1500Z`. An open end (`8pm-late EST`) keeps the start only. In `9pm EST/6 PST` the bare hour is read only when it names the same moment. An arrow or em dash is a range only when the second time is later and names no other zone, because `3pm EST → 12pm PST` converts.
 - A city before a time that stands alone is its zone (`London: 4pm`), but `Austin: 4pm works for me` may name a person and `London: 4pm - 5pm EST` writes its zone. A label is dropped when the time writes its own zone (`EMEA: 15:00 CEST`); an unknown label without one still needs correcting.
 - A timezone stated once covers the times that write none, and each result says so. `All times ET` reaches the whole message, as a heading or a footnote. A zone in a date heading (`14 June 2026 (ET)`), after a column name (`Time (PDT):`) or on a line of its own reaches the end of its paragraph. A zone written on the time, or `my time`, still wins.
+- Two seasonal names for one region (`PST/PDT`, `EST or EDT`, `CET/CEST`) mean that region's time on the date. `10pm ET/PT` is ten in each and shows both. `8/7c` and `9/8 Central` are the Eastern and Central clocks of one moment, in the evening unless it says am.
+- `EST` in summer, or `EDT` in winter, keeps its literal offset and the result notes what the region uses on that date. An `Anywhere on Earth` date without a clock ends at 23:59 UTC-12:00, labelled as assumed.
+- `server time` or `local time` without a timezone is never read in the device timezone: the app asks for the timezone. `your local time` is the reader's.
 - A weekday on a line of its own is a heading for the times below it. `next day` and an itinerary's `+1` move a time one day on from the date it shares.
 - A date with no year takes the nearest year. When its weekday rules that year out and fits the following one, it takes the following one, unless the nearest date is within 31 days and the weekday is more likely a slip. An earlier year is never assumed from a weekday. `April 9 (Fri)` stays on 9 April.
 - Keep range endpoints associated, in textual order, including overnight date changes. Date-only results remain plain dates and never invent noon as a timestamp.
@@ -33,18 +36,18 @@ Implementation contract for TIE-292. The app is a private, English-first timezon
 
 These expectations are independent of parser output. Reference instant for unspecified dates: 2026-04-06T12:00:00Z; source default UTC; target Australia/Sydney.
 
-| Input | Expected instant / behavior |
-| --- | --- |
-| April 9, 2026 at 3pm EST | 2026-04-09T20:00:00Z (fixed -05:00); Sydney 10 April 06:00 |
-| July 15, 2026 at 3pm PT | 2026-07-15T22:00:00Z (Los Angeles summer -07:00) |
-| January 15, 2026 at 3pm PT | 2026-01-15T23:00:00Z (Los Angeles winter -08:00) |
-| April 9, 2026 at 3pm CST | 2026-04-09T21:00:00Z and 2026-04-09T07:00:00Z |
-| 2026-04-09 15:00 UTC+05:45 | 2026-04-09T09:15:00Z |
-| 2026-04-09 15:00 UTC-03:30 | 2026-04-09T18:30:00Z; label UTC-03:30 |
-| Tomorrow at 9am UTC | 2026-04-07T09:00:00Z |
-| March 8, 2026 2:30am America/New_York | Nonexistent time; correction warning, no manufactured instant |
-| November 1, 2026 1:30am America/New_York | 2026-11-01T05:30:00Z and 2026-11-01T06:30:00Z |
-| April 9, 2026 | Date-only output, no time/instant |
+| Input                                    | Expected instant / behavior                                   |
+| ---------------------------------------- | ------------------------------------------------------------- |
+| April 9, 2026 at 3pm EST                 | 2026-04-09T20:00:00Z (fixed -05:00); Sydney 10 April 06:00    |
+| July 15, 2026 at 3pm PT                  | 2026-07-15T22:00:00Z (Los Angeles summer -07:00)              |
+| January 15, 2026 at 3pm PT               | 2026-01-15T23:00:00Z (Los Angeles winter -08:00)              |
+| April 9, 2026 at 3pm CST                 | 2026-04-09T21:00:00Z and 2026-04-09T07:00:00Z                 |
+| 2026-04-09 15:00 UTC+05:45               | 2026-04-09T09:15:00Z                                          |
+| 2026-04-09 15:00 UTC-03:30               | 2026-04-09T18:30:00Z; label UTC-03:30                         |
+| Tomorrow at 9am UTC                      | 2026-04-07T09:00:00Z                                          |
+| March 8, 2026 2:30am America/New_York    | Nonexistent time; correction warning, no manufactured instant |
+| November 1, 2026 1:30am America/New_York | 2026-11-01T05:30:00Z and 2026-11-01T06:30:00Z                 |
+| April 9, 2026                            | Date-only output, no time/instant                             |
 
 ## Interface
 

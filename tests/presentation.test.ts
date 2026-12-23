@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { convert } from "../web/src/engine/convert";
 import {
+  assumptionSummary,
   copyRangeText,
   rangePair,
   referenceSummary,
@@ -375,4 +376,16 @@ test("ambiguous native start calendars retain each inherited-end reference owner
     "Reference: Mon, 6 Apr 2026 in CST · US Central Standard",
     "Reference: Tue, 7 Apr 2026 in CST · China Standard",
   ]);
+});
+
+test("a standard-time label in summer says what the region uses", () => {
+  const summary = (text: string) =>
+    assumptionSummary(convert(text, options).results[0], "en-AU");
+  expect(summary("July 9, 2026 3pm EST")).toBe(
+    "New York is on EDT on this date",
+  );
+  expect(summary("3pm EST")).toBe(
+    "Assuming Mon, 6 Apr 2026 in EST · New York is on EDT on this date",
+  );
+  expect(summary("3pm ET")).toBe("Assuming Mon, 6 Apr 2026 in New York");
 });
