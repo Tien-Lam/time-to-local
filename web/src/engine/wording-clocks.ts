@@ -152,9 +152,9 @@ export const CLOCKS: Rule[] = [
     ({ groups }) => `${groups!.half}m`,
   ],
   // "20:00h CET" and "20:00 Uhr".
-  [/(?<keep>\b(?:[01]\d|2[0-3]):[0-5]\d)[ \t]?(?:h|Uhr)\b/g, () => ""],
+  [/(?<keep>(?<![\d:.])(?:[01]\d|2[0-3]):[0-5]\d)[ \t]?(?:h|Uhr)\b/g, () => ""],
   // "22:00pm" says the half of the day twice.
-  [/(?<keep>\b(?:1[3-9]|2[0-3]):[0-5]\d)[ \t]?pm\b/gi, () => ""],
+  [/(?<keep>(?<![\d:.])(?:1[3-9]|2[0-3]):[0-5]\d)[ \t]?pm\b/gi, () => ""],
   // "8pm-late EST", "8pm+ EST": an open end leaves the start.
   [
     rule(
