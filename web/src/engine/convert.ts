@@ -1352,7 +1352,16 @@ function convertWording(
               .slice(Math.max(0, sourceIndex - 40), sourceIndex)
               .match(UNNAMED_LABEL)?.groups!.name ??
             laterUnnamed[i];
-          if (name) {
+          const server =
+            name &&
+            /^server/i.test(name) &&
+            notes.find((stated) => stated.server);
+          if (server)
+            choices = explicitZones(server.token)!.map((choice) => ({
+              ...choice,
+              assumption: `Timezone from message context: ${choice.label}`,
+            }));
+          else if (name) {
             zoneUnnamed = true;
             // "2pm local time (09:00 GMT)" gives the time in a zone as well.
             if (!WITH_ZONED_CLOCK.test(after))

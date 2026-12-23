@@ -23,6 +23,8 @@ export interface ZoneNote {
   everywhere: boolean;
   /** The zone stands on a line of its own. */
   line: boolean;
+  /** "Server time is UTC" covers only what is called server time. */
+  server: boolean;
   token: string;
 }
 
@@ -118,11 +120,15 @@ export function zoneNotes(
   };
   const notesAbove = (index: number, start: number) =>
     notes.filter(
-      (note) => !note.everywhere && note.index > start && note.index < index,
+      (note) =>
+        !note.everywhere &&
+        !note.server &&
+        note.index > start &&
+        note.index < index,
     );
   const take = (
     pattern: RegExp,
-    kind: "everywhere" | "heading" | "line",
+    kind: "everywhere" | "heading" | "line" | "server",
     accept: (match: RegExpMatchArray) => boolean = () => true,
   ) =>
     message.blank(pattern, (match, index) => {
@@ -133,6 +139,7 @@ export function zoneNotes(
       // A zone with no time below it belongs to the time above, if any.
       if (
         kind !== "everywhere" &&
+        kind !== "server" &&
         !hasClock.test(message.text.slice(index, scope.end))
       )
         return false;
@@ -145,6 +152,7 @@ export function zoneNotes(
         ...scope,
         everywhere: kind === "everywhere",
         line: kind === "line",
+        server: kind === "server",
         token: zone.token,
       });
       return true;
@@ -167,6 +175,7 @@ export function zoneNotes(
         ...section(index, false),
         everywhere: false,
         line: false,
+        server: false,
         token: zone.token,
       });
   }
@@ -178,7 +187,7 @@ export function zoneNotes(
     );
   take(ALL_TIMES, "everywhere", states);
   take(ALL_EVENTS, "everywhere", states);
-  take(SERVER, "everywhere", states);
+  take(SERVER, "server", states);
   // In "3pm on April 9, 2026 (ET)" the zone belongs to the clock.
   take(HEADING, "heading", ({ groups }) => !hasClock.test(groups!.keep));
   take(COLUMN, "heading");
@@ -187,10 +196,8 @@ export function zoneNotes(
 }
 
 /** The note that covers a time which writes no zone of its own. */
-export function noteFor(
-  notes: ZoneNote[],
-  index: number,
-): ZoneNote | undefined {
+export function noteFor(all: ZoneNote[], index: number): ZoneNote | undefined {
+  const notes = all.filter((note) => !note.server);
   const inside = notes.filter(
     (note) => note.start < index && index <= note.end,
   );

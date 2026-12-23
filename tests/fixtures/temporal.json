@@ -21528,5 +21528,35 @@
     "text": "Tuesday 9pm ET/8c",
     "instants": ["2026-04-08T01:00:00Z", "2026-04-08T01:00:00Z"],
     "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: FYI the server time is UTC. Can we talk tomorrow at 3pm?",
+    "text": "FYI the server time is UTC. Can we talk tomorrow at 3pm?",
+    "instants": ["2026-04-07T09:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Server time is UTC. Raid 8pm server time. I finish work at 5pm.",
+    "text": "Server time is UTC. Raid 8pm server time. I finish work at 5pm.",
+    "instants": ["2026-04-06T20:00:00Z", "2026-04-06T11:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Paris: 3pm local time, London: 2pm local time",
+    "text": "Paris: 3pm local time, London: 2pm local time",
+    "instants": ["2026-04-06T13:00:00Z", "2026-04-06T13:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Depart 3pm local time, London 3:15pm GMT",
+    "text": "Depart 3pm local time, London 3:15pm GMT",
+    "instants": ["2026-04-06T15:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 9 2026 AoE via email",
+    "text": "April 9 2026 AoE via email",
+    "instants": ["2026-04-10T11:59:00Z"],
+    "sourceZone": "Asia/Kathmandu"
   }
 ]

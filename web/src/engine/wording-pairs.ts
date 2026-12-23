@@ -114,7 +114,7 @@ export const LAST_MINUTE = "23:59 UTC-12:00";
 export const DEADLINES: Rule[] = [
   [
     rule(
-      `(?<keep>${writtenDate}|\\b\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?\\b)(?:[ \\t]?[,–—-]?[ \\t]?(?:EOD|end[ \\t]of[ \\t](?:the[ \\t])?day)\\b)?,?[ \\t]{0,3}(?<open>[(\\[]?)${earth}(?<close>[)\\]]?)(?!${gap},?${gap}(?:at[ \\t])?\\d|[ \\t]{1,3}(?!(?:and|or|deadline|for|to|is|if|on)\\b)\\p{L})`,
+      `(?<keep>${writtenDate}|\\b\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?\\b)(?:[ \\t]?[,–—-]?[ \\t]?(?:EOD|end[ \\t]of[ \\t](?:the[ \\t])?day)\\b)?,?[ \\t]{0,3}(?<open>[(\\[]?)${earth}(?<close>[)\\]]?)(?!${gap},?${gap}(?:at[ \\t])?\\d|[ \\t]{1,3}(?!(?:and|or|deadline|submissions?|cutoff|via|by|for|to|is|if|on)\\b)\\p{L})`,
       "giu",
     ),
     (match) => {
