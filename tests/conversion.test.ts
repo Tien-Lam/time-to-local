@@ -279,3 +279,93 @@ test("omitted and relative range years retain their reference disclosures", () =
     expect(results.map((r) => r.assumptions)).toEqual(assumptions);
   }
 });
+describe("overnight ranges do not depend on the device timezone", () => {
+  // January and July offsets prove that each device timezone took effect.
+  for (const [device, january, july] of [
+    ["Pacific/Honolulu", -600, -600],
+    ["America/Los_Angeles", -480, -420],
+    ["America/New_York", -300, -240],
+    ["UTC", 0, 0],
+    ["Europe/London", 0, 60],
+    ["Asia/Kolkata", 330, 330],
+    ["Asia/Tokyo", 540, 540],
+    ["Australia/Sydney", 660, 600],
+    ["Pacific/Kiritimati", 840, 840],
+  ] as const)
+    test(device, () => {
+      const previous = process.env.TZ;
+      try {
+        process.env.TZ = device;
+        expect(
+          ["2027-01-01T00:00:00Z", "2027-07-01T00:00:00Z"].map(
+            (instant) => 0 - new Date(instant).getTimezoneOffset(),
+          ),
+        ).toEqual([january, july]);
+        for (const [text, start, end] of [
+          [
+            "May 14, 2027 11pm-1am UTC",
+            "2027-05-14T23:00:00Z",
+            "2027-05-15T01:00:00Z",
+          ],
+          [
+            "May 14 11pm-1am UTC",
+            "2026-05-14T23:00:00Z",
+            "2026-05-15T01:00:00Z",
+          ],
+          [
+            "11pm-1am UTC May 14, 2027",
+            "2027-05-14T23:00:00Z",
+            "2027-05-15T01:00:00Z",
+          ],
+          [
+            "tomorrow 11pm-1am UTC",
+            "2026-04-07T23:00:00Z",
+            "2026-04-08T01:00:00Z",
+          ],
+          [
+            "May 14, 2027 11pm-11am UTC",
+            "2027-05-14T23:00:00Z",
+            "2027-05-15T11:00:00Z",
+          ],
+          [
+            "May 14, 2027 11pm-1am JST",
+            "2027-05-14T14:00:00Z",
+            "2027-05-14T16:00:00Z",
+          ],
+          [
+            "May 14, 2027 11pm-1am EST",
+            "2027-05-15T04:00:00Z",
+            "2027-05-15T06:00:00Z",
+          ],
+          [
+            "Dec 31, 2027 10pm-2am UTC",
+            "2027-12-31T22:00:00Z",
+            "2028-01-01T02:00:00Z",
+          ],
+          [
+            "Feb 28, 2028 11pm-1am UTC",
+            "2028-02-28T23:00:00Z",
+            "2028-02-29T01:00:00Z",
+          ],
+          // A same-day range must not gain a day.
+          [
+            "May 14, 2027 1am-11pm UTC",
+            "2027-05-14T01:00:00Z",
+            "2027-05-14T23:00:00Z",
+          ],
+        ]) {
+          const { results, warnings } = convert(text, options);
+          expect([text, ...results.map((r) => r.instant)]).toEqual([
+            text,
+            start,
+            end,
+          ]);
+          expect(results.map((r) => r.endpoint)).toEqual(["start", "end"]);
+          expect(warnings).toEqual([]);
+        }
+      } finally {
+        if (previous === undefined) delete process.env.TZ;
+        else process.env.TZ = previous;
+      }
+    });
+});
