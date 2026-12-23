@@ -288,9 +288,9 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
       // "Mon-Fri 9am, Sat 10am": the first clock already has its days.
       if (
         from.start.isOnlyTime() &&
-        new RegExp(`${REPEATING}[^\\n\\d]{0,40}\\n?[^\\n\\d]{0,12}$`).test(
-          context.text.slice(Math.max(0, from.index - 54), from.index),
-        )
+        new RegExp(
+          `${REPEATING}[^\\n\\d.!?]{0,40}\\n?[^\\n\\d.!?]{0,12}$`,
+        ).test(context.text.slice(Math.max(0, from.index - 54), from.index))
       )
         return false;
       // A clock that ends its line does not take the date heading the next one:

@@ -953,7 +953,7 @@ function convertWording(
         !/[.!?\n]/.test(text.slice(at + own.length, after.start))
       )
         repeatOf[i] = after;
-      else if (linked[i] && repeatOf[i + 1]?.trailing)
+      else if (!repeatOf[i] && linked[i] && repeatOf[i + 1]?.trailing)
         repeatOf[i] = repeatOf[i + 1];
     }
   }
@@ -1020,7 +1020,7 @@ function convertWording(
     while (previous >= 0 && !/\d/.test(parsed[previous].text)) previous--;
     let following = index + 1;
     while (parsed[following] && !/\d/.test(parsed[following].text)) following++;
-    const last = at + own.length;
+    const last = at + clocks.at(-1)!.index! + clocks.at(-1)![0].length;
     const from = Math.max(
       text.lastIndexOf("\n", at) + 1,
       previous < 0
@@ -1702,7 +1702,10 @@ function convertWording(
               !contextDate ||
               Temporal.PlainDate.compare(contextDate, date) > 0 ||
               !contextDate.equals(date);
-            const label = written(repeat.start, repeat.end).text;
+            const label = written(repeat.start, repeat.end).text.replace(
+              /\.$/,
+              "",
+            );
             assumptions.push(`Repeats ${label}: next on ${date}`);
           } else if (inheritsOwnedStart && dateOwner) {
             // The end inherits the accepted start calendar, not a new reading
@@ -1842,7 +1845,9 @@ function convertWording(
                 civilInstants(civil.add({ days }), choice.zone).instants.some(
                   (instant) =>
                     listInstants.includes(instant) ||
-                    (!!sharedDate && neighbour!.ahead?.includes(instant)),
+                    (!repeat &&
+                      !!sharedDate &&
+                      neighbour!.ahead?.includes(instant)),
                 );
               // The next Monday 9am in Tokyo may be a week after "Sunday 8pm ET".
               const shifts = repeat

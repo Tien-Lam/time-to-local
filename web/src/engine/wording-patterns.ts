@@ -63,17 +63,18 @@ export class Rewriter implements Wording {
     });
   }
   /**
-   * Blank out each match that `accept` takes, keeping every position. A `mark`
-   * is left in the first one, for the parser to see that something stood there.
+   * Blank out each match that `accept` takes, keeping every position. A mark that
+   * it returns stands in the first one, for the parser to see what was there.
    */
   blank(
     pattern: RegExp,
-    accept: (match: RegExpMatchArray, end: number) => boolean,
-    mark = "",
+    accept: (match: RegExpMatchArray, end: number) => boolean | string,
   ): void {
     for (const match of this.text.matchAll(pattern)) {
       const end = match.index! + match[0].length;
-      if (!accept(match, end)) continue;
+      const accepted = accept(match, end);
+      if (!accepted) continue;
+      const mark = accepted === true ? "" : accepted;
       const start = match.index! + (match.groups?.keep?.length ?? 0);
       this.text =
         this.text.slice(0, start) +

@@ -19,7 +19,11 @@ const ZONE_AHEAD = rule(
   "i",
 );
 const NOT_CLOCKS = rule(
-  `\\b(?:(?:${month}|weeks?|rooms?|sections?|pages?|items?|steps?|parts?|chapters?|levels?|questions?)[ \\t]{0,3}|(?:won|win|lost|lose|beat|beats|defeated|finished|score|scored|final)\\b[^\\n.;]{0,30})$`,
+  `\\b(?:${month}|weeks?|rooms?|sections?|pages?|items?|steps?|parts?|chapters?|levels?|questions?)[ \\t]{0,3}$`,
+  "i",
+);
+const SCORE = rule(
+  "\\b(?:(?:up|down|over)[ \\t]|(?:won|win|lead|leads|led|leading|trail|trails|trailing|lost|lose|beat|beats|defeated|finished|score|scored|final)\\b[^\\n.;]{0,30})$",
   "i",
 );
 const shortMonth = "(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)";
@@ -53,8 +57,9 @@ const bareRange = (clocks: string[]) =>
     ? clocks
     : clocks.map((clock) => clock.replace(/^(\d):/, "0$1:").slice(0, 5))
   ).join(" - ");
-const AFTER_HOURS =
-  /^[ \t]{0,2}(?:$|[^a-z \t]|(?:on|today|tonight|tomorrow|and|or|every|each|daily|nightly|weekdays|weekends|this|next|for|in|at|if|when|while|is|are|was|we|i|to|until|till|then|but|so|with|works?|time|sharp|only|please|shift|slot|window|call|meeting|kick-?off|show|game|stream|start|starts|onwards?|instead|because|as|by|from|except|mon|tue|wed|thu|fri|sat|sun)(?![a-z])|(?:mon|tues|wednes|thurs|fri|satur|sun)day)/;
+/** "after 5 CT scans", "a 2-1 ET win": the letters are not a timezone. */
+const COUNTED =
+  /^[ \t]{0,2}(?:(?:win|loss|victory|defeat|draw|scan|session|patient|score)\b|(?!(?:is|was|this|as|us|thanks|always|unless|across|perhaps|sometimes|plus|works|starts|begins|ends|opens|closes|kicks|goes|runs|airs|lasts|means|hours|days|guys|folks|weekdays|weekends|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|tues|thurs|sundays)\b)[a-z]+s\b)/;
 /** Whether numbers before a timezone are a date, a score or a count of things. */
 function notHours(match: RegExpMatchArray): boolean {
   const { from, to } = match.groups!;
@@ -64,8 +69,8 @@ function notHours(match: RegExpMatchArray): boolean {
   const before = input.slice(Math.max(0, match.index! - 40), match.index);
   return (
     // "2-1 ET" is not a shift of eleven hours.
-    (to !== undefined && +from < 6 && +to < +from) ||
-    !AFTER_HOURS.test(rest) ||
+    (to !== undefined && ((+from < 6 && +to < +from) || SCORE.test(before))) ||
+    COUNTED.test(rest) ||
     NOT_CLOCKS.test(before)
   );
 }

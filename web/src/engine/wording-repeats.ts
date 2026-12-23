@@ -44,7 +44,7 @@ const BEFORE_CLOCK = rule(
 const EXPLICIT =
   /every|each|daily|nightly|weekdays|weekends|days a week|days\b.*days\b/i;
 const NOT_REPEATING =
-  /(?:\b(?:last|next|past)|(?:\b(?:can't|cannot|can’t|not|don't|don’t|won't|won’t|except|no|moved|moving|changed|shifted|switched|rescheduled|postponed|pushed)\b[^\n.;]{0,16}))[ \t]$/i;
+  /(?:\b(?:last|next|past)|(?:\b(?:closed|busy|away|off|unavailable|can't|cannot|can’t|not|don't|don’t|won't|won’t|except|no|moved|moving|changed|shifted|switched|rescheduled|postponed|pushed)\b[^\n.;,]{0,16}))[ \t]$/i;
 
 /** Whether the days are ones that a time repeats on, and on which side of it. */
 function placeOf(
@@ -61,7 +61,9 @@ function placeOf(
     // "8pm ET Friday, Saturday 2pm ET" is two events.
     if (next && !next.between.trim())
       return explicit || joined ? "leading" : undefined;
-    return /^[ \t]?[-–/&\d]/.test(after) ? undefined : "trailing";
+    return /^[ \t]?(?:[-–&\d]|\/(?![ \t]?\d))/.test(after)
+      ? undefined
+      : "trailing";
   }
   if (!next || explicit) return next && "leading";
   if (joined) {
@@ -101,21 +103,17 @@ function daysOf(phrase: string): Set<number> {
 export function repeatingDays(message: Rewriter): Repeat[] {
   const repeats: Repeat[] = [];
   const { text } = message;
-  message.blank(
-    DAYS,
-    (match, end) => {
-      const start = match.index!;
-      const place = placeOf(
-        match[0],
-        text.slice(Math.max(0, start - 50), start),
-        text.slice(end, end + 60),
-      );
-      if (!place) return false;
-      const trailing = place === "trailing";
-      repeats.push({ start, end, days: daysOf(match[0]), trailing });
-      return true;
-    },
-    REPEATING,
-  );
+  message.blank(DAYS, (match, end) => {
+    const start = match.index!;
+    const place = placeOf(
+      match[0],
+      text.slice(Math.max(0, start - 50), start),
+      text.slice(end, end + 60),
+    );
+    if (!place) return false;
+    const trailing = place === "trailing";
+    repeats.push({ start, end, days: daysOf(match[0]), trailing });
+    return trailing || REPEATING;
+  });
   return repeats;
 }
