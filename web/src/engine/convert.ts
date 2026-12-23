@@ -989,9 +989,10 @@ function convertWording(
           /^[ \t)]*[,(–:-]?[ \t]*((?:starting|starts|beginning|from|effective|commencing)[ \t]{1,2}(?:on[ \t])?)?$/i,
         );
       // "Daily 9am ET (April 13 cancelled)" does not start on that day.
-      const alone = /^[ \t]{0,3}(?:$|[\n./)])/.test(
-        text.slice(next.index + next.text.trimEnd().length),
-      );
+      const excepted =
+        /^[^\n.;!?]{0,60}?\b(?:closed|closing|cancell?ed|off|holiday|no|not|none|skip(?:ped|ping)?|exclud(?:ed|ing)|except(?:ed)?|moved|postponed|rescheduled|deadline|due|break|unavailable|away|out)\b/i.test(
+          text.slice(next.index + next.text.length),
+        );
       const date = componentDate(next.start);
       // "Starting March 2", read in April, has started: it is not next March.
       const passed =
@@ -1000,8 +1001,7 @@ function convertWording(
           .toZonedDateTimeISO(options.sourceZone)
           .toPlainDate()
           .until(date).days > 183;
-      if (joint && (joint[1] || next.end || alone) && !passed)
-        repeatsFrom[i] = date;
+      if (joint && (joint[1] || !excepted) && !passed) repeatsFrom[i] = date;
     }
   }
   /** The next of its days on which a repeating time has not passed. */
