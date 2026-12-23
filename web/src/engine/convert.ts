@@ -1679,7 +1679,11 @@ function convertWording(
                   }
                 : {}),
               instant,
-              ...(exactNow ? { exact: true } : {}),
+              // "In 2 hours" is an instant too, whichever timezone counts it.
+              ...(exactNow ||
+              components.tags().has("result/relativeDateAndTime")
+                ? { exact: true }
+                : {}),
               sourceZone: choice.zone,
               sourceLabel: choice.label,
               interpretation:

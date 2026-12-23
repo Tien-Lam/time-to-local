@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { convert } from "../web/src/engine/convert";
 import { applyEdits, sourceCivil } from "../web/src/engine/edits";
+import { resolveZone } from "../web/src/engine/zones";
 import {
+  assumptionSummary,
   endsBeforeStart,
   rangePair,
   resultGroups,
@@ -165,6 +167,10 @@ describe("corrected readings", () => {
     const zoned = (zone: string) =>
       applyEdits(today, { [today[0].group]: { zone } });
     expect(instants(zoned("Asia/Shanghai"))).toEqual(["2026-04-09T07:00:00Z"]);
+    // April is summer time in Chicago, but it is still the US meaning.
+    expect(instants(zoned("America/Chicago"))).toEqual([
+      "2026-04-08T20:00:00Z",
+    ]);
     // London is neither meaning, so either day may still be the right one.
     const london = zoned("Europe/London");
     expect(instants(london)).toEqual([
@@ -208,8 +214,65 @@ describe("corrected readings", () => {
     ]);
   });
 
+  test("pair a range's ends when its date and timezone both change", () => {
+    const late = { ...options, now: "2026-04-08T18:00:00Z" };
+    const results = convert("CST today 3pm to 5pm", late).results;
+    const [start, end] = [results[0].group, results.at(-1)!.group];
+    const moved = (edits: Parameters<typeof applyEdits>[1]) =>
+      instants(applyEdits(results, edits));
+    expect(
+      moved({ [start]: { zone: "Asia/Shanghai", date: "2026-04-10" } }),
+    ).toEqual(["2026-04-10T07:00:00Z", "2026-04-10T09:00:00Z"]);
+    expect(
+      moved({ [start]: { zone: "Europe/London", date: "2026-04-10" } }),
+    ).toEqual(["2026-04-10T14:00:00Z", "2026-04-10T16:00:00Z"]);
+    expect(
+      moved({
+        [start]: { date: "2026-04-10" },
+        [end]: { zone: "Asia/Shanghai" },
+      }).at(-1),
+    ).toBe("2026-04-10T09:00:00Z");
+  });
+
+  test("never move the current instant at the end of a range", () => {
+    const late = { ...options, now: "2026-04-08T18:00:00Z" };
+    for (const text of ["9am UTC to now UTC", "9am UTC until now"]) {
+      const results = convert(text, late).results;
+      const edited = applyEdits(results, {
+        [results[0].group]: { zone: "Asia/Tokyo", date: "2026-04-07" },
+      });
+      expect(instants(edited)).toEqual([
+        "2026-04-07T00:00:00Z",
+        "2026-04-08T18:00:00Z",
+      ]);
+    }
+  });
+
+  test("say which timezone an assumed date came from", () => {
+    const results = read("3pm");
+    const [edited] = applyEdits(results, {
+      [results[0].group]: { zone: "Asia/Tokyo" },
+    });
+    expect(assumptionSummary(results[0], "en-AU")).toEndWith(
+      `in ${results[0].sourceLabel}`,
+    );
+    expect(assumptionSummary(edited, "en-AU")).toEndWith(
+      `in ${results[0].sourceLabel}`,
+    );
+  });
+
+  test("read typed offsets with their written sign", () => {
+    expect(resolveZone("UTC+8", "")).toBe("+08:00");
+    expect(resolveZone("gmt+8", "")).toBe("+08:00");
+    expect(resolveZone("GMT −3:30", "")).toBe("-03:30");
+    expect(resolveZone("UTC+", "")).toBeUndefined();
+    expect(resolveZone("UTC+99", "")).toBeUndefined();
+    expect(resolveZone("UTC", "")).toBe("UTC");
+  });
+
   test("mark instants that no timezone can change", () => {
     expect(read("now in Tokyo")[0].exact).toBe(true);
+    expect(read("in 2 hours")[0].exact).toBe(true);
     expect(read("Epoch 1775736000")[0].exact).toBe(true);
     expect(read("April 9, 2026 3pm UTC")[0].exact).toBeUndefined();
   });

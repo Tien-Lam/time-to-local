@@ -1,5 +1,4 @@
 import {
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -255,30 +254,36 @@ function DateTimeWheels({
 /** Replaces the detected timezone. Empty means as detected. */
 function DetectedZone({
   id,
-  detected,
+  followsStart,
   current,
   zone,
   onChange,
 }: {
   id: string;
-  detected: string;
+  /** This range end uses the timezone chosen for its start. */
+  followsStart: boolean;
+  /** Every source label in use. */
   current: string;
   zone: string | undefined;
   onChange: (zone: string | undefined) => void;
 }) {
   const [text, setText] = useState(zone ?? "");
   const resolved = resolveZone(text, "");
-  // Undo edit clears the field; unfinished text stays while it is typed.
-  useEffect(() => {
-    setText((text) => (zone === undefined ? "" : text));
-  }, [zone]);
+  /** In use before typing began. Unfinished text must not leave its own. */
+  const before = useRef(zone);
   // Each new timezone can change the lines above this field while its list is
   // open. The list follows its field on resize, but not when the field moves.
   useLayoutEffect(() => {
     window.dispatchEvent(new Event("resize"));
   }, [current]);
   return (
-    <div className="detected-zone">
+    <div
+      className="detected-zone"
+      onFocus={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget))
+          before.current = zone;
+      }}
+    >
       <label htmlFor={id}>Timezone</label>
       <ZoneChoice
         id={id}
@@ -286,12 +291,12 @@ function DetectedZone({
         value={text}
         onChange={(next) => {
           setText(next);
-          const choice = resolveZone(next, "");
-          // Keep the last timezone until the text names another one.
-          if (choice !== undefined && choice !== (zone ?? ""))
-            onChange(choice || undefined);
+          // "Lahore" passes through "la", so text that names no timezone goes
+          // back to the one in use before it.
+          const choice = resolveZone(next, "") ?? before.current;
+          if ((choice || undefined) !== zone) onChange(choice || undefined);
         }}
-        placeholder={`As detected · ${detected}`}
+        placeholder={followsStart ? "Same as start" : "As detected"}
         describedBy={resolved === undefined ? `${id}-help` : undefined}
         invalid={resolved === undefined}
         triggerLabel="Show timezones for this time"
@@ -313,7 +318,6 @@ export function DetectedTime({
   open,
   resettable,
   zone,
-  detectedZone,
   onOpenChange,
   onEdit,
 }: {
@@ -326,11 +330,11 @@ export function DetectedTime({
   resettable: boolean;
   /** The timezone chosen for this mention, if any. */
   zone: string | undefined;
-  detectedZone: string;
   onOpenChange: (open: boolean) => void;
   onEdit: (edit: Edit | undefined) => void;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
+  const [resets, setResets] = useState(0);
   const [first] = entries;
   const civil = sourceCivil(first);
   const panel = `edit-${first.group}`;
@@ -396,9 +400,13 @@ export function DetectedTime({
           />
           {!first.dateOnly && !first.exact && (
             <DetectedZone
+              // Undo edit also clears unfinished text.
+              key={resets}
               id={`zone-${first.group}`}
-              detected={detectedZone}
-              current={first.sourceLabel}
+              followsStart={!!first.edited?.followsStart}
+              current={[
+                ...new Set(entries.map((entry) => entry.sourceLabel)),
+              ].join(" or ")}
               zone={zone}
               onChange={(zone) => onEdit({ zone })}
             />
@@ -410,6 +418,7 @@ export function DetectedTime({
                 className="muted"
                 onPress={() => {
                   onEdit(undefined);
+                  setResets((count) => count + 1);
                   trigger.current?.focus();
                 }}
               >

@@ -19,7 +19,7 @@ export interface TimeResult {
   numericDate?: { date: string; order: "mdy" | "dmy" };
   instant?: string;
   dateOnly?: string;
-  /** "Now" or a timestamp: an instant that no source timezone can change. */
+  /** "Now", "in 2 hours" or a timestamp: an instant that no source timezone can change. */
   exact?: boolean;
   sourceZone: string;
   sourceLabel: string;
@@ -28,7 +28,12 @@ export interface TimeResult {
   occurrences: number;
   /** A correction by the user: the source reading in use, and the detected one.
    * Without an instant or date, the corrected time is skipped by a clock change. */
-  edited?: { civil: string; from: string };
+  edited?: {
+    civil: string;
+    from: string;
+    /** A range end that took the timezone chosen for its start. */
+    followsStart?: boolean;
+  };
 }
 
 export interface Conversion {

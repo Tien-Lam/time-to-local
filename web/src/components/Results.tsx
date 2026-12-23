@@ -46,7 +46,6 @@ export function ResultCard({
   onCopyRange,
   onInterpret,
   edits,
-  detectedZones,
   editing,
   onEditingChange,
   onEdit,
@@ -58,8 +57,6 @@ export function ResultCard({
   onCopyRange: (pair: [TimeResult, TimeResult], id: string) => void;
   onInterpret: (field: "date-order" | "reference-date") => void;
   edits: Edits;
-  /** Source labels before any correction, by result group. */
-  detectedZones: Readonly<Record<string, string>>;
   editing: string | undefined;
   onEditingChange: (group: string | undefined) => void;
   onEdit: (group: string, edit: Edit | undefined) => void;
@@ -154,7 +151,6 @@ export function ResultCard({
                 options={options}
                 open={editing === result.group}
                 zone={edits[result.group]?.zone}
-                detectedZone={detectedZones[result.group] ?? result.sourceLabel}
                 resettable={!!result.edited && !!edits[result.group]}
                 onOpenChange={(open) =>
                   onEditingChange(open ? result.group : undefined)

@@ -714,15 +714,6 @@ export default function App({
     () => applyEdits(conversion.results, edits),
     [conversion.results, edits],
   );
-  const detectedZones = useMemo(() => {
-    const labels: Record<string, string> = {};
-    for (const { group, sourceLabel } of conversion.results)
-      labels[group] =
-        labels[group] === undefined || labels[group] === sourceLabel
-          ? sourceLabel
-          : "several meanings";
-    return labels;
-  }, [conversion.results]);
   const groups = targetZone ? resultGroups(results) : [];
   const skipped = groups.some((group) =>
     group.entries.some((entry) => !entry.instant && !entry.dateOnly),
@@ -1144,7 +1135,6 @@ export default function App({
                     }
                     onInterpret={openInterpretation}
                     edits={edits}
-                    detectedZones={detectedZones}
                     editing={editing}
                     onEditingChange={setEditing}
                     onEdit={editReading}

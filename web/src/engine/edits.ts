@@ -65,18 +65,26 @@ function corrected(entry: TimeResult, edit: Edit, shift: number): string {
   return entry.dateOnly ? date : `${date}T${edit.time ?? civil.slice(11)}`;
 }
 
+/** The offsets a timezone uses in a year, so summer time does not matter. */
+function offsets(zone: string, year: number): number[] {
+  return [1, 7].map(
+    (month) =>
+      Temporal.PlainDate.from({ year, month, day: 1 }).toZonedDateTime(zone)
+        .offsetNanoseconds,
+  );
+}
+
 /** The alternatives a chosen timezone leaves open. */
 function inZone(entries: TimeResult[], zone: string): TimeResult[] {
   // Choosing the city behind one meaning of CST also settles which "today" the
   // message meant. Any other timezone replaces them all.
-  const same = entries.filter(
-    (entry) =>
-      entry.instant &&
-      Temporal.Instant.from(entry.instant)
-        .toZonedDateTimeISO(zone)
-        .toPlainDateTime()
-        .toString() === sourceCivil(entry),
-  );
+  const same = entries.filter((entry) => {
+    if (!entry.instant) return false;
+    const read = Temporal.Instant.from(entry.instant).toZonedDateTimeISO(
+      entry.sourceZone,
+    );
+    return offsets(zone, read.year).includes(read.offsetNanoseconds);
+  });
   const open = same.length ? same : entries;
   const dates = new Set(open.map((entry) => sourceCivil(entry)));
   return open.map((entry) => ({
@@ -99,7 +107,7 @@ function inZone(entries: TimeResult[], zone: string): TimeResult[] {
       ...entry.assumptions.filter((value) => !ZONE_PROVENANCE.test(value)),
       // The reference date still belongs to the timezone it was read in.
       ...(entry.assumptions.some((value) =>
-        value.startsWith("Reference date used: "),
+        /^(?:Reference date used|Date assumed): /.test(value),
       ) &&
       !entry.assumptions.some((value) =>
         value.startsWith("Date context timezone: "),
@@ -114,19 +122,21 @@ function inZone(entries: TimeResult[], zone: string): TimeResult[] {
 function editGroup(
   detected: TimeResult[],
   edit: Edit,
-  shiftOf: (entry: TimeResult) => number,
+  /** Days each detected alternative moves, by result ID. */
+  shifts: ReadonlyMap<string, number>,
+  followsStart: boolean,
 ): TimeResult[] {
   const entries = edit.zone ? inZone(detected, edit.zone) : detected;
   const readings = new Map<string, TimeResult>();
   // Only the chosen parts are shared. Changing the time keeps alternative
   // dates, and changing either keeps alternative timezones.
   for (const entry of entries) {
-    const key = `${entry.sourceZone}-${corrected(entry, edit, shiftOf(entry))}`;
+    const key = `${entry.sourceZone}-${corrected(entry, edit, shifts.get(entry.id)!)}`;
     if (!readings.has(key)) readings.set(key, entry);
   }
   return [...readings].flatMap(([key, entry]) => {
     const { numericDate, instant: _, dateOnly, ...rest } = entry;
-    const shift = shiftOf(entry);
+    const shift = shifts.get(entry.id)!;
     const newDate = !!edit.date || !!shift;
     const civil = corrected(entry, edit, shift);
     const interpretation = lastingInterpretation(entry, newDate);
@@ -139,7 +149,11 @@ function editGroup(
       ...rest,
       ...(newDate || !numericDate ? {} : { numericDate }),
       interpretation,
-      edited: { civil, from: sourceCivil(entry) },
+      edited: {
+        civil,
+        from: sourceCivil(entry),
+        ...(followsStart ? { followsStart } : {}),
+      },
       assumptions: [
         ...entry.assumptions.filter(
           (value) => !newDate || !DATE_PROVENANCE.test(value),
@@ -186,8 +200,11 @@ export function applyEdits(results: TimeResult[], edits: Edits): TimeResult[] {
   }
   const zones = (entries: TimeResult[]) =>
     [...new Set(entries.map((entry) => entry.sourceZone))].join();
-  const sharedZone = ([{ rangeId, endpoint }]: TimeResult[], own: string) => {
-    if (!rangeId || endpoint !== "end") return;
+  const sharedZone = (
+    [{ rangeId, endpoint, exact }]: TimeResult[],
+    own: string,
+  ) => {
+    if (!rangeId || endpoint !== "end" || exact) return;
     for (const [group, entries] of groups)
       if (
         entries[0].rangeId === rangeId &&
@@ -197,13 +214,14 @@ export function applyEdits(results: TimeResult[], edits: Edits): TimeResult[] {
         return edits[group]?.zone;
   };
   return [...groups].flatMap(([group, entries]) => {
-    const edit = {
-      ...edits[group],
-      zone: edits[group]?.zone ?? sharedZone(entries, zones(entries)),
-    };
+    const shared = edits[group]?.zone
+      ? undefined
+      : sharedZone(entries, zones(entries));
+    const edit = { ...edits[group], zone: edits[group]?.zone ?? shared };
     const shiftOf = (entry: TimeResult) => {
       const start = starts.get(entry.rangeId ?? "");
-      if (!start || entry.endpoint !== "end" || edit.date) return 0;
+      if (!start || entry.endpoint !== "end" || entry.exact || edit.date)
+        return 0;
       // Alternative starts can fall on different days, so each end follows its
       // own. A range across timezones has no counterpart to look for.
       const zone = start.entries.filter(
@@ -215,13 +233,17 @@ export function applyEdits(results: TimeResult[], edits: Edits): TimeResult[] {
         start.entries[0];
       return sourceDate(sourceCivil(own)).until(sourceDate(start.date)).days;
     };
+    // Pair ends with starts as detected, before a new timezone relabels them.
+    const shifts = new Map(
+      entries.map((entry) => [entry.id, shiftOf(entry)] as const),
+    );
     // A reading put back as it was keeps its explanations.
     return !edit.zone &&
       entries.every(
         (entry) =>
-          corrected(entry, edit, shiftOf(entry)) === sourceCivil(entry),
+          corrected(entry, edit, shifts.get(entry.id)!) === sourceCivil(entry),
       )
       ? entries
-      : editGroup(entries, edit, shiftOf);
+      : editGroup(entries, edit, shifts, !!shared);
   });
 }

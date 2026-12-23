@@ -104,6 +104,12 @@ export function sourceDescription(result: TimeResult): string {
   return `${result.sourceLabel}${result.sourceLabel.includes(result.interpretation) ? "" : ` · ${result.interpretation}`} · UTC${offset}`;
 }
 
+function contextZone(result: TimeResult): string | undefined {
+  return result.assumptions
+    .find((value) => value.startsWith("Date context timezone: "))
+    ?.slice("Date context timezone: ".length);
+}
+
 export function referenceSummary(
   result: TimeResult,
   locale: string,
@@ -111,11 +117,8 @@ export function referenceSummary(
   const date = result.assumptions
     .find((value) => value.startsWith("Reference date used: "))
     ?.slice(21);
-  const contextZone = result.assumptions
-    .find((value) => value.startsWith("Date context timezone: "))
-    ?.slice("Date context timezone: ".length);
   return date
-    ? `Reference: ${humanDate(date, locale)} in ${contextZone ?? (result.dateOnly ? zoneName(result.sourceZone) : result.sourceLabel)}`
+    ? `Reference: ${humanDate(date, locale)} in ${contextZone(result) ?? (result.dateOnly ? zoneName(result.sourceZone) : result.sourceLabel)}`
     : undefined;
 }
 
@@ -124,7 +127,8 @@ export function assumptionSummary(result: TimeResult, locale: string): string {
     .find((value) => value.startsWith("Date assumed: "))
     ?.slice(14);
   if (date)
-    return `Assuming ${humanDate(date, locale)} in ${result.sourceLabel}`;
+    // A corrected timezone did not choose the date.
+    return `Assuming ${humanDate(date, locale)} in ${(result.edited && contextZone(result)) || result.sourceLabel}`;
   if (
     result.assumptions.some((value) =>
       value.startsWith("Source timezone assumed:"),
