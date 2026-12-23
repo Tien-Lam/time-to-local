@@ -22987,5 +22987,116 @@
       "2026-04-10T03:00:00Z"
     ],
     "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Webinars at 9 ET, April 8-11",
+    "text": "Webinars at 9 ET, April 8-11",
+    "instants": [
+      "2026-04-08T13:00:00Z",
+      "2026-04-09T01:00:00Z",
+      "2026-04-11T13:00:00Z",
+      "2026-04-12T01:00:00Z"
+    ],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Webinars each morning at 9 ET April 8-11",
+    "text": "Webinars each morning at 9 ET April 8-11",
+    "instants": ["2026-04-08T13:00:00Z", "2026-04-11T13:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Class 4/8 at 9 ET to 4/9 at 11 ET",
+    "text": "Class 4/8 at 9 ET to 4/9 at 11 ET",
+    "instants": [
+      "2026-04-08T13:00:00Z",
+      "2026-04-09T01:00:00Z",
+      "2026-04-09T15:00:00Z",
+      "2026-04-10T03:00:00Z"
+    ],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: at 9 ET April 8 to 11",
+    "text": "at 9 ET April 8 to 11",
+    "instants": [
+      "2026-04-08T13:00:00Z",
+      "2026-04-09T01:00:00Z",
+      "2026-04-11T13:00:00Z",
+      "2026-04-12T01:00:00Z"
+    ],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: at 9 ET 4/8 - 4/11",
+    "text": "at 9 ET 4/8 - 4/11",
+    "instants": [
+      "2026-04-08T13:00:00Z",
+      "2026-04-09T01:00:00Z",
+      "2026-04-11T13:00:00Z",
+      "2026-04-12T01:00:00Z"
+    ],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: at 9 ET 2026-04-08 to 2026-04-11",
+    "text": "at 9 ET 2026-04-08 to 2026-04-11",
+    "instants": [
+      "2026-04-08T13:00:00Z",
+      "2026-04-09T01:00:00Z",
+      "2026-04-11T13:00:00Z",
+      "2026-04-12T01:00:00Z"
+    ],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 2026-04-09 9-5 ET",
+    "text": "2026-04-09 9-5 ET",
+    "instants": [
+      "2026-04-09T13:00:00Z",
+      "2026-04-10T01:00:00Z",
+      "2026-04-09T21:00:00Z",
+      "2026-04-10T09:00:00Z"
+    ],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 2026-04-09 8-11 EST",
+    "text": "2026-04-09 8-11 EST",
+    "instants": [
+      "2026-04-09T13:00:00Z",
+      "2026-04-10T01:00:00Z",
+      "2026-04-09T16:00:00Z",
+      "2026-04-10T04:00:00Z"
+    ],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 9 9-5 ET",
+    "text": "April 9 9-5 ET",
+    "instants": [
+      "2026-04-09T13:00:00Z",
+      "2026-04-10T01:00:00Z",
+      "2026-04-09T21:00:00Z",
+      "2026-04-10T09:00:00Z"
+    ],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: from 12 ET to 3am",
+    "text": "from 12 ET to 3am",
+    "instants": ["2026-04-06T04:00:00Z", "2026-04-06T07:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 13-17, 9-5 ET",
+    "text": "April 13-17, 9-5 ET",
+    "instants": [
+      "2026-04-13T13:00:00Z",
+      "2026-04-14T01:00:00Z",
+      "2026-04-17T21:00:00Z",
+      "2026-04-18T09:00:00Z"
+    ],
+    "sourceZone": "Asia/Kathmandu"
   }
 ]

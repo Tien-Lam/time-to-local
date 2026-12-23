@@ -1019,19 +1019,32 @@ function convertWording(
         ? [12]
         : [0, 12];
   };
+  /** "to April 9", "- 4/11", or the 11 of "April 8-11"; not an overnight end. */
+  const statesOwnDay = (
+    rest: string,
+    start: ParsedComponents,
+    end: ParsedComponents,
+  ) => {
+    if (
+      /(?:[-–—][ \t]*|\b(?:to|until|till|through)[ \t]+)(?:today|tomorrow|mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|\d{1,2}[ \t](?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|\d{1,2}[/.]\d|\d{4}-\d)/i.test(
+        rest,
+      )
+    )
+      return true;
+    if (!end.isCertain("day")) return false;
+    const days = componentDate(start).until(componentDate(end)).days;
+    return (
+      days > 1 || (days === 1 && end.get("hour")! >= (start.get("hour") ?? 0))
+    );
+  };
   /** Whether the end of a range from a bare hour states its own clock or date. */
-  const endOf = ({ text: own }: (typeof parsed)[number]) => {
+  const endOf = ({ text: own, start, end }: (typeof parsed)[number]) => {
     const rest = own
       .split(/\d{1,2}:00:00/)
       .slice(1)
       .join(" ");
-    return UNTIL.test(rest)
-      ? "clock"
-      : /(?:[-–—][ \t]*|\b(?:to|until|till|through)[ \t]+)(?:today|tomorrow|mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|\d{1,2}[ \t](?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))/i.test(
-            rest,
-          )
-        ? "date"
-        : undefined;
+    if (UNTIL.test(rest)) return "clock";
+    return end && statesOwnDay(rest, start, end) ? "date" : undefined;
   };
   /** The halves of the day that "8-11 EST" may mean. */
   const halvesOf = (index: number): (0 | 12)[] | undefined => {
@@ -1050,7 +1063,7 @@ function convertWording(
     // "9am to 5 ET": only the end is bare, and it follows the start.
     if (
       parsed[index].end &&
-      /\d[^\n]*(?:\b(?:to|until|till)\b|[-–—])[^\n]*$/i.test(
+      /(?:\d[ \t]?[AaPp]\.?[Mm]\b\.?|:\d\d|\b[Aa]t[ \t]\d{1,2}|\d[ \t]?[A-Z]{2,5}|[Nn]oon|[Mm]idnight)[^\n\d]{0,12}?(?:\b(?:to|until|till)\b|[-–—])[^\n]*$/.test(
         own.slice(0, clocks[0].index),
       )
     )
@@ -2049,6 +2062,8 @@ function convertWording(
           // "tonight at 8 ET to tomorrow at 9 ET": the end may be am or pm.
           const endHalves =
             endStated === "date" &&
+            components.isCertain("hour") &&
+            /:00:00[^]*:00:00/.test(r.text) &&
             (halves!.length === 1 || endHalvesOf(r).length === 1)
               ? endHalvesOf(r)
               : halves;
@@ -2085,8 +2100,26 @@ function convertWording(
                   civil = dated
                     .toPlainDate()
                     .toPlainDateTime(begun.toPlainTime());
-                else if (endStated === "date")
+                else if (/:00:00 - \d{1,2}:00:00/.test(r.text)) {
+                  // "April 13-17, 9-5 ET" is from 9 to 5 on each of its days.
+                  const closes = begun.add({
+                    hours: (hour - (begun.hour % 12) + 12) % 12 || 12,
+                  });
+                  civil = dated
+                    .toPlainDate()
+                    .add({
+                      days: begun.toPlainDate().until(closes.toPlainDate())
+                        .days,
+                    })
+                    .toPlainDateTime(closes.toPlainTime());
+                } else if (endStated === "date")
                   civil = dated.with({ hour: hour + half });
+                // "12 ET to 3am" is three hours, not a day and three hours.
+                else if (
+                  !r.end?.isCertain("day") &&
+                  begun.until(civil, { largestUnit: "hours" }).hours >= 24
+                )
+                  civil = civil.subtract({ days: 1 });
               } else {
                 civil = dated.with({ hour: hour + half });
                 if (repeat && repeated) {
