@@ -5,11 +5,11 @@ import type { Parser, Refiner } from "chrono-node";
 import type { ParsedComponents } from "chrono-node";
 import type { Temporal as TemporalTypes } from "@js-temporal/polyfill";
 import { temporal as Temporal } from "./temporal";
-import { AMBIGUOUS, FIXED, REGIONAL } from "./zones";
+import { AMBIGUOUS, FIXED, REGIONAL, cityZones } from "./zones";
 const abbreviations = Object.keys({ ...FIXED, ...AMBIGUOUS, ...REGIONAL }).join(
   "|",
 );
-const dateParts = ["year", "month", "day"] as const;
+export const dateParts = ["year", "month", "day"] as const;
 const unrelatedDateBoundary = "result/unrelated-date-boundary";
 export function startsAfterUnrelatedDate(c: ParsedComponents): boolean {
   return c.tags().has(unrelatedDateBoundary);
@@ -45,6 +45,28 @@ export function numericDateOrder(
       ? "mdy"
       : fallback;
 }
+const SCORE_CUE =
+  /(?:\b(?:from|between|at|open|hours|daily|today|tomorrow|tonight|call|meet(?:ing)?|time)|@|:)[ \t]+$/i;
+const startsWithCity = (words: string[]) =>
+  words.some((_, i) => cityZones(words.slice(0, i + 1).join(" ")).length > 0);
+/** Whether "9 - 12 Central" or "2 - 4 Tokyo time" is hours in a zone. */
+function isHours(before: string, range: string, after: string): boolean {
+  if (/^[ \t]+(?:US[ \t]+)?(?:Pacific|Eastern|Central|Mountain)\b/.test(after))
+    return true;
+  const place = after.match(
+    /^((?:[ \t]+\p{Lu}[\p{L}.'-]*){1,3})([ \t]+time\b)?/u,
+  );
+  if (!place || !startsWithCity(place[1].trim().split(/[ \t]+/))) return false;
+  if (place[2]) return true;
+  // "Boston 1 - 2 New York" is a score.
+  const [from, to] = range.split(/[-–—]/).map(Number);
+  const team = before.match(/(?:\p{Lu}[\p{L}.'-]*[ \t]+){1,3}$/u)?.[0] ?? "";
+  const words = team.trim().split(/[ \t]+/);
+  return from < to && !words.some((_, i) => startsWithCity(words.slice(i)));
+}
+const CLOCK = /\d[:.]\d\d\b|\d[ \t]?[ap]\.?m\b|\bnoon\b|\bmidnight\b/i;
+const DATE_WORD =
+  /\b(?:mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i;
 type WrittenDateParser = Parser & {
   innerExtract: (
     context: ParsingContext,
@@ -228,6 +250,30 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
     adapter.shouldMergeResults = (between, from, to, context) => {
       if (!shouldMerge(between, from, to, context)) return false;
       const separator = between.trim();
+      // A clock that ends its line does not take the date heading the next one:
+      // "18:00 CEST\nJuly 22 - Qualifier 2; 18:00 CEST".
+      if (
+        from.start.isOnlyTime() &&
+        to.start.isOnlyDate() &&
+        /\n/.test(from.text.match(/\s*$/)![0] + between)
+      ) {
+        const { text } = context;
+        const lineStart = text.lastIndexOf("\n", from.index - 1) + 1;
+        const nextBreak = text.indexOf("\n", to.index);
+        const nextLine = text.slice(
+          to.index + to.text.trimEnd().length,
+          nextBreak < 0 ? undefined : nextBreak,
+        );
+        if (
+          CLOCK.test(nextLine) ||
+          DATE_WORD.test(text.slice(lineStart, from.index)) ||
+          (!to.start.isCertain("day") &&
+            !nextLine.trim() &&
+            nextBreak >= 0 &&
+            CLOCK.test(text.slice(nextBreak).split(/\n[ \t]*\n/)[0]))
+        )
+          return false;
+      }
       if (
         /^[-–]$/.test(separator) &&
         ((from.start.isOnlyDate() &&
@@ -662,6 +708,158 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
           ),
         ];
       });
+    },
+  });
+  // "14:00 UTC on the 26th", "Tue 14th after 15:00": a day without its month is
+  // the coming one, or the nearest that falls on the stated weekday.
+  parser.parsers.push({
+    pattern: () =>
+      /(?<![\w-])(?:(?:on[ \t]+)?(mon|tue|wed|thu|fri|sat|sun)(?:day|s|sday|nesday|rs|rsday|urday)?,?[ \t]+(?:the[ \t]+)?|on[ \t]+the[ \t]+)(\d{1,2})(?:st|nd|rd|th)\b(?=[ \t]*(?:$|[\n,.;:!?)@]|(?:at|from|after|before|by|between|until|to|and)\b|\d))/i,
+    extract: (context, match) => {
+      const components = context.createParsingComponents({});
+      const today = Temporal.PlainDate.from({
+        year: components.get("year")!,
+        month: components.get("month")!,
+        day: components.get("day")!,
+      });
+      const day = +match[2];
+      const weekday = match[1]
+        ? ["sun", "mon", "tue", "wed", "thu", "fri", "sat"].indexOf(
+            match[1].toLowerCase(),
+          )
+        : undefined;
+      const first = today.with({ day: 1 });
+      const date = [0, 1, -1, 2, -2, 3]
+        .map((months) => first.add({ months }))
+        .filter((start) => day >= 1 && day <= start.daysInMonth)
+        .map((start) => start.with({ day }))
+        .find((candidate) =>
+          weekday === undefined
+            ? Temporal.PlainDate.compare(candidate, today) >= 0
+            : candidate.dayOfWeek % 7 === weekday,
+        );
+      if (!date) return null;
+      components.assign("day", date.day);
+      components.imply("month", date.month);
+      components.imply("year", date.year);
+      return components;
+    },
+  });
+  // "May 10, 2026: 3pm, ends on the 12th" stays in the month already written.
+  parser.refiners.push({
+    refine: (context, results) => {
+      const reference = context.createParsingComponents({}).date().getTime();
+      let written:
+        | { recent: boolean; end: number; date: TemporalTypes.PlainDate }
+        | undefined;
+      for (const { index, text, start } of results) {
+        if (
+          written &&
+          start.isCertain("day") &&
+          !start.isCertain("month") &&
+          !start.isCertain("weekday") &&
+          !/\n[ \t]*\n/.test(context.text.slice(written.end, index)) &&
+          // "Born May 1, 1990. Meet on the 10th" is about the coming 10th.
+          (written.recent ||
+            !/[.!?]\s/.test(context.text.slice(written.end, index)))
+        ) {
+          const day = start.get("day")!;
+          const first = written.date.with({ day: 1 });
+          const date = [0, 1, 2]
+            .map((months) => first.add({ months }))
+            .filter((month) => day <= month.daysInMonth)
+            .map((month) => month.with({ day }))
+            .find(
+              (next) => Temporal.PlainDate.compare(next, written!.date) >= 0,
+            );
+          if (date)
+            for (const part of ["month", "year"] as const)
+              start.imply(part, date[part]);
+        }
+        if (start.isCertain("day") && start.isCertain("month"))
+          written = {
+            recent: start.date().getTime() > reference - 31 * 864e5,
+            end: index + text.length,
+            date: Temporal.PlainDate.from({
+              year: start.get("year")!,
+              month: start.get("month")!,
+              day: start.get("day")!,
+            }),
+          };
+      }
+      return results;
+    },
+  });
+  // Chrono takes the year nearest to the reference date. When the stated weekday
+  // rules that year out and fits the next one, the writer means the next one. An
+  // earlier year is not assumed: the weekday may be a slip in a current message.
+  parser.refiners.push({
+    refine: (context, results) => {
+      const reference = context.createParsingComponents({}).date().getTime();
+      for (const { start, end } of results) {
+        // "Thu Dec 23" on Wednesday the 23rd is a slip, not next year.
+        if (Math.abs(start.date().getTime() - reference) < 31 * 864e5) continue;
+        let moved = false;
+        for (const c of [start, end]) {
+          if (!c || c.isCertain("year") || !c.isCertain("month")) continue;
+          const year = c.get("year")!;
+          if (c.isCertain("day") && c.isCertain("weekday")) {
+            const [month, day] = [c.get("month")!, c.get("day")!];
+            const fits = (candidate: number) =>
+              Temporal.PlainDate.from({ year: candidate, month, day })
+                .dayOfWeek %
+                7 ===
+              c.get("weekday");
+            if ((month === 2 && day === 29) || fits(year) || !fits(year + 1))
+              continue;
+            if (c === start) moved = true;
+            c.imply("year", year + 1);
+          } else if (c === end && moved) c.imply("year", year + 1);
+        }
+      }
+      return results;
+    },
+  });
+  // A bare "2 – 1" is a score. A range of hours needs a word, a date or a zone.
+  parser.refiners.push({
+    refine: (context, results) =>
+      results.filter(
+        (result) =>
+          !/^\d{1,2}[ \t]*[-–—][ \t]*\d{1,2}$/.test(result.text) ||
+          !/[\p{L})][ \t]+$/u.test(context.text.slice(0, result.index)) ||
+          !/^[ \t]+\p{Lu}\p{Ll}/u.test(
+            context.text.slice(result.index + result.text.length),
+          ) ||
+          isHours(
+            context.text.slice(0, result.index),
+            result.text,
+            context.text.slice(result.index + result.text.length),
+          ) ||
+          SCORE_CUE.test(context.text.slice(0, result.index)),
+      ),
+  });
+  // Chrono reads "12:05–12:55am" as noon first, and keeps its overnight end.
+  parser.refiners.push({
+    refine: (_context, results) => {
+      for (const { start, end } of results) {
+        if (!end || end.isCertain("day") || end.isCertain("weekday")) continue;
+        const date = Temporal.PlainDate.from({
+          year: start.get("year")!,
+          month: start.get("month")!,
+          day: start.get("day")!,
+        });
+        const minutes = (c: ParsedComponents) =>
+          c.get("hour")! * 60 + (c.get("minute") ?? 0);
+        const next = date.add({ days: 1 });
+        if (
+          start.get("hour") === 0 &&
+          minutes(end) > minutes(start) &&
+          end.get("day") === next.day &&
+          end.get("month") === next.month
+        )
+          for (const part of dateParts) end.imply(part, date[part]);
+      }
+      return results;
     },
   });
   return parser;
