@@ -483,7 +483,6 @@ test("month-before-day lists keep each day with its own month", () => {
     for (const text of [
       "April 10\nApril 12\nMay 5",
       "April 10, April 12, May 5",
-      "April 10 April 12 May 5",
     ])
       expect(read(text).map((r) => r.dateOnly)).toEqual([
         "2026-04-10",
@@ -517,4 +516,44 @@ test("ranges with a partly stated date never lose an unrelated time", () => {
         dateOrder,
       }).results.map((r) => r.instant),
     ).toEqual(["2028-02-29T13:00:00Z"]);
+});
+test("a month heading does not take the day of the date after it", () => {
+  for (const dateOrder of ["dmy", "mdy"] as const)
+    for (const { text, instant } of [
+      { text: "April\n\n12 April 3pm UTC", instant: "2026-04-12T15:00:00Z" },
+      { text: "April\n12 May 3pm UTC", instant: "2026-05-12T15:00:00Z" },
+      {
+        text: "See you in May, 14 June at 2pm",
+        instant: "2026-06-14T14:00:00Z",
+      },
+    ])
+      expect(
+        convert(text, { ...options, dateOrder }).results.map((r) => r.instant),
+      ).toEqual([instant]);
+});
+test("the date order decides which month owns digits between two months", () => {
+  const read = (text: string, dateOrder: "dmy" | "mdy") =>
+    convert(text, { ...options, dateOrder }).results.map((r) => r.instant);
+  expect(read("April 12 May 3pm UTC", "dmy")).toEqual(["2026-05-12T15:00:00Z"]);
+  expect(read("April 12 May 5 3pm UTC", "mdy")).toEqual([
+    "2026-05-05T15:00:00Z",
+  ]);
+  for (const word of ["Marketing", "Octopus", "Decision"])
+    expect(read(`9 March 26 ${word} call at 3pm UTC`, "dmy")).toEqual([
+      "2026-03-09T15:00:00Z",
+    ]);
+});
+test("long runs of dates or numbers convert promptly", () => {
+  const days = Array.from({ length: 24 }, (_, i) => i + 1);
+  for (const text of [
+    `April ${days.join(" ")} | April 12 May 2026 at 3pm UTC`,
+    `Closed ${days.map((d) => `${d} April`).join(" ")}; reopen 10 June, 11 June`,
+    `${"12 ".repeat(3000)}April 12 May`,
+    "10 April, 11 May ".repeat(580),
+  ])
+    for (const dateOrder of ["dmy", "mdy"] as const) {
+      const started = performance.now();
+      convert(text, { ...options, dateOrder });
+      expect(performance.now() - started).toBeLessThan(2000);
+    }
 });

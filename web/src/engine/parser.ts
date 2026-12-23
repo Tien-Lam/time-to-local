@@ -53,16 +53,32 @@ type WrittenDateParser = Parser & {
 };
 const monthName =
   "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\b";
-// Days and months directly before a month on the same line. If that run starts
-// with a day ("10 April, 11 |April, 12 April"), each month already has its day;
-// if it starts with a month ("April 10, |April 12"), the day follows. Digits of
-// a clock or numeric date never start a run.
-const dayMonthRun = new RegExp(
-  `(?<![\\w:./-])(?:(\\d{1,2}(?:st|nd|rd|th)?\\b)|${monthName}\\.?)` +
-    `(?:[ \\t]*,?[ \\t]*(?:\\d{1,2}(?:st|nd|rd|th)?\\b|${monthName}\\.?))*[ \\t]*$`,
-  "i",
-);
 const monthAfter = new RegExp(`^[ \\t]*${monthName}`, "i");
+const dayBefore = /(?<![\w:./-])\d{1,2}(?:st|nd|rd|th)?[ \t]+$/i;
+// Whether the digits after a month belong to other text: "April, 11 April" is
+// a month and then 11 April. Where only spaces separate them ("April 12 May"),
+// the date-order setting decides, as it does for numeric dates.
+function dayBelongsElsewhere(
+  text: string,
+  match: RegExpMatchArray,
+  preference: "mdy" | "dmy",
+): boolean {
+  // Only a bare month and day; a stated range end or year settles the reading.
+  const bare = match[0].match(/^[a-z]+(\W*)(\d{1,2})\s*$/i);
+  if (!bare) return false;
+  const [, separator, digits] = bare;
+  const end = match.index! + match[0].trimEnd().length;
+  const separated = /[,\n]/.test(separator);
+  if (monthAfter.test(text.slice(end, end + 12)))
+    return separated || (preference === "dmy" && digits.length === 2);
+  // Day-first "9 March 26 Marketing": Chrono declines 26 as a year before "Mar".
+  return (
+    preference === "dmy" &&
+    digits.length === 2 &&
+    !separated &&
+    dayBefore.test(text.slice(Math.max(0, match.index! - 12), match.index))
+  );
+}
 const isLeapYear = (year: number) =>
   Temporal.PlainDate.from({ year, month: 1, day: 1 }).inLeapYear;
 const isYearlessLeapDay = (c: ParsedComponents) =>
@@ -111,17 +127,10 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
   const writtenDate = Object.create(writtenDates[0], {
     shouldSkipYearLikeDate: { value: false },
   }) as WrittenDateParser;
-  writtenDate.innerExtract = (context, match) => {
-    // In "10 April, 11 April" each month already has its day before it.
-    const lineStart = context.text.lastIndexOf("\n", match.index! - 1) + 1;
-    const end = match.index! + match[0].trimEnd().length;
-    if (
-      monthAfter.test(context.text.slice(end, end + 12)) &&
-      context.text.slice(lineStart, match.index).match(dayMonthRun)?.[1]
-    )
-      return null;
-    return writtenDates[0].innerExtract.call(writtenDate, context, match);
-  };
+  writtenDate.innerExtract = (context, match) =>
+    dayBelongsElsewhere(context.text, match, preference)
+      ? null
+      : writtenDates[0].innerExtract.call(writtenDate, context, match);
   parser.parsers[parser.parsers.indexOf(writtenDates[0])] = writtenDate;
   // Chrono implies the year closest to the reference and then drops 29 February
   // when that year has none, before a range can supply its stated year.
