@@ -19,7 +19,7 @@ export interface Repeat {
 
 const NAMES = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const day =
-  "(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:days?)?(?![a-z])\\.?";
+  "(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:days?)?(?![a-z])(?:\\.(?=[ \\t]?(?:[\\d,–&/:(-]|and\\b|to\\b|thr|mon|tue|wed|thu|fri|sat|sun)))?";
 const every = "(?:(?:every|each)[ \\t])?";
 const days = `(?:${[
   `${every}${day}[ \\t]?(?:-|–|—|to|through|thru|till?)[ \\t]?${every}${day}`,
@@ -137,9 +137,7 @@ export function repeatingDays(message: Rewriter): Repeat[] {
     repeats.push({ start, end, days: daysOf(match[0]), trailing });
     if (!trailing) return REPEATING;
     // "9am daily\n- 3pm Friday": the next item's dash is not a range's.
-    return /^[^\n\w]*\n[ \t]*[-–—]/.test(text.slice(end, end + 20))
-      ? "•"
-      : true;
+    return /^[^\n\w]*\n\s*[-–—]/.test(text.slice(end, end + 20)) ? "•" : true;
   });
   return repeats;
 }

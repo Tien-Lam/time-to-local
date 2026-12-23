@@ -262,7 +262,10 @@ function cityChoices(
     (token) => (/^(?:in|at)$/i.test(token) && token !== "AT" ? token : "|"),
   );
   const cities = [
-    ...withoutZones.matchAll(/\b(?:in|at)\s+([\p{L}][\p{L} .'-]{1,40})/giu),
+    // "9pm EST in the evening" names no city.
+    ...withoutZones.matchAll(
+      /\b(?:in|at)\s+(?!the\s*(?:$|[^\s\p{L}]|morning|afternoon|evening|night))([\p{L}][\p{L} .'-]{1,40})/giu,
+    ),
   ];
   if (!cities.length) return;
   const choices: ZoneChoice[] = [];
@@ -923,6 +926,8 @@ function convertWording(
   const quoted = new Map<TimeResult, Repeat>();
   /** The repeating days that each time falls under, if it names no day itself. */
   const repeatOf: (Repeat | undefined)[] = [];
+  /** Times whose repeating days are written after a later time. */
+  const borrowed = new Set<number>();
   if (repeats.length) {
     const leading = repeats.filter(({ trailing }) => !trailing);
     const trailing = repeats.filter(({ trailing }) => trailing);
@@ -953,8 +958,10 @@ function convertWording(
         !/[.!?\n]/.test(text.slice(at + own.length, after.start))
       )
         repeatOf[i] = after;
-      else if (!repeatOf[i] && linked[i] && repeatOf[i + 1]?.trailing)
+      else if (!repeatOf[i] && linked[i] && repeatOf[i + 1]?.trailing) {
         repeatOf[i] = repeatOf[i + 1];
+        borrowed.add(i);
+      }
     }
   }
   /** The next of its days on which a repeating time has not passed. */
@@ -1045,8 +1052,18 @@ function convertWording(
     );
     const half =
       // "8 ET tonight" says more than "This morning we agreed on 8 ET".
-      said(after.split(/[\n.,;!?]|\b(?:and|or|then|but)\b/, 1)[0])[0] ??
+      said(
+        after
+          .replace(
+            /^[ \t]?\(?(?:(?!T(?:onight|his|omorrow)|Morning|Afternoon|Evening)[A-Z][\w/+:-]*\)?[ \t]?){0,2}(?:time\b)?/,
+            "",
+          )
+          .match(
+            /^(?!,[^\n.;!?)]*?(?:morning|afternoon|evening|night)[ \t]+[^\n.,;!?)]),?[ \t]?\(?(?:(?:in|on|the|this|today|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)[ \t]){0,3}(?:morning|breakfast|afternoon|evening|tonight|night|dinner)\b/i,
+          )?.[0] ?? "",
+      )[0] ??
       said(before.slice(before.lastIndexOf(",") + 1)).at(-1) ??
+      said(after.split(/[\n.,;!?]|\b(?:and|or|then|but)\b/, 1)[0])[0] ??
       // "Tonight, 8 ET", unless an earlier time on the line took the word.
       (/\d/.test(text.slice(line, first)) ? undefined : said(before).at(-1));
     return half === undefined ? [0, 12] : [half];
@@ -1072,8 +1089,13 @@ function convertWording(
     const r = parsed[i],
       block = paragraph(text, r.index);
     // "8pm ET Fridays, 5pm PT" is one moment, however the two are joined.
+    const besideRepeat =
+      !!repeatOf[i - 1] &&
+      !/[.!?](?:\s|$)|\n[ \t]*\n/.test(
+        text.slice(parsed[i - 1].index + parsed[i - 1].text.length, r.index),
+      );
     listInstants =
-      linked[i - 1] || repeatOf[i - 1] ? [...listInstants, ...ownInstants] : [];
+      linked[i - 1] || besideRepeat ? [...listInstants, ...ownInstants] : [];
     ownInstants = [];
     if (ownWeekdays.size) weekdays = ownWeekdays;
     ownWeekdays = new Map();
@@ -1863,13 +1885,14 @@ function convertWording(
               // The next Monday 9am in Tokyo may be a week after "Sunday 8pm ET".
               // Other repeating days are another event, even at the same hour.
               const shifts =
-                repeat && repeat !== repeatOf[i - 1]
+                repeat && repeat !== repeatOf[i - 1] && !borrowed.has(i)
                   ? []
-                  : repeatOf[i - 1]
+                  : besideRepeat
                     ? [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7]
                     : [1, -1];
               listShift = listed(0) ? undefined : shifts.find(listed);
-              if (listShift || listed(0)) repeatOf[i] ??= repeatOf[i - 1];
+              if (besideRepeat && (listShift || listed(0)))
+                repeatOf[i] ??= repeatOf[i - 1];
               if (listShift && repeat)
                 assumptions = assumptions.filter(
                   (value) => !value.startsWith("Repeats "),

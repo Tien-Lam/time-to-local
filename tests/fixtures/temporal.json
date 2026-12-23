@@ -22626,5 +22626,91 @@
     ],
     "now": "2026-04-10T12:00:00Z",
     "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 8pm ET Fridays / 5pm PT / 9am JST Saturdays",
+    "text": "8pm ET Fridays / 5pm PT / 9am JST Saturdays",
+    "instants": [
+      "2026-04-11T00:00:00Z",
+      "2026-04-11T00:00:00Z",
+      "2026-04-11T00:00:00Z"
+    ],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 8pm ET Fridays (5pm PT / 9am JST Saturdays)",
+    "text": "8pm ET Fridays (5pm PT / 9am JST Saturdays)",
+    "instants": [
+      "2026-04-11T00:00:00Z",
+      "2026-04-11T00:00:00Z",
+      "2026-04-11T00:00:00Z"
+    ],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: - 9am ET daily /  / - 3pm ET Friday",
+    "text": "- 9am ET daily\n\n- 3pm ET Friday",
+    "instants": ["2026-04-06T13:00:00Z", "2026-04-10T19:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: at 8 ET, tonight",
+    "text": "at 8 ET, tonight",
+    "instants": ["2026-04-07T00:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: at 9pm EST in the evening",
+    "text": "at 9pm EST in the evening",
+    "instants": ["2026-04-07T02:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: at 9 EST in the morning",
+    "text": "at 9 EST in the morning",
+    "instants": ["2026-04-06T14:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 8-11 EST in the evening",
+    "text": "8-11 EST in the evening",
+    "instants": ["2026-04-07T01:00:00Z", "2026-04-07T04:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Every Friday 3pm ET /  / Lunch at noon PT",
+    "text": "Every Friday 3pm ET\n\nLunch at noon PT",
+    "instants": ["2026-04-10T19:00:00Z", "2026-04-06T19:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Tomorrow morning at 9 ET before the evening flight",
+    "text": "Tomorrow morning at 9 ET before the evening flight",
+    "instants": ["2026-04-07T13:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Call tonight at 9 ET about tomorrow morning's launch",
+    "text": "Call tonight at 9 ET about tomorrow morning's launch",
+    "instants": ["2026-04-07T01:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Morning briefing at 9 ET for the afternoon shift",
+    "text": "Morning briefing at 9 ET for the afternoon shift",
+    "instants": ["2026-04-06T13:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Breakfast at 8 ET with dinner at 7 ET",
+    "text": "Breakfast at 8 ET with dinner at 7 ET",
+    "instants": ["2026-04-06T12:00:00Z", "2026-04-06T23:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Standup 9am ET Fridays. Can we talk at 6am PT?",
+    "text": "Standup 9am ET Fridays. Can we talk at 6am PT?",
+    "instants": ["2026-04-10T13:00:00Z", "2026-04-06T13:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
   }
 ]
