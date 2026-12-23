@@ -7,6 +7,7 @@ import {
   names,
   offset,
   rule,
+  weekday,
   writtenDate,
 } from "./wording-patterns";
 import type { Rewriter } from "./wording-patterns";
@@ -66,7 +67,11 @@ const ALONE = rule(
 const hasClock = rule(clockEnd, "i");
 // A clock on this line, not followed by a zone of its own.
 const bareClock = rule(`${clockEnd}(?!${gap}\\(?${token})`, "i");
-const hasDate = rule(writtenDate, "i");
+const endsInClock = rule(`${clockEnd}[ \\t.]{0,3}$`, "i");
+const hasDay = rule(
+  `${writtenDate}|\\b${weekday}|\\b(?:today|tonight|tomorrow|yesterday)\\b|\\b\\d{1,4}[/.-]\\d{1,2}[/.-]\\d{1,4}\\b|\\b\\d{1,2}/\\d{1,2}\\b`,
+  "i",
+);
 const DATE_ONLY = rule(`^[ \\t]{0,3}${writtenDate}$`, "i");
 const RECURRING = rule(
   `^[ \\t]{0,3}Time:[^\\n]{0,60}${clockEnd}[ \\t]{0,3}(?<zone>${named})[^\\n]{0,40}\\n[ \\t]{0,8}Every\\b`,
@@ -99,12 +104,12 @@ export function zoneNotes(
   };
   // In "7pm / April 11, 2026 (ET) / Doors 6pm" the zone covers 7pm too, but not
   // in "April 9, 7pm / April 10 (ET)" or "Posted 3pm / Webinar April 9 (ET)".
-  const belowTime = (match: RegExpMatchArray) => {
-    const above = message.text.slice(0, match.index).split("\n").at(-2) ?? "";
+  const belowTime = (match: RegExpMatchArray, start: number) => {
+    const above = message.text.slice(Math.max(0, start), match.index).trimEnd();
     return (
       DATE_ONLY.test(match.groups!.keep) &&
-      bareClock.test(above) &&
-      !hasDate.test(above)
+      endsInClock.test(above) &&
+      !hasDay.test(above)
     );
   };
   const notesAbove = (index: number, start: number) =>
@@ -130,7 +135,7 @@ export function zoneNotes(
       const covers =
         pattern === HEADING &&
         !notesAbove(index, scope.start).length &&
-        belowTime(match);
+        belowTime(match, scope.start);
       notes.push({
         index: covers ? scope.start : index,
         ...scope,

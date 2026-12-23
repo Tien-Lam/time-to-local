@@ -21117,5 +21117,29 @@
     "text": "Kickoff 3pm\nApril 11, 2026 (ET)\nMain Hall\nDoors 2pm",
     "instants": ["2026-04-11T19:00:00Z", "2026-04-11T18:00:00Z"],
     "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 8 2026 / 3pm / April 9 2026 (ET) / 4pm",
+    "text": "April 8 2026\n3pm\nApril 9 2026 (ET)\n4pm",
+    "instants": ["2026-04-08T09:15:00Z", "2026-04-09T20:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 4/8/2026 / 3pm / April 9 2026 (ET) / 4pm",
+    "text": "4/8/2026\n3pm\nApril 9 2026 (ET)\n4pm",
+    "instants": ["2026-04-08T09:15:00Z", "2026-04-09T20:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Tomorrow 3pm works for me. / April 9 2026 (ET) / 4pm",
+    "text": "Tomorrow 3pm works for me.\nApril 9 2026 (ET)\n4pm",
+    "instants": ["2026-04-07T09:15:00Z", "2026-04-09T20:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: [3:12 PM] Bob: schedule / April 9 2026 (ET) / 4pm launch",
+    "text": "[3:12 PM] Bob: schedule\nApril 9 2026 (ET)\n4pm launch",
+    "instants": ["2026-04-06T09:27:00Z", "2026-04-09T20:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
   }
 ]
