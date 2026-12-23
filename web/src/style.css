@@ -1508,7 +1508,7 @@ footer p {
 }
 #date-order .segments {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .segment {
   position: relative;
@@ -1543,7 +1543,6 @@ footer p {
   text-align: center;
 }
 .segment small {
-  white-space: nowrap;
   font-size: var(--text-small);
   font-weight: 400;
   color: var(--muted);
