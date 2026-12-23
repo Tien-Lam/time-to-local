@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -9,6 +10,7 @@ import { flushSync } from "react-dom";
 import type { Conversion, ConversionOptions, TimeResult } from "./engine/types";
 import { MAX_INPUT } from "./engine/limits";
 import { copyText } from "./engine/time";
+import { applyEdits, type Edit, type Edits } from "./engine/edits";
 import {
   copyRangeText,
   resultGroups,
@@ -109,6 +111,9 @@ export default function App({
     results: [],
     warnings: [],
   });
+  // Corrections to detected readings. Like the message, they stay in memory.
+  const [edits, setEdits] = useState<Edits>({});
+  const [editing, setEditing] = useState<string>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -222,7 +227,7 @@ export default function App({
           resolveZone(source, nextDevice) !==
           resolveZone(source, currentDevice.current)
         )
-          invalidate();
+          invalidate(true);
         else invalidateDisplay();
         setDevice(nextDevice);
       }
@@ -433,8 +438,14 @@ export default function App({
     setCopyState(undefined);
     setNotice("");
   }
-  function invalidate() {
+  /** A new source timezone keeps corrections: they name a local date and time.
+   * Any other change can move or reread the mentions they belong to. */
+  function invalidate(keepEdits = false) {
     invalidateDisplay();
+    if (!keepEdits) {
+      setEdits({});
+      setEditing(undefined);
+    }
     request.current++;
     setConversionRevision((version) => version + 1);
     worker.current?.terminate();
@@ -442,6 +453,13 @@ export default function App({
     setBusy(!!draft.current.trim() && !composition.current);
     setConversion({ results: [], warnings: [] });
     setError("");
+  }
+  function editReading(group: string, edit: Edit | undefined) {
+    // The converted time changes, so earlier copies and imports are superseded.
+    invalidateDisplay();
+    setEdits(({ [group]: previous, ...others }) =>
+      edit ? { ...others, [group]: { ...previous, ...edit } } : others,
+    );
   }
   const referenceValidityChanged = useCallback((valid: boolean) => {
     if (referenceValidity.current === valid) return;
@@ -698,8 +716,17 @@ export default function App({
     );
     pending.postMessage({ type: "ACTIVATE_UPDATE" });
   }
-  const groups = targetZone ? resultGroups(conversion.results) : [];
-  const summary = resultSummary(groups);
+  const results = useMemo(
+    () => applyEdits(conversion.results, edits),
+    [conversion.results, edits],
+  );
+  const groups = targetZone ? resultGroups(results) : [];
+  const skipped = groups.some((group) =>
+    group.entries.some((entry) => !entry.instant && !entry.dateOnly),
+  );
+  const summary = skipped
+    ? "A chosen time doesn’t exist"
+    : resultSummary(groups);
   const targetError =
     !targetZone && text.trim()
       ? "Choose a timezone from the list, or enter a city with one known timezone."
@@ -711,7 +738,7 @@ export default function App({
       ? "pending"
       : visibleError
         ? "error"
-        : conversion.warnings.length
+        : conversion.warnings.length || skipped
           ? "warning"
           : groups.some((group) => group.ambiguous)
             ? "ambiguous"
@@ -945,7 +972,7 @@ export default function App({
                   value={prefs.source}
                   onChange={(source) => {
                     setPrefs({ ...prefs, source });
-                    invalidate();
+                    invalidate(true);
                   }}
                   placeholder={`Device timezone · ${device}`}
                   describedBy="source-zone-help"
@@ -1113,6 +1140,10 @@ export default function App({
                       copyValue(copyRangeText(pair, displayOptions), id)
                     }
                     onInterpret={openInterpretation}
+                    edits={edits}
+                    editing={editing}
+                    onEditingChange={setEditing}
+                    onEdit={editReading}
                   />
                 </article>
               ))}

@@ -1,14 +1,19 @@
+import { useRef } from "react";
 import { ActionButton } from "./ui/ActionButton";
 import { ControlIcon } from "./ui/ControlIcon";
+import { DetectedTime, describeReading } from "./DetectedTime";
 import { formatResult, rangeLabel } from "../engine/time";
 import {
   assumptionSummary,
+  endsBeforeStart,
   humanDate,
   rangePair,
   referenceSummary,
   sourceDescription,
 } from "../engine/presentation";
 import type { ResultGroup } from "../engine/presentation";
+import type { Edit, Edits } from "../engine/edits";
+import { sourceCivil } from "../engine/edits";
 import type { ConversionOptions, TimeResult } from "../engine/types";
 
 type CopyState = { id: string; state: "success" | "failure" } | undefined;
@@ -40,6 +45,10 @@ export function ResultCard({
   onCopy,
   onCopyRange,
   onInterpret,
+  edits,
+  editing,
+  onEditingChange,
+  onEdit,
 }: {
   group: ResultGroup;
   options: ConversionOptions;
@@ -47,8 +56,16 @@ export function ResultCard({
   onCopy: (result: TimeResult) => void;
   onCopyRange: (pair: [TimeResult, TimeResult], id: string) => void;
   onInterpret: (field: "date-order" | "reference-date") => void;
+  edits: Edits;
+  editing: string | undefined;
+  onEditingChange: (group: string | undefined) => void;
+  onEdit: (group: string, edit: Edit | undefined) => void;
 }) {
   const pair = rangePair(group);
+  // A turning wheel commits as Copy is pressed. If that reveals a second
+  // interpretation, the user has not chosen one yet.
+  const pressedAmbiguous = useRef(false);
+  const reversed = endsBeforeStart(group);
   const rangeId = `copy-${group.id}`;
   const originals = [...new Set(group.entries.map((entry) => entry.original))];
   const alternatives = Math.max(
@@ -97,28 +114,70 @@ export function ResultCard({
           </ActionButton>
         </div>
       )}
+      {reversed && (
+        <p className="message warning" role="status">
+          This range ends before it starts. Check both dates and times.
+        </p>
+      )}
       <div className={pair ? "range-endpoints" : undefined}>
         {group.entries.map((result) => {
+          const mention = group.entries.filter(
+            (entry) => entry.group === result.group,
+          );
+          const position = mention.indexOf(result);
+          // Editing can add or settle alternatives. Positional keys keep the
+          // open wheels mounted while that happens.
+          const key = `${result.group}-${position}`;
+          const source = (
+            <div className="result-context">
+              <p>
+                From <span className="source-label">{result.sourceLabel}</span>
+                {result.interpretation && result.instant && (
+                  <span className="occurrence-label">
+                    {" "}
+                    ·{" "}
+                    {sourceDescription(result).slice(
+                      result.sourceLabel.length + 3,
+                    )}
+                  </span>
+                )}
+              </p>
+            </div>
+          );
+          const context =
+            position === 0 ? (
+              <DetectedTime
+                entries={mention}
+                options={options}
+                open={editing === result.group}
+                resettable={!!result.edited && !!edits[result.group]}
+                onOpenChange={(open) =>
+                  onEditingChange(open ? result.group : undefined)
+                }
+                onEdit={(edit) => onEdit(result.group, edit)}
+              >
+                {source}
+              </DetectedTime>
+            ) : (
+              source
+            );
+          if (!result.instant && !result.dateOnly)
+            return (
+              <div className="result" key={key}>
+                {context}
+                <p className="message warning" role="status">
+                  {describeReading(sourceCivil(result), options).time} doesn’t
+                  exist in {result.sourceLabel} on this date because the clocks
+                  move forward. Choose another time.
+                </p>
+              </div>
+            );
           const d = formatResult(result, options);
           const range = rangeLabel(result);
           const reference = referenceSummary(result, options.locale || "en-AU");
           return (
-            <div className="result" key={result.id}>
-              <div className="result-context">
-                <p>
-                  From{" "}
-                  <span className="source-label">{result.sourceLabel}</span>
-                  {result.interpretation && (
-                    <span className="occurrence-label">
-                      {" "}
-                      ·{" "}
-                      {sourceDescription(result).slice(
-                        result.sourceLabel.length + 3,
-                      )}
-                    </span>
-                  )}
-                </p>
-              </div>
+            <div className="result" key={key}>
+              {context}
               {result.numericDate && (
                 <div className="numeric-interpretation">
                   <p>
@@ -184,7 +243,13 @@ export function ResultCard({
                     copyState?.id === result.id ? copyState.state : "idle"
                   }
                   aria-label={`Copy ${range ? range + ": " : ""}${d.time ? d.time + " · " : ""}${d.date} · ${d.zone} · ${sourceDescription(result)}`}
-                  onPress={() => onCopy(result)}
+                  onPressStart={() => {
+                    pressedAmbiguous.current = group.ambiguous;
+                  }}
+                  onPress={() => {
+                    if (group.ambiguous && !pressedAmbiguous.current) return;
+                    onCopy(result);
+                  }}
                 >
                   <CopyFeedback
                     id={result.id}

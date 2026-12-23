@@ -1,0 +1,400 @@
+import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
+import { test, expect } from "./fixtures";
+
+async function open(page: Page, text: string, hourCycle = "12") {
+  await page.addInitScript(
+    (hourCycle) =>
+      localStorage.setItem(
+        "chronoshift.preferences.v1",
+        JSON.stringify({ target: "UTC", hourCycle }),
+      ),
+    hourCycle,
+  );
+  await page.goto("/");
+  await page.getByLabel("Message with a date or time").fill(text);
+  await page
+    .getByRole("button", { name: /^Edit date/ })
+    .first()
+    .click();
+}
+const wheel = (page: Page, name: string) =>
+  page.getByRole("spinbutton", { name, exact: true });
+/** Text of the row that is actually under the band. */
+const centred = (page: Page, name: string) =>
+  wheel(page, name).evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const middle = box.top + box.height / 2;
+    return [...element.children].find((row) => {
+      const { top, bottom } = row.getBoundingClientRect();
+      return top <= middle && bottom > middle;
+    })?.textContent;
+  });
+
+test("the wheels open on the detected reading and convert each change", async ({
+  page,
+}) => {
+  await open(page, "April 9, 2026 3pm in Tokyo");
+  for (const [name, text] of [
+    ["Day", "9"],
+    ["Month", "Apr"],
+    ["Year", "2026"],
+    ["Hour", "3"],
+    ["Minute", "00"],
+    ["AM or PM", "pm"],
+  ]) {
+    await expect(wheel(page, name)).toHaveAttribute("aria-valuetext", text);
+    await expect.poll(() => centred(page, name)).toBe(text);
+  }
+  await wheel(page, "Hour").press("ArrowDown");
+  await expect(page.locator(".hero-time")).toHaveText("7:00 am");
+  await expect.poll(() => centred(page, "Hour")).toBe("4");
+  // Typing keeps the afternoon, and passing noon changes it.
+  await wheel(page, "Hour").press("1");
+  await wheel(page, "Hour").press("1");
+  await expect(page.locator(".hero-time")).toHaveText("2:00 pm");
+  await wheel(page, "Hour").press("ArrowDown");
+  await expect(wheel(page, "AM or PM")).toHaveAttribute("aria-valuetext", "am");
+  await wheel(page, "Minute").focus();
+  await page.keyboard.type("45");
+  await expect(page.locator(".hero-time")).toHaveText("3:45 pm");
+  await wheel(page, "Year").focus();
+  await page.keyboard.type("2027");
+  await expect(page.locator(".result-date")).toContainText("2027");
+  await expect.poll(() => centred(page, "Year")).toBe("2027");
+
+  await page.getByRole("button", { name: "Undo edit" }).click();
+  await expect(page.locator(".hero-time")).toHaveText("6:00 am");
+  await expect.poll(() => centred(page, "Year")).toBe("2026");
+  await expect.poll(() => centred(page, "Hour")).toBe("3");
+  await wheel(page, "Hour").press("Escape");
+  await expect(page.locator(".wheel")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Edit date/ })).toBeFocused();
+});
+
+test("scrolling, tapping and dragging a wheel choose the centred row", async ({
+  page,
+}, info) => {
+  await open(page, "April 9, 2026 3pm UTC", "24");
+  const hour = wheel(page, "Hour");
+  await expect.poll(() => centred(page, "Hour")).toBe("15");
+  await hour.evaluate((element) => {
+    const row = parseFloat(getComputedStyle(element.children[0]).height);
+    element.dispatchEvent(new Event("touchstart", { bubbles: true }));
+    element.scrollBy({ top: row * 3 });
+  });
+  await expect(page.locator(".hero-time")).toHaveText("18:00");
+  const box = (await hour.boundingBox())!;
+  await hour.click({ position: { x: box.width / 2, y: box.height / 2 + 30 } });
+  await expect(page.locator(".hero-time")).toHaveText("19:00");
+  await expect.poll(() => centred(page, "Hour")).toBe("19");
+  if (/emulation/.test(info.project.name)) return;
+  await hour.scrollIntoViewIfNeeded();
+  const now = (await hour.boundingBox())!;
+  const x = now.x + now.width / 2,
+    y = now.y + now.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 40, { steps: 4 });
+  await page.mouse.move(x, y + 72, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.locator(".hero-time")).toHaveText("17:00");
+  await expect.poll(() => centred(page, "Hour")).toBe("17");
+});
+
+test("days follow the month and a skipped hour is explained", async ({
+  page,
+}) => {
+  await open(page, "January 31, 2026 5am Australia/Sydney", "24");
+  await wheel(page, "Month").press("f");
+  await expect(wheel(page, "Day")).toHaveAttribute("aria-valuetext", "28");
+  await expect.poll(() => centred(page, "Day")).toBe("28");
+  await wheel(page, "Month").press("o");
+  await wheel(page, "Day").press("4");
+  await wheel(page, "Hour").press("2");
+  await expect(page.locator(".result .warning")).toContainText(
+    "02:00 doesn’t exist in Sydney",
+  );
+  await expect(page.locator(".live-indicator")).toHaveText("Check time");
+  await expect(page.locator(".hero-time")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Copy / })).toHaveCount(0);
+  await wheel(page, "Hour").press("ArrowDown");
+  await expect(page.locator(".hero-time")).toHaveText("16:00");
+});
+
+test("the wheels stay in place while an edit becomes ambiguous", async ({
+  page,
+}) => {
+  await open(page, "April 5, 2026 5am Australia/Sydney", "24");
+  await wheel(page, "Hour").focus();
+  await page.keyboard.type("2");
+  await expect(page.locator(".hero-time")).toHaveText(["15:00", "16:00"]);
+  await expect(wheel(page, "Hour")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator(".hero-time")).toHaveText(["17:00"]);
+  await expect(wheel(page, "Hour")).toBeFocused();
+});
+
+test("a new message discards edits, and a new source timezone keeps them", async ({
+  page,
+}) => {
+  await open(page, "April 9, 2026 3pm", "24");
+  await wheel(page, "Hour").press("ArrowDown");
+  await expect(page.locator(".hero-time")).toHaveText("06:00");
+  await page.getByRole("button", { name: /^Message interpretation/ }).click();
+  await page.getByRole("combobox", { name: "Source timezone" }).fill("UTC");
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".hero-time")).toHaveText("16:00");
+  await page
+    .getByLabel("Message with a date or time")
+    .fill("April 9, 2026 3pm UTC!");
+  await expect(page.locator(".hero-time")).toHaveText("15:00");
+  await expect(page.locator(".wheel")).toHaveCount(0);
+});
+
+test("a range can be corrected end by end", async ({ page }) => {
+  await open(page, "April 9, 2026 9am-11am UTC", "24");
+  await wheel(page, "Day").press("ArrowDown");
+  await expect(page.locator(".result-date")).toHaveText([
+    "Fri, 10 Apr 2026",
+    "Fri, 10 Apr 2026",
+  ]);
+  await wheel(page, "Hour").focus();
+  await page.keyboard.type("13");
+  await expect(page.locator(".hero-time")).toHaveText(["13:00", "11:00"]);
+  await expect(
+    page.getByText("This range ends before it starts"),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: /^Edit date/ })
+    .last()
+    .click();
+  await expect(page.getByRole("spinbutton", { name: "Hour" })).toHaveCount(1);
+  await wheel(page, "Hour").focus();
+  await page.keyboard.type("14");
+  await expect(page.locator(".hero-time")).toHaveText(["13:00", "14:00"]);
+  await expect(page.getByText("This range ends before it starts")).toHaveCount(
+    0,
+  );
+});
+
+/** Leave a wheel moving, as a flick does. */
+const flick = (page: Page, name: string, rows: number) =>
+  wheel(page, name).evaluate((element, rows) => {
+    const row = parseFloat(getComputedStyle(element.children[0]).height);
+    // Real input arrives first and takes over from the opening position.
+    element.dispatchEvent(new WheelEvent("wheel", { deltaY: 1 }));
+    element.scrollBy({ top: row * rows, behavior: "instant" });
+  }, rows);
+
+test("acting before a wheel settles uses the row under the band", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async (value: string) => {
+          (window as any).__copied = value;
+        },
+      },
+    }),
+  );
+  await open(page, "April 9, 2026 3pm UTC", "24");
+  await flick(page, "Hour", 3);
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.locator(".hero-time")).toHaveText("18:00");
+  await page.getByRole("button", { name: /^Edit date/ }).click();
+  await flick(page, "Hour", 1);
+  await page.getByRole("button", { name: /^Copy / }).click();
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__copied))
+    .toMatch(/^19:00 /);
+  await flick(page, "Hour", 1);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".hero-time")).toHaveText("20:00");
+});
+
+test("a touch flick commits only where it stops", async ({ page }, info) => {
+  test.skip(
+    info.project.name !== "android-emulation",
+    "Needs Chromium's touch input",
+  );
+  await open(page, "January 31, 2026 3pm UTC", "24");
+  await wheel(page, "Month").scrollIntoViewIfNeeded();
+  await page.evaluate(() => {
+    const seen: string[] = ((window as any).__seen = []);
+    const trigger = document.querySelector(".detected-trigger")!;
+    new MutationObserver(() => seen.push(trigger.textContent!)).observe(
+      trigger,
+      { characterData: true, childList: true, subtree: true },
+    );
+  });
+  const box = (await wheel(page, "Month").boundingBox())!;
+  const x = box.x + box.width / 2,
+    y = box.y + box.height / 2;
+  const touch = await page.context().newCDPSession(page);
+  const send = (type: string, touchPoints: { x: number; y: number }[]) =>
+    touch.send("Input.dispatchTouchEvent", { type: type as any, touchPoints });
+  await send("touchStart", [{ x, y }]);
+  // Two rows over longer than the settle delay, passing February slowly.
+  for (let step = 1; step <= 30; step++) {
+    await send("touchMove", [{ x, y: y - step * 3 }]);
+    await page.waitForTimeout(16);
+  }
+  await send("touchEnd", []);
+  await expect(wheel(page, "Month")).not.toHaveAttribute(
+    "aria-valuetext",
+    "Jan",
+  );
+  await page.waitForTimeout(400);
+  const seen: string[] = await page.evaluate(() => (window as any).__seen);
+  expect(seen).toHaveLength(1);
+  expect(seen[0]).toMatch(/31 Mar|30 Apr|31 May/);
+});
+
+test("Copy waits for a choice when the turning wheel reveals two", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async (value: string) => {
+          (window as any).__copied = value;
+        },
+      },
+    }),
+  );
+  await open(page, "April 5, 2026 1am Australia/Sydney", "24");
+  const copy = page.getByRole("button", { name: /^Copy / }).first();
+  await copy.scrollIntoViewIfNeeded();
+  const box = (await copy.boundingBox())!;
+  await flick(page, "Hour", 1);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(page.locator(".hero-time")).toHaveText(["15:00", "16:00"]);
+  expect(await page.evaluate(() => (window as any).__copied)).toBeUndefined();
+  await copy.click();
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__copied))
+    .toContain("First occurrence");
+});
+
+test("a press lands on its control while the turning wheel commits", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 2400 });
+  await open(page, "April 5, 2026 1am Australia/Sydney", "24");
+  // Entering the repeated hour adds a warning above the wheels.
+  const press = async (name: string) => {
+    const box = (await page
+      .getByRole(name === "About" ? "link" : "button", { name })
+      .first()
+      .boundingBox())!;
+    await flick(page, "Hour", 1);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    // Longer than the settle delay: resting on a control must not commit.
+    await page.waitForTimeout(200);
+    await page.mouse.up();
+  };
+  await press("Done");
+  await expect(page.locator(".wheel")).toHaveCount(0);
+  await expect(page.locator(".hero-time")).toHaveText(["15:00", "16:00"]);
+  await expect(page.locator(".detected-trigger")).toContainText(
+    "02:00 · Sun, 5 Apr 2026",
+  );
+  await page.getByRole("button", { name: /^Edit date/ }).click();
+  await press("About");
+  await expect(page.locator("#about-title")).toBeVisible();
+  await page.goBack();
+  await expect(page.locator(".hero-time")).toHaveText(["17:00"]);
+});
+
+test("leaving for About never invents a time, and the wheels return in step", async ({
+  page,
+}) => {
+  await open(page, "April 9, 2026 3pm UTC", "24");
+  const about = async (hidden: boolean) => {
+    await page.evaluate(
+      (hash) => (location.hash = hash),
+      hidden ? "about" : "converter",
+    );
+    await expect(page.locator("main[data-app-ready]")).toBeVisible({
+      visible: !hidden,
+    });
+  };
+  await flick(page, "Hour", 2);
+  await about(true);
+  // Longer than the settle delay, so a late commit would already be visible.
+  await page.waitForTimeout(400);
+  await about(false);
+  const shown = await wheel(page, "Hour").getAttribute("aria-valuetext");
+  expect(["15", "17"]).toContain(shown);
+  await expect(page.locator(".hero-time")).toHaveText(`${shown}:00`);
+  await expect.poll(() => centred(page, "Hour")).toBe(shown);
+  await wheel(page, "Hour").press("PageDown");
+  await about(true);
+  await about(false);
+  const stepped = String(Number(shown) + 5);
+  await expect(page.locator(".hero-time")).toHaveText(`${stepped}:00`);
+  await expect.poll(() => centred(page, "Hour")).toBe(stepped);
+});
+
+test("undo returns to a year outside the usual list after reopening", async ({
+  page,
+}) => {
+  await open(page, "April 9, 1950 3pm UTC", "24");
+  await wheel(page, "Year").focus();
+  await page.keyboard.type("1980");
+  await expect(page.locator(".result-date")).toContainText("1980");
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: /^Edit date/ }).click();
+  await page.getByRole("button", { name: "Undo edit" }).click();
+  await expect(page.locator(".result-date")).toContainText("1950");
+  await expect.poll(() => centred(page, "Year")).toBe("1950");
+});
+
+test.describe("other calendars", () => {
+  test.use({ locale: "fa-IR" });
+  test("the reading and its wheels both use Gregorian dates", async ({
+    page,
+  }) => {
+    await open(page, "April 9, 2026 3pm UTC", "24");
+    const month = await wheel(page, "Month").getAttribute("aria-valuetext");
+    expect(month).toBe("آوریل");
+    await expect(page.locator(".detected-trigger")).toContainText("آوریل");
+    await expect(wheel(page, "Year")).toHaveAttribute("aria-valuenow", "2026");
+  });
+});
+
+for (const design of [undefined, "aqua"])
+  for (const theme of ["dark", "light"])
+    test(`the editor is accessible and contained: ${design ?? "original"} ${theme}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 280, height: 800 });
+      await page.addInitScript(
+        (value) =>
+          localStorage.setItem(
+            "chronoshift.preferences.v1",
+            JSON.stringify(value),
+          ),
+        { design, theme, hourCycle: "12", target: "UTC" },
+      );
+      await page.goto("/");
+      await page
+        .getByLabel("Message with a date or time")
+        .fill("2026-04-09T23:59:59.123+00:00");
+      await page.getByRole("button", { name: /^Edit date/ }).click();
+      await expect(wheel(page, "Second")).toBeVisible();
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      const { violations } = await new AxeBuilder({ page })
+        .include(".detected-time")
+        .analyze();
+      expect(violations).toEqual([]);
+    });

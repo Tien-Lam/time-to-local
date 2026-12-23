@@ -114,7 +114,7 @@ for (const sample of cases) {
     const names: string[] = [];
     for (let i = 0; i < sample.sources.length; i++) {
       const card = results.nth(i);
-      const button = card.getByRole("button");
+      const button = card.getByRole("button", { name: /^Copy / });
       const name = (await button.getAttribute("aria-label"))!;
       names.push(name);
       expect(name).toContain(await card.locator(".result-date").innerText());
@@ -169,7 +169,7 @@ for (const width of [280, 320])
           "Fri, 10 Apr 2026",
         ]);
         for (const card of await page.locator(".result").all()) {
-          const button = card.getByRole("button");
+          const button = card.getByRole("button", { name: /^Copy / });
           expect(await button.getAttribute("aria-label")).toContain(
             await card.locator(".range-label").innerText(),
           );

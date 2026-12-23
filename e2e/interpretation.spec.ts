@@ -71,7 +71,10 @@ test("ambiguity precedes every result and copy action at desktop and narrow widt
     });
     for (const top of bounds.targets)
       expect(top).toBeGreaterThanOrEqual(bounds.bottom);
-    const first = page.locator(".result").first().getByRole("button");
+    const first = page
+      .locator(".result")
+      .first()
+      .getByRole("button", { name: /^Copy / });
     await expect(first).toHaveAccessibleName(/US Central Standard.*UTC-06:00/);
     await first.click();
     expect(await page.evaluate(() => (window as any).__uxCopied)).toContain(
