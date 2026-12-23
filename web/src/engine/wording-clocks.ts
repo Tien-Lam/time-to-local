@@ -293,6 +293,14 @@ export const CLOCKS: Rule[] = [
     ),
     () => " ",
   ],
+  // "8 EST to 11 EST" says one timezone twice.
+  [
+    rule(
+      `(?<![\\w:.,/$€£+-])(?<from>\\d{1,2})[ \\t]?(?<zone>${abbreviations})[ \\t]?(?<to>(?:-|–|to|until|till)[ \\t]?\\d{1,2}(?::\\d\\d)?(?:[ \\t]?[ap]\\.?m\\b\\.?)?)(?=[ \\t]?\\k<zone>\\b)`,
+      "g",
+    ),
+    ({ groups }) => `${groups!.from} ${groups!.to}`,
+  ],
   // "8-11 EST", "at 8 EST", "18-20 CET". The seconds mark an hour that says
   // neither am nor pm, so that both are shown. "April 8-11 EST" is a date.
   [

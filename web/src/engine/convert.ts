@@ -212,6 +212,8 @@ function settledDate(
     return previous ? previous.add({ days: place.after }) : date;
   return today.until(date).days > 3 ? date.subtract({ days: 7 }) : date;
 }
+/** A clock that says which half of the day it is in. */
+const UNTIL = /\d[ \t]?[ap]\.?m\b|\bnoon|midnight|\b(?:1[3-9]|2[0-3]):[0-5]\d/i;
 /** A part of the day with only a comma or a date between it and the clock. */
 const HALF_BEFORE_DATE =
   /\b(?:morning|breakfast|afternoon|evening|tonight|night|dinner)[ \t]?,(?:[ \t,]{1,3}(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?|\d{1,2}(?:st|nd|rd|th)?|\d{4}|of|at|from|between|around|by)){0,7}[ \t,]*$/i;
@@ -1009,6 +1011,28 @@ function convertWording(
   };
   const endOfClock = ({ index, text: own }: (typeof parsed)[number]) =>
     index + own.length - own.match(/\D*$/)![0].length;
+  const endHalvesOf = ({ text: own }: (typeof parsed)[number]): (0 | 12)[] => {
+    const rest = own.replace(/^[^]*?:00:00/, "");
+    return /\b(?:morning|breakfast)\b/i.test(rest)
+      ? [0]
+      : /\b(?:afternoon|evening|tonight|night|dinner)\b/i.test(rest)
+        ? [12]
+        : [0, 12];
+  };
+  /** Whether the end of a range from a bare hour states its own clock or date. */
+  const endOf = ({ text: own }: (typeof parsed)[number]) => {
+    const rest = own
+      .split(/\d{1,2}:00:00/)
+      .slice(1)
+      .join(" ");
+    return UNTIL.test(rest)
+      ? "clock"
+      : /(?:[-–—][ \t]*|\b(?:to|until|till|through)[ \t]+)(?:today|tomorrow|mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|\d{1,2}[ \t](?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))/i.test(
+            rest,
+          )
+        ? "date"
+        : undefined;
+  };
   /** The halves of the day that "8-11 EST" may mean. */
   const halvesOf = (index: number): (0 | 12)[] | undefined => {
     const { index: at, text: own } = parsed[index];
@@ -1023,13 +1047,24 @@ function convertWording(
       )
     )
       return;
-    if (clocks[0][1] === "12") return [0, 12];
+    // "9am to 5 ET": only the end is bare, and it follows the start.
+    if (
+      parsed[index].end &&
+      /\d[^\n]*(?:\b(?:to|until|till)\b|[-–—])[^\n]*$/i.test(
+        own.slice(0, clocks[0].index),
+      )
+    )
+      return;
+    if (clocks[0][1] === "12" && !UNTIL.test(own)) return [0, 12];
     // The nearest "tonight" or "morning" that no other time has taken.
     let previous = index - 1;
     while (previous >= 0 && !/\d/.test(parsed[previous].text)) previous--;
     let following = index + 1;
     while (parsed[following] && !/\d/.test(parsed[following].text)) following++;
-    const last = at + clocks.at(-1)!.index! + clocks.at(-1)![0].length;
+    // An end with its own date does not speak for the start.
+    const closing =
+      endOf(parsed[index]) === "date" ? clocks[0] : clocks.at(-1)!;
+    const last = at + closing.index! + closing[0].length;
     const first = at + clocks[0].index!;
     const line = text.lastIndexOf("\n", first) + 1;
     const said = (part: string) =>
@@ -1044,7 +1079,12 @@ function convertWording(
     const onLine = previous >= 0 && endOfClock(parsed[previous]) > line;
     const before = text
       .slice(onLine ? endOfClock(parsed[previous]) : line, last)
-      .replace(/^[^]*[.!?][ \t]/, "");
+      .replace(/^[^]*[.!?][ \t]/, "")
+      // "tonight to tomorrow at 9 ET": the end of a range has its own day.
+      .replace(
+        /^[^]*(?:\b(?:to|until|till)\b|[-–—])[ \t]*(?=(?:today|tomorrow|(?:mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b))/i,
+        "",
+      );
     const clause = before.match(/[,;|][^,;|]*$/)?.[0];
     const unclaimed = onLine
       ? text.slice(
@@ -1076,20 +1116,33 @@ function convertWording(
           )?.[0] ?? "",
       )[0] ??
       said(clause ?? unclaimed).at(-1) ??
-      said(after.split(/[\n.,;!?]|\b(?:and|or|then|but)\b/, 1)[0])[0] ??
+      said(
+        after.split(/[\n.,;!?/|→•·–—]| - |\b(?:and|or|then|but)\b/, 1)[0],
+      )[0] ??
       // "Tonight, 8 ET", "Friday morning, April 10, at 9 ET".
       (onLine
         ? undefined
         : said(text.slice(line, first).match(HALF_BEFORE_DATE)?.[0] ?? "")[0]);
-    return half === undefined ? [0, 12] : [half];
+    if (half !== undefined) return [half];
+    // In "9 ET until 5pm" the end says which half the start is in.
+    const until = own
+      .slice(clocks[0].index! + clocks[0][0].length)
+      .match(UNTIL);
+    if (until && parsed[index].end) {
+      const minutes = ({ start, end }: (typeof parsed)[number]) =>
+        ((end!.get("hour") ?? 0) - ((start.get("hour") ?? 0) % 12)) * 60 +
+        (end!.get("minute") ?? 0);
+      const length = (minutes(parsed[index]) + 1440) % 1440;
+      return [length > 0 && length <= 720 ? 0 : 12];
+    }
+    return [0, 12];
   };
   // "9 ET – tomorrow morning" has one clock, so it is not a range.
   parsed.forEach((result, i) => {
     if (
       result.end &&
-      !/\d:\d\d|\d[ \t]?[ap]\.?m|noon|midnight/i.test(
-        result.text.replace(/\d{1,2}:00:00/, ""),
-      ) &&
+      !result.end.isCertain("hour") &&
+      !/\d|\bnoon|midnight/i.test(result.text.replace(/^[^]*?:00:00/, "")) &&
       halvesOf(i)
     )
       (result as { end?: ParsedComponents }).end = undefined;
@@ -1992,19 +2045,48 @@ function convertWording(
               result.rangeId = `range-${prior.index}`;
             });
           const dated = civil;
-          for (const half of halves ?? [undefined]) {
+          const endStated = halves && endpoint === "end" && endOf(r);
+          // "tonight at 8 ET to tomorrow at 9 ET": the end may be am or pm.
+          const endHalves =
+            endStated === "date" &&
+            (halves!.length === 1 || endHalvesOf(r).length === 1)
+              ? endHalvesOf(r)
+              : halves;
+          for (const half of endHalves ?? [undefined]) {
             let reading: string | undefined;
             let civil = dated;
             let day = repeated;
             if (half !== undefined) {
-              const key = `${choice.zone} ${half}`;
-              const begun = halfStarts.get(key);
+              const start = endHalves === halves ? half : halves![0];
+              const key = `${choice.zone} ${start}`;
+              const begun =
+                halfStarts.get(key) ??
+                // The start may be in another timezone: "8 EST until 11 PT".
+                [...halfStarts]
+                  .filter(([other]) => other.endsWith(` ${start}`))
+                  .map(([other, at]) =>
+                    at
+                      .toZonedDateTime(other.slice(0, other.lastIndexOf(" ")))
+                      .withTimeZone(choice.zone)
+                      .toPlainDateTime(),
+                  )[0];
               const hour = (components.get("hour") ?? 0) % 12;
-              if (endpoint === "end" && begun) {
+              const minute = components.get("minute") ?? 0;
+              if (endpoint === "end" && begun && !endStated) {
                 civil = begun.add({
-                  hours: (hour - (begun.hour % 12) + 12) % 12 || 12,
+                  minutes:
+                    (hour * 60 + minute - (begun.hour % 12) * 60 + 720) % 720 ||
+                    720,
                 });
                 day = repeatDays.get(key) ?? day;
+              } else if (endpoint === "end" && begun) {
+                // "April 8 at 9 ET to April 9 at 11 ET" keeps its own end.
+                if (!components.isCertain("hour"))
+                  civil = dated
+                    .toPlainDate()
+                    .toPlainDateTime(begun.toPlainTime());
+                else if (endStated === "date")
+                  civil = dated.with({ hour: hour + half });
               } else {
                 civil = dated.with({ hour: hour + half });
                 if (repeat && repeated) {
@@ -2014,8 +2096,8 @@ function convertWording(
                 }
                 halfStarts.set(key, civil);
               }
-              if (halves!.length > 1)
-                reading = `${r.end ? "Starting" : "Read as"} ${half ? "pm" : "am"}`;
+              if (endHalves!.length > 1)
+                reading = `${r.end && endHalves === halves ? "Starting" : "Read as"} ${half ? "pm" : "am"}`;
             }
             // An ISO offset owns this endpoint's instant, even in a repeated hour.
             // A prefix may supply a label only when its offset agrees at that instant.

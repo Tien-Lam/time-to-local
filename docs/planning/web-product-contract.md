@@ -23,7 +23,7 @@ Implementation contract for TIE-292. The app is a private, English-first timezon
 - `2 hours after 3pm EST` counts from the written clock in its own timezone, or in the source timezone when none is written.
 - Repeating days (`Mon-Fri 9am-5pm`, `every Tuesday`, `daily`) show the next occurrence that has not passed, from the date of a heading if there is one, and the result says what repeats. `every other Tuesday` and `2nd Thursday monthly` are not understood as repeating.
 - The dash that starts a list item is never read as the dash of a range.
-- Bare hours beside a zone (`8-11 EST`, `at 8 EST`) show both am and pm, unless the line says morning, afternoon, evening or tonight. `18-20 CET` and `8:30 EST` are 24-hour clocks.
+- Bare hours beside a zone (`8-11 EST`, `at 8 EST`) show both am and pm, unless the words that belong to the time say morning, afternoon, evening or tonight, or the other end settles it (`9 ET until 5pm`). An end with its own date keeps it. `18-20 CET`, `08 CET` and `8:30 EST` are 24-hour clocks. Scores and counts (`won 2-1 ET`, `5 CT scans`) are not times.
 - In `9:00 - 5:00 pm` the start takes the half of the day that keeps the range under twelve hours. A time listed after a late one under the same date (`11pm, 1am`) keeps the written date, and the result notes that it may mean the next day.
 - Keep range endpoints associated, in textual order, including overnight date changes. Date-only results remain plain dates and never invent noon as a timestamp.
 - Keep unique instants/source-zone interpretations; merge true duplicate mentions and retain occurrence context. Formatting is not a deduplication key.
