@@ -371,6 +371,58 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
       }
     };
   }
+  // "2 hours after 3pm EST" counts from the written clock, in its own timezone.
+  // Chrono gives the answer on the device's clock instead.
+  const counted = parser.refiners.filter((refiner) => {
+    const candidate = refiner as unknown as Partial<DateTimeMerger>;
+    return (
+      candidate.patternBetween?.().test(" ") &&
+      !candidate.patternBetween().test(" at ") &&
+      !candidate.patternBetween().test(" to ")
+    );
+  }) as unknown as DateTimeMerger[];
+  if (counted.length !== 1 || !counted[0].mergeResults)
+    throw new Error(
+      "Chrono relative time adapter requires review after dependency upgrade",
+    );
+  const counter = Object.create(counted[0]) as DateTimeMerger;
+  parser.refiners[parser.refiners.indexOf(counted[0] as unknown as Refiner)] =
+    counter as unknown as Refiner;
+  counter.mergeResults = (between, from, to) => {
+    const result = counted[0].mergeResults(between, from, to);
+    if (
+      !to.start.isCertain("hour") ||
+      to.start.tags().has("casualReference/now") ||
+      !result.start.tags().has("result/relativeDateAndTime")
+    )
+      return result;
+    const at = (
+      part: "year" | "month" | "day" | "hour" | "minute" | "second",
+    ) => to.start.get(part) ?? 0;
+    const written = Temporal.PlainDateTime.from({
+      year: at("year"),
+      month: at("month"),
+      day: at("day"),
+      hour: at("hour"),
+      minute: at("minute"),
+      second: at("second"),
+    });
+    const moved = written.add({
+      milliseconds: result.start.date().getTime() - to.start.date().getTime(),
+    });
+    const components = to.start.clone();
+    for (const part of ["hour", "minute", "second"] as const)
+      components.assign(part, moved[part]);
+    components.assign("meridiem", moved.hour < 12 ? 0 : 1);
+    if (!moved.toPlainDate().equals(written.toPlainDate())) {
+      for (const part of ["year", "month", "day"] as const)
+        components.assign(part, moved[part]);
+      components.assign("weekday", moved.dayOfWeek % 7);
+      if (!to.start.isCertain("day")) components.addTag("result/relativeDate");
+    }
+    result.start = components;
+    return result;
+  };
   // Chrono's range merger sorts endpoints by instant. Our contract preserves
   // textual clock/zone identity, and treats a lower end clock as overnight.
   // Locate the pinned English merger by its behavior, not a minified class name.

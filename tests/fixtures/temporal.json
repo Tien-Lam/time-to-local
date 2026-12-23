@@ -22078,5 +22078,47 @@
       "2026-04-13T19:00:00Z"
     ],
     "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 2 hours after 3pm EST",
+    "text": "2 hours after 3pm EST",
+    "instants": ["2026-04-06T22:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 2 hours before 3pm JST",
+    "text": "2 hours before 3pm JST",
+    "instants": ["2026-04-06T04:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 30 minutes before 12:30 a.m.EST",
+    "text": "30 minutes before 12:30 a.m.EST",
+    "instants": ["2026-04-06T05:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 2 hours after 3pm",
+    "text": "2 hours after 3pm",
+    "instants": ["2026-04-06T11:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 2 hours after 11pm EST",
+    "text": "2 hours after 11pm EST",
+    "instants": ["2026-04-07T06:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 2 hours after 3pm EST tomorrow",
+    "text": "2 hours after 3pm EST tomorrow",
+    "instants": ["2026-04-07T22:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 9: 2 hours before 3pm EST",
+    "text": "April 9: 2 hours before 3pm EST",
+    "instants": ["2026-04-09T18:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
   }
 ]
