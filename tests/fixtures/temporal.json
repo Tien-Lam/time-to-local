@@ -19380,5 +19380,286 @@
     "text": "Jan 9 - 12, 3pm UTC",
     "instants": ["2026-01-09T15:00:00Z", "2026-01-12T15:00:00Z"],
     "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 2pm - 3pm GMT+1",
+    "text": "2pm - 3pm GMT+1",
+    "instants": ["2026-04-06T13:00:00Z", "2026-04-06T14:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 10am ET / 3pm UTC+1",
+    "text": "10am ET / 3pm UTC+1",
+    "instants": ["2026-04-06T14:00:00Z", "2026-04-06T14:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Arrival 15:00 UTC+1",
+    "text": "Arrival 15:00 UTC+1",
+    "instants": ["2026-04-06T14:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 9, 2026 10:00 AM GMT / 11:00 AM GMT+1",
+    "text": "April 9, 2026 10:00 AM GMT / 11:00 AM GMT+1",
+    "instants": ["2026-04-09T10:00:00Z", "2026-04-09T10:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 9, 2026 9am GMT+1 to 5pm GMT+1",
+    "text": "April 9, 2026 9am GMT+1 to 5pm GMT+1",
+    "instants": ["2026-04-09T08:00:00Z", "2026-04-09T16:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: The train departs at 15:00 GMT+1 on April 9, 2026",
+    "text": "The train departs at 15:00 GMT+1 on April 9, 2026",
+    "instants": ["2026-04-09T14:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 3pm EST works for me, 4pm EST +1",
+    "text": "3pm EST works for me, 4pm EST +1",
+    "instants": ["2026-04-06T20:00:00Z", "2026-04-06T21:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Departs 3pm UTC +1 555 123 4567",
+    "text": "Departs 3pm UTC +1 555 123 4567",
+    "instants": ["2026-04-06T14:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: January 9, 2027 (Fri) 15:00 UTC",
+    "text": "January 9, 2027 (Fri) 15:00 UTC",
+    "instants": ["2027-01-09T15:00:00Z"],
+    "now": "2026-12-23T12:00:00Z",
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 23, 2026 (Thursday) 15:00 GMT / 10:00 EST",
+    "text": "April 23, 2026 (Thursday) 15:00 GMT / 10:00 EST",
+    "instants": ["2026-04-23T15:00:00Z", "2026-04-23T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 23 (Thu) 3pm GMT / 10am EST",
+    "text": "April 23 (Thu) 3pm GMT / 10am EST",
+    "instants": ["2026-04-23T15:00:00Z", "2026-04-23T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 7pm EST / Saturday",
+    "text": "7pm EST\nSaturday",
+    "instants": ["2026-04-05T00:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 7pm EST / Saturday / Bring food",
+    "text": "7pm EST\nSaturday\nBring food",
+    "instants": ["2026-04-05T00:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 3pm in London - 5pm my time",
+    "text": "3pm in London - 5pm my time",
+    "instants": ["2026-04-06T14:00:00Z", "2026-04-06T11:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Thu Dec 23 3pm UTC",
+    "text": "Thu Dec 23 3pm UTC",
+    "instants": ["2026-12-23T15:00:00Z"],
+    "now": "2026-12-23T12:00:00Z",
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Standup 9am UTC, 10am UTC tomorrow",
+    "text": "Standup 9am UTC, 10am UTC tomorrow",
+    "instants": ["2026-04-06T09:00:00Z", "2026-04-07T10:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 3pm UTC and 3pm UTC tomorrow",
+    "text": "3pm UTC and 3pm UTC tomorrow",
+    "instants": ["2026-04-06T15:00:00Z", "2026-04-07T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 10am PT or 1pm ET tomorrow",
+    "text": "10am PT or 1pm ET tomorrow",
+    "instants": ["2026-04-07T17:00:00Z", "2026-04-07T17:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: May 5, 2027 9am UTC - 5pm UTC next day",
+    "text": "May 5, 2027 9am UTC - 5pm UTC next day",
+    "instants": ["2027-05-05T09:00:00Z", "2027-05-06T17:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Friday 9am - 5pm UTC next day",
+    "text": "Friday 9am - 5pm UTC next day",
+    "instants": ["2026-04-03T09:00:00Z", "2026-04-04T17:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 9, 2026 9:00 AM EST to 5:00 PM EST next day",
+    "text": "April 9, 2026 9:00 AM EST to 5:00 PM EST next day",
+    "instants": ["2026-04-09T14:00:00Z", "2026-04-10T22:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 9 2026 8pm-10pm EST / 1am-3am GMT next day",
+    "text": "April 9 2026 8pm-10pm EST / 1am-3am GMT next day",
+    "instants": [
+      "2026-04-10T01:00:00Z",
+      "2026-04-10T03:00:00Z",
+      "2026-04-10T01:00:00Z",
+      "2026-04-10T03:00:00Z"
+    ],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 9am and 5pm in London",
+    "text": "9am and 5pm in London",
+    "instants": ["2026-04-06T08:00:00Z", "2026-04-06T16:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 1. May 5 3pm UTC kickoff / 2. May 6 3pm UTC review",
+    "text": "1. May 5 3pm UTC kickoff\n2. May 6 3pm UTC review",
+    "instants": ["2026-05-05T15:00:00Z", "2026-05-06T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Version 2. April 20 at 3pm UTC",
+    "text": "Version 2. April 20 at 3pm UTC",
+    "instants": ["2026-04-20T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Order before 3pm EST (next day delivery)",
+    "text": "Order before 3pm EST (next day delivery)",
+    "instants": ["2026-04-06T20:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 9 2026 sale ends 3pm EST (next day shipping)",
+    "text": "April 9 2026 sale ends 3pm EST (next day shipping)",
+    "instants": ["2026-04-09T20:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Shift 9 - 12 Central",
+    "text": "Shift 9 - 12 Central",
+    "instants": ["2026-04-06T14:00:00Z", "2026-04-06T17:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 9 2026 Standup 9 - 10 New York",
+    "text": "April 9 2026 Standup 9 - 10 New York",
+    "instants": ["2026-04-09T13:00:00Z", "2026-04-09T14:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: June 12 - 14 at 6pm EST",
+    "text": "June 12 - 14 at 6pm EST",
+    "instants": ["2026-06-12T23:00:00Z", "2026-06-14T23:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 9 April - 8 a.m. JST",
+    "text": "9 April - 8 a.m. JST",
+    "instants": ["2026-04-08T23:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 22 (Wed) 10 p.m. EST - April 25 5am EST",
+    "text": "April 22 (Wed) 10 p.m. EST - April 25 5am EST",
+    "instants": ["2026-04-23T03:00:00Z", "2026-04-25T10:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: May 10, 2026 - meet at 3pm UTC, ends on the 12th at 4pm UTC",
+    "text": "May 10, 2026 - meet at 3pm UTC, ends on the 12th at 4pm UTC",
+    "instants": ["2026-05-10T15:00:00Z", "2026-05-12T16:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 2am GMT / 9pm EST on April 9 2026",
+    "text": "2am GMT / 9pm EST on April 9 2026",
+    "instants": ["2026-04-10T02:00:00Z", "2026-04-10T02:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 22, 10 p.m. EST - April 25, 5 a.m. EST",
+    "text": "April 22, 10 p.m. EST - April 25, 5 a.m. EST",
+    "instants": ["2026-04-23T03:00:00Z", "2026-04-25T10:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 22 10 p.m. (EST) to April 25 5 a.m. (EST)",
+    "text": "April 22 10 p.m. (EST) to April 25 5 a.m. (EST)",
+    "instants": ["2026-04-23T03:00:00Z", "2026-04-25T10:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Workshop 2 - 4 Tokyo time",
+    "text": "Workshop 2 - 4 Tokyo time",
+    "instants": ["2026-04-05T17:00:00Z", "2026-04-05T19:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Workshop 2 - 4 London",
+    "text": "Workshop 2 - 4 London",
+    "instants": ["2026-04-06T01:00:00Z", "2026-04-06T03:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Boston 1 - 2 New York",
+    "text": "Boston 1 - 2 New York",
+    "instants": [],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 12 (Sun) - 3 a.m. UTC-5",
+    "text": "April 12 (Sun) - 3 a.m. UTC-5",
+    "instants": ["2026-04-12T08:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 8 a.m. EST on April 10 (Fri), 2026, 08:00 UTC-5 on April 12, 2026",
+    "text": "8 a.m. EST on April 10 (Fri), 2026, 08:00 UTC-5 on April 12, 2026",
+    "instants": ["2026-04-10T13:00:00Z", "2026-04-12T13:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Dinner 7pm UTC, party 9pm UTC (+1)",
+    "text": "Dinner 7pm UTC, party 9pm UTC (+1)",
+    "instants": ["2026-04-06T19:00:00Z", "2026-04-06T21:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 9pm EST / 6pm PST / 2am GMT (+1)",
+    "text": "9pm EST / 6pm PST / 2am GMT (+1)",
+    "instants": [
+      "2026-04-07T02:00:00Z",
+      "2026-04-07T02:00:00Z",
+      "2026-04-07T02:00:00Z"
+    ],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: May 1, 2026 DEP 22:45 ARR 07:30+1",
+    "text": "May 1, 2026 DEP 22:45 ARR 07:30+1",
+    "instants": ["2026-05-01T17:00:00Z", "2026-05-02T01:45:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: July 16, 2026 10:45 PM – 6:30 AM+1",
+    "text": "July 16, 2026 10:45 PM – 6:30 AM+1",
+    "instants": ["2026-07-16T17:00:00Z", "2026-07-17T00:45:00Z"],
+    "sourceZone": "Asia/Kathmandu"
   }
 ]

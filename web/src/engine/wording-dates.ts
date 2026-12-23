@@ -22,7 +22,16 @@ const lineBefore = (match: RegExpMatchArray) =>
     match.index!,
   );
 const hasDate = rule(`\\b(?:${month}|${weekday}|\\d{4}-\\d\\d-\\d\\d)`, "i");
-const flight = /\b(?:arr|arrive[sd]?|arrival|dep|departs?|departure)\b/i;
+const dateAfterClock = rule(
+  `^[^\\n]{0,12}?${clockWithZone}${gap},?${gap}(?:on[ \\t])?${writtenDate}`,
+  "i",
+);
+const arrival = /\b(?:arr|arrive[sd]?|arrival|arriving|eta|sta)\b/i;
+// "9pm EST / 2am GMT (+1)", not "7pm, party at 9pm (+1)".
+const besideClock = rule(
+  `${clockEnd}(?:${gap}\\(?${zone}\\)?)?[ \\t]{0,3}(?:[/|,~–—-]|\\b(?:to|until|till)\\b)[ \\t]{0,3}[\\d:.]{0,4}$`,
+  "i",
+);
 const hasClock = rule(clockEnd, "i");
 
 /** Dates and weekdays written where the parser does not look for them. */
@@ -53,9 +62,12 @@ export const DATES: Rule[] = [
     ({ groups }) =>
       `${groups!.day} ${groups!.clock}${groups!.zone ? ` ${groups!.zone}` : ""}`,
   ],
-  // "7 a.m. to 7 p.m. EST Monday" ranges read best without the full stops.
+  // "7 a.m. to 7 p.m. EST Monday", "April 22 10 p.m. EST - April 25 5am EST":
+  // ranges read best without the full stops.
   [
-    /(?<keep>\d[ \t]?)(?<half>[ap])\.m\.(?=[ \t]?(?:to|until|till|through|[-–])[ \t]?\d)/gi,
+    rule(
+      `(?<keep>\\d[ \\t]?)(?<half>[ap])\\.m\\.(?=(?:[ \\t]?\\(?${zone}\\)?)?[ \\t]?(?:to|until|till|through|[-–])[ \\t]?(?:\\d|${month}|${weekday}))`,
+    ),
     ({ groups }) => `${groups!.half}m`,
   ],
   // "between approximately 4:39 PM and 5:19 PM PDT".
@@ -110,13 +122,6 @@ export const DATES: Rule[] = [
     (match) =>
       hasDate.test(lineBefore(match)) ? undefined : ` on ${match.groups!.date}`,
   ],
-  // "January 9 - 8pm EST" is a date and its time, not a range.
-  [
-    rule(
-      `(?<keep>(?:^|\\n)[ \\t]{0,3}${writtenDate})[ \\t]{1,3}[-–—][ \\t]{1,3}(?=\\d{1,2}(?::\\d\\d)?[ \\t]?(?:[ap]\\.?m\\b|${abbreviations}\\b)|\\d{1,2}:\\d\\d)`,
-    ),
-    () => ", ",
-  ],
   // "April 9 (Thu) 15:00 - April 16 (Thu) 14:59": the weekday notes split it.
   [
     rule(
@@ -128,12 +133,24 @@ export const DATES: Rule[] = [
         match.index!,
         lineEnd < 0 ? undefined : lineEnd,
       );
-      const range = /[-–—~〜～]|\bto\b|\buntil\b/i.test(
+      const range = /(?<!UTC|GMT)[-–—~〜～]|\bto\b|\buntil\b/i.test(
         lineBefore(match) + after,
       );
       const ordinal = /\d(?:st|nd|rd|th)$/i.test(match.groups!.keep);
       return range || ordinal ? (match.groups!.year ?? "") : undefined;
     },
+  ],
+  // "January 9 - 8pm EST" is a date and its time, not a range.
+  [
+    rule(
+      `(?<keep>(?:^|\\n)[ \\t]{0,3}${writtenDate})[ \\t]{1,3}[-–—][ \\t]{1,3}(?=\\d{1,2}(?::\\d\\d)?[ \\t]?(?:[ap]\\.?m\\b|(?<zone>${abbreviations})\\b)|\\d{1,2}:\\d\\d)`,
+    ),
+    (match) =>
+      // "June 12 - 14 at 6pm" is a range, and so is "Jan 9 - 8pm January 10".
+      /^[a-z]/.test(match.groups!.zone ?? "") ||
+      dateAfterClock.test(match.input!.slice(match.index! + match[0].length))
+        ? undefined
+        : " at ",
   ],
   // Itineraries: "DEP 22:45 ARR 07:30+1", "10:45 PM – 6:30 AM+1". Elsewhere
   // "07:30+1" is an offset, and "(+1)" may be a guest.
@@ -143,23 +160,36 @@ export const DATES: Rule[] = [
   ],
   [
     rule(
-      `(?<keep>${clockWithZone})${gap}(?:\\+1(?:[ \\t]?day)?\\b(?![:.]?\\d)|\\(\\+1(?:[ \\t]?day)?\\))`,
+      `(?<keep>${clockWithZone}(?<space>${gap}))(?<mark>\\+1(?:[ \\t]?day)?\\b(?![:.]?\\d|[ \\t-]?\\(?\\d{3}|[ \\t]?(?:h|hrs?|hours?)\\b)|\\(\\+1(?:[ \\t]?day)?\\))`,
     ),
-    (match) =>
-      flight.test(lineBefore(match)) ||
-      (hasClock.test(lineBefore(match)) && /[)m]|\bday/i.test(match[0]))
+    (match) => {
+      const { keep, space, mark } = match.groups!;
+      // "3pm GMT+1" is an offset.
+      if (mark[0] === "+" && /(?:UTC|GMT|Z)[ \t]*$/i.test(keep)) return;
+      const before = lineBefore(match);
+      return arrival.test(before) ||
+        (hasClock.test(before) && /day/i.test(mark)) ||
+        (besideClock.test(before) &&
+          (mark[0] === "(" || (!space && /m\.?$/i.test(keep))))
         ? " next day"
-        : undefined,
+        : undefined;
+    },
   ],
   // "2026. 4. 9." and "9. April".
   [
     /\b(20\d\d)\.[ \t]?(\d{1,2})\.[ \t]?(\d{1,2})\.(?=[ \t])/g,
     ([, year, monthNumber, day]) => `${year}-${monthNumber}-${day}`,
   ],
-  [rule(`(?<keep>\\b\\d{1,2})\\.(?=[ \\t]${month})`), () => ""],
+  // In "1. May 5 3pm" the number counts the list.
+  [
+    rule(
+      `(?<keep>\\b\\d{1,2})\\.(?=[ \\t]${month}(?![ \\t]\\d{1,2}(?:st|nd|rd|th)?\\b(?![:.]\\d|[ \\t]?[ap]\\.?m\\b)))`,
+    ),
+    () => "",
+  ],
 ];
 
-/** "2am JST next day". */
+/** "2am JST next day", but not "3pm EST (next day delivery)". */
 export const NEXT_DAY = rule(
-  `(?<keep>${clockWithZone}${gap})\\(?(?:the[ \\t])?(?:next|following)[ \\t]day\\b\\)?`,
+  `(?<keep>${clockWithZone}${gap})(?:\\((?:the[ \\t])?(?:next|following)[ \\t]day\\)|(?:the[ \\t])?(?:next|following)[ \\t]day\\b(?=[ \\t]*(?:$|[\\n,.;:!?)/|\\]])|[ \\t]+(?:[-–—][ \\t]|and\\b|\\(?${zone})))`,
 );
