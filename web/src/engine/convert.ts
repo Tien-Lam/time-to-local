@@ -140,7 +140,7 @@ const OWN_ZONE_WORDS =
 
 // "3pm server time" names a timezone without saying which.
 const UNNAMED_ZONE =
-  /^[ \t]{0,3}[,(]?[ \t]?(?:(?:in|the)[ \t]){0,2}(?<name>(?:server|local)[ \t]time)\b/i;
+  /^[ \t]{0,3}[,(]?[ \t]?(?:(?:in|the)[ \t]){0,2}(?<name>(?:server|local)[ \t]time|local(?=[ \t]{0,3}(?:$|[\n.,;)]|on\b)))\b/i;
 const UNNAMED_LABEL =
   /(?:^|[\n.;|(])[ \t]{0,3}(?<name>(?:server|local)[ \t]time)\)?[ \t]?(?::|is|=|-|–)?[ \t]{0,3}$/i;
 
@@ -729,6 +729,12 @@ function convertWording(
     /^(?:at[ \t]|from[ \t])?(?:\d{1,2}[:.\d]*[ \t]?(?:[ap]\.?m\b|(?=[ \t]|$|[-–]))|noon|midnight)/i;
   // The zone in "8pm and 10pm EST", which the first time leaves out.
   const laterZones: (string | undefined)[] = [];
+  // "9am, 11am and 3pm server time": the name covers all three.
+  const laterUnnamed: (string | undefined)[] = [];
+  const unnamedAfter = (index: number) =>
+    text
+      .slice(parsed[index].index + parsed[index].text.length)
+      .match(UNNAMED_ZONE)?.groups!.name;
   const zoneAfterClock = new RegExp(
     `^(.{0,30}?(?:${clockEnd}))[ \\t]{0,3}\\(?(${zoneToken})(?![\\w/])`,
     "i",
@@ -749,6 +755,7 @@ function convertWording(
       token && explicitZones(token)?.length
         ? token
         : (cityAfterClock(owned) ?? laterZones[i + 1]);
+    laterUnnamed[i] = unnamedAfter(i + 1) ?? laterUnnamed[i + 1];
   }
   // The weekday in "April 9 (Thu) 15:00" describes a date and does not set one.
   const describesDate = (index: number) => {
@@ -1263,6 +1270,9 @@ function convertWording(
     // Decided once, so both ends and every reading of a time share one date.
     let sharesDate: boolean | undefined;
     let invalidEndpoint = false;
+    // A time in an unnamed zone is not shown, but its date still heads others.
+    let zoneUnnamed = false;
+    const firstOwn = results.length;
     const endDateOwners: DateOwner[] = [];
     for (const [c, endpoint] of endpoints) {
       // If both endpoints carry a different abbreviation, resolve each independently.
@@ -1336,19 +1346,19 @@ function convertWording(
           }));
         else {
           const after = text.slice(r.index + r.text.length);
-          const unnamed =
-            after.match(UNNAMED_ZONE) ??
+          const name =
+            unnamedAfter(i) ??
             text
               .slice(Math.max(0, sourceIndex - 40), sourceIndex)
-              .match(UNNAMED_LABEL);
-          if (unnamed) {
-            invalidEndpoint = true;
+              .match(UNNAMED_LABEL)?.groups!.name ??
+            laterUnnamed[i];
+          if (name) {
+            zoneUnnamed = true;
             // "2pm local time (09:00 GMT)" gives the time in a zone as well.
-            if (WITH_ZONED_CLOCK.test(after)) continue;
-            warnings.push(
-              `The message says "${unnamed.groups!.name}" without a timezone. Replace those words with the timezone, such as UTC, and try again.`,
-            );
-            continue;
+            if (!WITH_ZONED_CLOCK.test(after))
+              warnings.push(
+                `The message says "${name}" without a timezone. Replace that with the timezone, such as UTC, and try again.`,
+              );
           }
         }
       }
@@ -1743,6 +1753,10 @@ function convertWording(
           }
         }
       }
+    }
+    if (zoneUnnamed) {
+      results.length = firstOwn;
+      ownInstants = [];
     }
     if (invalidEndpoint) {
       reject();

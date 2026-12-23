@@ -32,7 +32,14 @@ const seasons = [...new Set(SEASONS.flatMap((pair) => pair.slice(0, 2)))]
   .join("|");
 
 const american = "[ECMP][SD]?T";
-const clock = "\\d{1,2}(?:[:.]\\d\\d)?(?:[ \\t]?[ap]\\.?m\\b\\.?)?";
+const clock = "\\d{1,2}(?:[:.]\\d\\d(?::\\d\\d)?)?(?:[ \\t]?[ap]\\.?m\\b\\.?)?";
+
+let clockIn: [text: string, found: boolean] = ["", false];
+/** Whether a message writes any other clock, worked out once per message. */
+const writesClock = (text: string) => {
+  if (clockIn[0] !== text) clockIn = [text, rule(clockEnd, "i").test(text)];
+  return clockIn[1];
+};
 
 /** Two timezones written for one time, and a TV schedule's "8/7c". */
 export const PAIRS: Rule[] = [
@@ -47,14 +54,17 @@ export const PAIRS: Rule[] = [
   // "10 p.m. ET/PT": it airs at ten in each.
   [
     rule(
-      `(?<![\\d:.])(?<clock>(?:${clock}[ \\t]?(?:-|–|to)[ \\t]?)?(?:${clock}|noon|midnight))(?<=${clockEnd})[ \\t]?(?<open>\\(?)(?<first>${american})[ \\t]?(?:/|&|and)[ \\t]?(?<second>${american})\\b(?!/)(?<close>\\)?)`,
+      `(?<![\\d:.])(?<clock>(?:${clock}[ \\t]?(?:-|–|to)[ \\t]?)?(?:${clock}|noon|midnight))(?<=${clockEnd})[ \\t]?(?<open>\\(?)(?<first>${american})[ \\t]?(?<join>/|&|and)[ \\t]?(?<second>${american})\\b(?!/)(?<close>\\)?)(?=(?<next>${gap}(?:at[ \\t])?${clock}${gap}\\p{L}?)?)`,
+      "giu",
     ),
     ({ groups }) => {
-      const { clock, open, first, second, close } = groups!;
+      const { clock, open, first, join, second, close, next } = groups!;
       if (
         !/^[A-Z]+$/.test(first + second) ||
         first[0] === second[0] ||
-        !open !== !close
+        !open !== !close ||
+        // "8pm ET and CT 7pm": each zone has a clock.
+        (join !== "/" && rule(clockEnd, "i").test(next ?? ""))
       )
         return;
       // Beside another American zone, CST is not China's.
@@ -68,11 +78,11 @@ export const PAIRS: Rule[] = [
   // it says otherwise. "9/8 Central Park" and "3pm 9/8 Central" are not.
   [
     rule(
-      `(?<![\\d:./])(?<hour>1[0-2]|[1-9])(?<minute>:[0-5]\\d)?(?<half>[ \\t]?[ap]\\.?m\\.?)?[ \\t]?/[ \\t]?(?<central>1[0-2]|[1-9])(?<same>:[0-5]\\d)?(?:[ \\t]?[ap]\\.?m\\.?)?(?:c\\b(?![/'])|[ \\t]C\\b|[ \\t]?Central(?:[ \\t]time)?\\b(?=[ \\t]{0,3}(?:$|[\\n.,;:!?)]|(?:tonight|tomorrow|today|on|and)\\b|${calendarWord})))`,
+      `(?<![\\d:./])(?<hour>1[0-2]|[1-9])(?<minute>:[0-5]\\d)?(?<half>[ \\t]?[ap]\\.?m\\.?)?(?:[ \\t]?E[SD]?T)?[ \\t]?/[ \\t]?(?<central>1[0-2]|[1-9])(?<same>:[0-5]\\d)?(?:[ \\t]?[ap]\\.?m\\.?)?(?:(?<short>c)\\b(?![/'])|[ \\t]C\\b|[ \\t]?Central(?:[ \\t]time)?\\b(?=[ \\t]{0,3}(?:$|[\\n.,;:!?)]|(?:tonight|tomorrow|today|on|and)\\b|${calendarWord})))`,
       "gim",
     ),
     (match) => {
-      const { hour, minute = "", half, central, same } = match.groups!;
+      const { hour, minute = "", half, central, same, short } = match.groups!;
       const before = match.input!.slice(
         Math.max(0, match.index! - 12),
         match.index,
@@ -82,7 +92,12 @@ export const PAIRS: Rule[] = [
         (same ?? minute) !== minute ||
         // "12/11c" crosses noon or midnight.
         +hour === 12 ||
-        rule(`${clockEnd}[ \\t,]{0,3}(?:on[ \\t])?$`, "i").test(before)
+        rule(`${clockEnd}[ \\t,]{0,3}(?:on[ \\t])?$`, "i").test(before) ||
+        // "Tuesday, 9/8 Central / 3pm standup" is a date.
+        (!short &&
+          !half &&
+          !match[0].includes(":") &&
+          writesClock(match.input!))
       )
         return;
       const written = /a/i.test(half ?? "") ? "am" : "pm";
@@ -99,7 +114,8 @@ export const LAST_MINUTE = "23:59 UTC-12:00";
 export const DEADLINES: Rule[] = [
   [
     rule(
-      `(?<keep>${writtenDate}|\\b\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?\\b)(?:[ \\t]?[,–—-]?[ \\t]?(?:EOD|end[ \\t]of[ \\t](?:the[ \\t])?day)\\b)?,?[ \\t]{0,3}(?<open>[(\\[]?)${earth}(?<close>[)\\]]?)(?!${gap},?${gap}(?:at[ \\t])?\\d)`,
+      `(?<keep>${writtenDate}|\\b\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?\\b)(?:[ \\t]?[,–—-]?[ \\t]?(?:EOD|end[ \\t]of[ \\t](?:the[ \\t])?day)\\b)?,?[ \\t]{0,3}(?<open>[(\\[]?)${earth}(?<close>[)\\]]?)(?!${gap},?${gap}(?:at[ \\t])?\\d|[ \\t]{1,3}(?!(?:and|or|deadline|for|to|is|if|on)\\b)\\p{L})`,
+      "giu",
     ),
     (match) => {
       const { open, close } = match.groups!;

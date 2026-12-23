@@ -237,6 +237,25 @@ const ZONES: Rule[] = [
       return zone && ` ${zone.token}`;
     },
   ],
+  // "3pm server time UTC", "3pm local time, Paris", "Paris: 3pm local time".
+  [
+    rule(
+      `(?<keep>${clockEnd}${gap},?[ \\t]?)(?:local|server)[ \\t]time,?[ \\t]{1,3}(?=(?<zone>${offset}|(?:${abbreviations})\\b|\\p{L}[\\p{L}.'-]*(?:[ \\t]\\p{Lu}[\\p{L}.'-]*){0,2}))`,
+      "giu",
+    ),
+    ({ groups }) => {
+      const { zone } = groups!;
+      if (!/^\p{Lu}/u.test(zone) || !phraseZone(zone)) return;
+      return isAbbreviation.test(zone) || /\d/.test(zone) ? "" : "in ";
+    },
+  ],
+  [
+    rule(
+      `(?<keep>(?:^|\\n)[ \\t]{0,3}(?<city>\\p{Lu}[\\p{L}.' -]{1,30}):[ \\t]{0,3}\\d[^\\n]{0,20}?(?<=${clockEnd}))[ \\t]{0,3}local[ \\t]time\\b`,
+      "gu",
+    ),
+    ({ groups }) => (phraseZone(groups!.city) ? "" : undefined),
+  ],
   // "3pm CST (UTC+8)": the bracket says which meaning of CST it is.
   [
     rule(

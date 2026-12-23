@@ -48,6 +48,10 @@ const ALL_EVENTS = everywhere(
   `(?:\\ball[ \\t](?:fixtures|launches|events|sessions|games|matches)\\b|(?:(?:^|(?<=[\\n(.]))[ \\t]?|\\b(?:our|the|these)[ \\t])times\\b)(?:[ \\t]${verb}\\b){1,4}`,
   named,
 );
+// "Server time is UTC."
+const SERVER = rule(
+  `\\b(?:server|game|raid)[ \\t]times?[ \\t]?(?:is|are|=|:)[ \\t]?(?:in[ \\t])?(?<zone>${named})(?!${gap}\\d)`,
+);
 // "Monday, 13 April 2026 - CET", "Sun 14 Jun 2026 (ET)".
 const HEADING = rule(
   `^(?<keep>[^\\n]{0,40}?${writtenDate})[ \\t]{0,3}(?:[-–—|,][ \\t]{0,3}|\\()(?<zone>${named})\\)?[ \\t]{0,3}(?=\\n)`,
@@ -174,6 +178,7 @@ export function zoneNotes(
     );
   take(ALL_TIMES, "everywhere", states);
   take(ALL_EVENTS, "everywhere", states);
+  take(SERVER, "everywhere", states);
   // In "3pm on April 9, 2026 (ET)" the zone belongs to the clock.
   take(HEADING, "heading", ({ groups }) => !hasClock.test(groups!.keep));
   take(COLUMN, "heading");
