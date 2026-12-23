@@ -26,10 +26,12 @@ on:
 permissions:
   contents: read
 # Keep one active verification per ref. Deferred events get their own group so
-# they cannot cancel it. This is workflow-wide because the jobs run in parallel.
+# they cannot cancel it, and a labelled full run gets its own so an ordinary
+# Chromium-only run cannot replace it. This is workflow-wide because the jobs run
+# in parallel.
 concurrency:
   group: >-
-    web-verify-${{ github.event_name }}-${{
+    web-verify-${{ github.event_name }}-${{ github.event.action == 'labeled' && 'full-' || '' }}${{
     (github.event_name != 'pull_request' ||
     (github.event.action != 'labeled' && !github.event.pull_request.draft) ||
     (github.event.action == 'labeled' &&
