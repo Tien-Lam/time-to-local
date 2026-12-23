@@ -39,11 +39,8 @@ import {
   detailedLogsEnabled,
   setDetailedLogs,
 } from "./platform/diagnostics";
-import {
-  AppearanceChoice,
-  ChoiceSelect,
-  ZoneChoice,
-} from "./components/Choices";
+import { AppearanceChoice, ZoneChoice } from "./components/Choices";
+import { SegmentedChoice } from "./components/SegmentedChoice";
 import { DeferredDateChoice } from "./components/DeferredDateChoice";
 import { ActionButton } from "./components/ui/ActionButton";
 import { ControlIcon } from "./components/ui/ControlIcon";
@@ -124,12 +121,10 @@ export default function App({
     copyField = useRef<HTMLTextAreaElement>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
   const [optionsOpen, setOptionsOpen] = useState(false);
-  const [displayOpen, setDisplayOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
   const [exampleIndex, setExampleIndex] = useState(0);
-  const [interpretationFocus, setInterpretationFocus] = useState<
-    "date-order" | "reference-date"
-  >();
+  const [referenceFocus, setReferenceFocus] = useState(false);
+  const [dateOrderHighlighted, setDateOrderHighlighted] = useState(false);
   const [dateControlsRequested, setDateControlsRequested] = useState(false);
   useLayoutEffect(() => {
     if (!booting) return;
@@ -358,23 +353,20 @@ export default function App({
   }, [optionsOpen]);
 
   useLayoutEffect(() => {
-    if (!optionsOpen || !interpretationFocus) return;
+    if (!optionsOpen || !referenceFocus) return;
     // Wait for the lazily loaded date editor before moving focus.
     const focus = () => {
       if (interpretationIntent.current !== copyFocusIntent.current) {
-        setInterpretationFocus(undefined);
+        setReferenceFocus(false);
         return true;
       }
-      const field =
-        interpretationFocus === "reference-date"
-          ? document.querySelector<HTMLElement>(
-              '#reference-date [role="spinbutton"]',
-            )
-          : document.getElementById("date-order");
+      const field = document.querySelector<HTMLElement>(
+        '#reference-date [role="spinbutton"]',
+      );
       if (!field) return false;
       field.focus();
       field.scrollIntoView({ block: "nearest" });
-      setInterpretationFocus(undefined);
+      setReferenceFocus(false);
       return true;
     };
     if (focus()) return;
@@ -388,11 +380,19 @@ export default function App({
       subtree: true,
     });
     return () => observer.disconnect();
-  }, [optionsOpen, interpretationFocus]);
+  }, [optionsOpen, referenceFocus]);
 
   function openInterpretation(field: "date-order" | "reference-date") {
+    if (field === "date-order") {
+      const choice = document.getElementById("date-order");
+      choice?.querySelector<HTMLElement>("input:checked")?.focus();
+      choice?.scrollIntoView({ block: "nearest" });
+      // Focus moved by a pointer press shows no focus ring of its own.
+      setDateOrderHighlighted(true);
+      return;
+    }
     interpretationIntent.current = copyFocusIntent.current;
-    setInterpretationFocus(field);
+    setReferenceFocus(true);
     setOptionsOpen(true);
   }
 
@@ -920,6 +920,26 @@ export default function App({
                       : "Choose a timezone or city from the list"}
                 </span>
               </div>
+              <SegmentedChoice
+                id="date-order"
+                label="Date order"
+                highlighted={dateOrderHighlighted}
+                onBlur={() => setDateOrderHighlighted(false)}
+                value={prefs.dateOrder}
+                onChange={(dateOrder) => {
+                  setDateOrderHighlighted(false);
+                  setPrefs({ ...prefs, dateOrder });
+                  invalidate();
+                }}
+                options={[
+                  { id: "mdy", label: "Month/day", example: "04/09 = Apr 9" },
+                  {
+                    id: "dmy",
+                    label: "Day/month",
+                    example: "04/09 = 4 Sep",
+                  },
+                ]}
+              />
 
               {(optionsOpen ||
                 prefs.source.trim() ||
@@ -956,7 +976,7 @@ export default function App({
                 open={optionsOpen}
                 onOpenChange={(open) => {
                   setOptionsOpen(open);
-                  if (!open) setInterpretationFocus(undefined);
+                  if (!open) setReferenceFocus(false);
                 }}
               >
                 <label htmlFor="source-zone">Source timezone</label>
@@ -997,27 +1017,6 @@ export default function App({
                   The date is anchored in the source timezone; use a full date
                   in the message to avoid a day shift in a distant timezone.
                 </span>
-                <label htmlFor="date-order">Date order in messages</label>
-                <ChoiceSelect
-                  id="date-order"
-                  label="Date order in messages"
-                  describedBy="date-order-help"
-                  value={prefs.dateOrder}
-                  onChange={(dateOrder) => {
-                    setPrefs({
-                      ...prefs,
-                      dateOrder: dateOrder as "mdy" | "dmy",
-                    });
-                    invalidate();
-                  }}
-                  options={[
-                    { id: "mdy", label: "Month/day (04/09 = April 9)" },
-                    { id: "dmy", label: "Day/month (04/09 = 4 September)" },
-                  ]}
-                />
-                <span className="field-note" id="date-order-help">
-                  How to read numeric dates in your message.
-                </span>
               </Disclosure>
             </section>
             <section
@@ -1054,6 +1053,20 @@ export default function App({
                             : summary}
                 </StatusIndicator>
               </div>
+              <SegmentedChoice
+                id="time-format"
+                label="Time format"
+                value={prefs.hourCycle}
+                onChange={(hourCycle) => {
+                  setPrefs({ ...prefs, hourCycle });
+                  invalidateDisplay();
+                }}
+                options={[
+                  { id: "auto", label: "Auto" },
+                  { id: "12", label: "12-hour" },
+                  { id: "24", label: "24-hour" },
+                ]}
+              />
               <div role="status" className="sr-only">
                 {busy
                   ? "Updating conversion"
@@ -1216,35 +1229,6 @@ export default function App({
             </ActionButton>
           </footer>
           <section className="preferences" aria-label="Preferences and support">
-            <Disclosure
-              open={displayOpen}
-              onOpenChange={setDisplayOpen}
-              label="Display preferences"
-              id="display-options"
-            >
-              <label htmlFor="time-format">Time format</label>
-              <ChoiceSelect
-                id="time-format"
-                label="Time format"
-                describedBy="time-format-help"
-                value={prefs.hourCycle}
-                onChange={(hourCycle) => {
-                  setPrefs({
-                    ...prefs,
-                    hourCycle: hourCycle as "auto" | "12" | "24",
-                  });
-                  invalidateDisplay();
-                }}
-                options={[
-                  { id: "auto", label: "Device format" },
-                  { id: "12", label: "12-hour (3:00 PM)" },
-                  { id: "24", label: "24-hour (15:00)" },
-                ]}
-              />
-              <span className="field-note" id="time-format-help">
-                How to display and copy converted times.
-              </span>
-            </Disclosure>
             <Disclosure
               open={supportOpen}
               onOpenChange={setSupportOpen}

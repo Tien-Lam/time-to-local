@@ -49,8 +49,8 @@ The original hashed CSS remains in the integrity precache. Date controls load
 when Message interpretation first opens and stay mounted after closing so partial date
 edits and validation survive. Their styles are included initially, and a failed
 code request exposes a retry without replacing the converter or its draft.
-Loading, failure and retry reserve the date field's height so format controls
-and their open menus remain stationary when the code finishes loading.
+Loading, failure and retry reserve the date field's height so the controls
+below it remain stationary when the code finishes loading.
 The lazy JavaScript is precached before offline readiness is confirmed.
 Timezone suggestion collections initially contain only the selected item, so the
 first arrow-key opening retains its focus. Each field's full collection is populated

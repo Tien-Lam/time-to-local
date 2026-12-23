@@ -60,7 +60,7 @@ touch palette/geometry suite retains its expectations with an attribute-owner
 helper. Removing the remaining delegated scope requires equivalent native tests.
 
 DateChoice remains a specialized DatePicker with segmented editing, incomplete
-validity, reset, calendar focus and locale semantics. ChoiceSelect/AppearanceChoice/ZoneChoice
+validity, reset, calendar focus and locale semantics. AppearanceChoice/ZoneChoice
 keep their Select/ComboBox triggers, filtering, typed-vs-selected-vs-focused distinction
 and hover/Tab behavior, sharing the adopted Input and Popover shell. Wheel is a
 native scroller with spin button semantics; React Aria has no equivalent. Native

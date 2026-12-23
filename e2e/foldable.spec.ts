@@ -52,6 +52,26 @@ test("input and results avoid a vertical hinge and survive folding", async ({
     const bounds = await locator.boundingBox();
     expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(400);
   }
+  // Narrower than the one-column breakpoint, but still two panes.
+  await cdp.send("Emulation.setDeviceMetricsOverride", {
+    width: 780,
+    height: 800,
+    deviceScaleFactor: 1,
+    mobile: true,
+    screenWidth: 780,
+    screenHeight: 800,
+    displayFeature: { orientation: "vertical", offset: 370, maskLength: 40 },
+  });
+  await expect
+    .poll(async () => (await page.locator(".result-panel").boundingBox())!.x)
+    .toBeGreaterThanOrEqual(410);
+  expect(
+    (await page.locator(".input-panel").boundingBox())!.x +
+      (await page.locator(".input-panel").boundingBox())!.width,
+  ).toBeLessThanOrEqual(370);
+  expect((await page.locator("#time-format").boundingBox())!.y).toBeLessThan(
+    (await page.locator(".hero-time").boundingBox())!.y,
+  );
   await cdp.send("Emulation.clearDisplayFeaturesOverride");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByLabel("Message with a date or time")).toHaveValue(

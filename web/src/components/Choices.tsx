@@ -72,52 +72,6 @@ function ChoiceItems({
     </ListBox>
   );
 }
-export function ChoiceSelect({
-  id,
-  label,
-  value,
-  onChange,
-  options,
-  describedBy,
-}: ChoiceProps & { options: Option[]; describedBy?: string }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <Select
-      className="choice-select"
-      isOpen={open}
-      onOpenChange={setOpen}
-      aria-label={label}
-      aria-describedby={describedBy}
-      value={value}
-      onChange={(key) => {
-        if (key !== null) onChange(String(key));
-      }}
-    >
-      <Button
-        id={id}
-        aria-label={label}
-        data-value={value}
-        className="choice-trigger"
-      >
-        <SelectValue>
-          {options.find((option) => option.id === value)?.label}
-        </SelectValue>
-        <Chevron />
-      </Button>
-      <ResizeSafePopover
-        className="choice-popover"
-        inert={!open}
-        aria-hidden={!open}
-        placement="bottom start"
-        offset={8}
-        containerPadding={12}
-      >
-        <ChoiceItems options={options} />
-      </ResizeSafePopover>
-    </Select>
-  );
-}
-
 type Appearance = Pick<Preferences, "design" | "theme">;
 const appearanceOptions: (Option & Appearance)[] = (
   [
