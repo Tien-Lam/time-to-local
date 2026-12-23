@@ -10,7 +10,8 @@ on:
         description: Record bounded browser timing for an investigation
         type: boolean
         default: false
-  # Same-repository PRs retain their tested artifact for main-only publication.
+  # Labelled full runs on same-repository PRs retain their tested artifact for
+  # main-only publication.
   pull_request:
     branches: [main]
     types: [opened, reopened, synchronize, ready_for_review, labeled]
@@ -25,10 +26,12 @@ on:
 permissions:
   contents: read
 # Keep one active verification per ref. Deferred events get their own group so
-# they cannot cancel it. This is workflow-wide because the jobs run in parallel.
+# they cannot cancel it, and a labelled full run gets its own so an ordinary
+# Chromium-only run cannot replace it. This is workflow-wide because the jobs run
+# in parallel.
 concurrency:
   group: >-
-    web-verify-${{ github.event_name }}-${{
+    web-verify-${{ github.event_name }}-${{ github.event.action == 'labeled' && 'full-' || '' }}${{
     (github.event_name != 'pull_request' ||
     (github.event.action != 'labeled' && !github.event.pull_request.draft) ||
     (github.event.action == 'labeled' &&
@@ -114,15 +117,23 @@ jobs:
             test-results/
           retention-days: 3
   browser:
-    name: browser (${{ matrix.shard }}/${{ strategy.job-total }})
+    # Ordinary PR runs test only the Chromium-engine profiles, to stay fast.
+    # Publication and the ci-run/ci-timing labels test every profile. Artifact
+    # reuse requires the `browser` name, so a Chromium-only run is never published.
+    name: >-
+      ${{ (github.event_name != 'pull_request' || github.event.action == 'labeled')
+      && 'browser' || 'browser-chromium' }} (${{ matrix.shard }}/${{ strategy.job-total }})
     needs: build
     runs-on: ubuntu-latest
     strategy:
       # Report every shard's failures, as the unsplit suite did.
       fail-fast: false
       matrix:
-        # Update browserShards in scripts/reuse-site-artifact.ts with this list.
-        shard: [1, 2, 3]
+        # Update browserShards in scripts/reuse-site-artifact.ts with the full
+        # suite's list, which comes first.
+        shard: >-
+          ${{ fromJSON((github.event_name != 'pull_request' || github.event.action == 'labeled')
+          && '[1, 2, 3]' || '[1, 2, 3, 4]') }}
     container:
       # Playwright 1.63.0 / Ubuntu 24.04, pinned official multi-platform image.
       # Update this digest and the version guard with @playwright/test.
@@ -137,6 +148,9 @@ jobs:
       PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
       PLAYWRIGHT_IMAGE_VERSION: "1.63.0"
       CHRONOSHIFT_CI_TIMING: ${{ (inputs.ci-timing || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'ci-timing')) && '1' || '0' }}
+      BROWSER_PROJECTS: >-
+        ${{ github.event_name == 'pull_request' && github.event.action != 'labeled'
+        && '--project=foldable --project=chromium --project=android-emulation' || '' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -168,7 +182,7 @@ jobs:
       - name: Run bun run test:browser
         run: |
           bun scripts/ci-environment.ts before
-          bun run test:browser --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+          bun run test:browser $BROWSER_PROJECTS --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - name: Record browser resource usage
         if: ${{ !cancelled() }}
         run: bun scripts/ci-environment.ts after
@@ -208,7 +222,8 @@ jobs:
     runs-on: ubuntu-slim
     timeout-minutes: 5
     env:
-      PUBLISH_SITE: ${{ inputs.publish-site || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
+      # Only a full run may be published, so only a full run keeps its build.
+      PUBLISH_SITE: ${{ inputs.publish-site || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.pull_request.head.repo.full_name == github.repository) }}
     steps:
       - name: Require the build and every browser shard
         run: test "$BUILD_RESULT" = success && test "$BROWSER_RESULT" = success
