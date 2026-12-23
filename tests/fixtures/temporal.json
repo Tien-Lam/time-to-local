@@ -13163,7 +13163,7 @@
     "sourceZone": "UTC",
     "dateOrder": "mdy",
     "instants": [
-      "2026-04-03T12:00:00Z",
+      "2026-04-10T12:00:00Z",
       "2026-04-12T00:00:00Z",
       "2026-04-12T12:00:00Z"
     ],
@@ -13220,7 +13220,7 @@
     "sourceZone": "UTC",
     "dateOrder": "mdy",
     "instants": [
-      "2026-04-03T16:00:00Z",
+      "2026-04-10T16:00:00Z",
       "2026-04-12T00:00:00Z",
       "2026-04-12T12:00:00Z"
     ],
@@ -13277,7 +13277,7 @@
     "sourceZone": "UTC",
     "dateOrder": "mdy",
     "instants": [
-      "2026-04-03T18:00:00Z",
+      "2026-04-10T18:00:00Z",
       "2026-04-10T04:00:00Z",
       "2026-04-12T00:00:00Z",
       "2026-04-12T12:00:00Z"
@@ -13416,9 +13416,9 @@
     "sourceZone": "UTC",
     "dateOrder": "mdy",
     "instants": [
-      "2026-04-03T12:00:00Z",
-      "2026-04-04T00:00:00Z",
-      "2026-04-03T17:00:00Z"
+      "2026-04-10T12:00:00Z",
+      "2026-04-11T00:00:00Z",
+      "2026-04-10T17:00:00Z"
     ],
     "originals": [
       "UTC Friday noon to UTC midnight",
@@ -13473,9 +13473,9 @@
     "sourceZone": "UTC",
     "dateOrder": "mdy",
     "instants": [
-      "2026-04-03T00:00:00Z",
-      "2026-04-03T12:00:00Z",
-      "2026-04-03T17:00:00Z"
+      "2026-04-10T00:00:00Z",
+      "2026-04-10T12:00:00Z",
+      "2026-04-10T17:00:00Z"
     ],
     "originals": [
       "UTC Friday midnight to UTC noon",
@@ -13492,9 +13492,9 @@
     "sourceZone": "UTC",
     "dateOrder": "mdy",
     "instants": [
-      "2026-04-03T16:00:00Z",
-      "2026-04-04T00:00:00Z",
-      "2026-04-03T17:00:00Z"
+      "2026-04-10T16:00:00Z",
+      "2026-04-11T00:00:00Z",
+      "2026-04-10T17:00:00Z"
     ],
     "originals": [
       "America/New_York Friday noon to UTC midnight",
@@ -13549,9 +13549,9 @@
     "sourceZone": "UTC",
     "dateOrder": "mdy",
     "instants": [
-      "2026-04-03T04:00:00Z",
-      "2026-04-03T12:00:00Z",
-      "2026-04-03T17:00:00Z"
+      "2026-04-10T04:00:00Z",
+      "2026-04-10T12:00:00Z",
+      "2026-04-10T17:00:00Z"
     ],
     "originals": [
       "America/New_York Friday midnight to UTC noon",
@@ -13564,16 +13564,16 @@
   {
     "name": "undated end inherits all owned start calendars CST Friday noon UTC mdy",
     "text": "CST Friday noon to UTC midnight; UTC 5pm",
-    "now": "2026-04-06T22:00:00.123456789Z",
+    "now": "2026-04-10T20:00:00Z",
     "sourceZone": "UTC",
     "dateOrder": "mdy",
     "instants": [
-      "2026-04-03T18:00:00Z",
-      "2026-04-10T04:00:00Z",
-      "2026-04-04T00:00:00Z",
+      "2026-04-10T18:00:00Z",
+      "2026-04-17T04:00:00Z",
       "2026-04-11T00:00:00Z",
-      "2026-04-03T17:00:00Z",
-      "2026-04-10T17:00:00Z"
+      "2026-04-18T00:00:00Z",
+      "2026-04-10T17:00:00Z",
+      "2026-04-17T17:00:00Z"
     ],
     "originals": [
       "CST Friday noon to UTC midnight",
@@ -13589,7 +13589,7 @@
   {
     "name": "undated end inherits all owned start calendars CST next Friday noon UTC mdy",
     "text": "CST next Friday noon to UTC midnight; UTC 5pm",
-    "now": "2026-04-06T22:00:00.123456789Z",
+    "now": "2026-04-10T20:00:00Z",
     "sourceZone": "UTC",
     "dateOrder": "mdy",
     "instants": [
@@ -13631,16 +13631,16 @@
   {
     "name": "undated end inherits all owned start calendars CST Friday midnight UTC mdy",
     "text": "CST Friday midnight to UTC noon; UTC 5pm",
-    "now": "2026-04-06T22:00:00.123456789Z",
+    "now": "2026-04-10T20:00:00Z",
     "sourceZone": "UTC",
     "dateOrder": "mdy",
     "instants": [
-      "2026-04-03T06:00:00Z",
-      "2026-04-09T16:00:00Z",
-      "2026-04-03T12:00:00Z",
+      "2026-04-10T06:00:00Z",
+      "2026-04-16T16:00:00Z",
       "2026-04-10T12:00:00Z",
-      "2026-04-03T17:00:00Z",
-      "2026-04-10T17:00:00Z"
+      "2026-04-17T12:00:00Z",
+      "2026-04-10T17:00:00Z",
+      "2026-04-17T17:00:00Z"
     ],
     "originals": [
       "CST Friday midnight to UTC noon",
@@ -13821,7 +13821,7 @@
     "sourceZone": "UTC",
     "dateOrder": "dmy",
     "instants": [
-      "2026-04-03T12:00:00Z",
+      "2026-04-10T12:00:00Z",
       "2026-04-12T00:00:00Z",
       "2026-04-12T12:00:00Z"
     ],
@@ -13878,7 +13878,7 @@
     "sourceZone": "UTC",
     "dateOrder": "dmy",
     "instants": [
-      "2026-04-03T16:00:00Z",
+      "2026-04-10T16:00:00Z",
       "2026-04-12T00:00:00Z",
       "2026-04-12T12:00:00Z"
     ],
@@ -13935,7 +13935,7 @@
     "sourceZone": "UTC",
     "dateOrder": "dmy",
     "instants": [
-      "2026-04-03T18:00:00Z",
+      "2026-04-10T18:00:00Z",
       "2026-04-10T04:00:00Z",
       "2026-04-12T00:00:00Z",
       "2026-04-12T12:00:00Z"
@@ -14074,9 +14074,9 @@
     "sourceZone": "UTC",
     "dateOrder": "dmy",
     "instants": [
-      "2026-04-03T12:00:00Z",
-      "2026-04-04T00:00:00Z",
-      "2026-04-03T17:00:00Z"
+      "2026-04-10T12:00:00Z",
+      "2026-04-11T00:00:00Z",
+      "2026-04-10T17:00:00Z"
     ],
     "originals": [
       "UTC Friday noon to UTC midnight",
@@ -14131,9 +14131,9 @@
     "sourceZone": "UTC",
     "dateOrder": "dmy",
     "instants": [
-      "2026-04-03T00:00:00Z",
-      "2026-04-03T12:00:00Z",
-      "2026-04-03T17:00:00Z"
+      "2026-04-10T00:00:00Z",
+      "2026-04-10T12:00:00Z",
+      "2026-04-10T17:00:00Z"
     ],
     "originals": [
       "UTC Friday midnight to UTC noon",
@@ -14150,9 +14150,9 @@
     "sourceZone": "UTC",
     "dateOrder": "dmy",
     "instants": [
-      "2026-04-03T16:00:00Z",
-      "2026-04-04T00:00:00Z",
-      "2026-04-03T17:00:00Z"
+      "2026-04-10T16:00:00Z",
+      "2026-04-11T00:00:00Z",
+      "2026-04-10T17:00:00Z"
     ],
     "originals": [
       "America/New_York Friday noon to UTC midnight",
@@ -14207,9 +14207,9 @@
     "sourceZone": "UTC",
     "dateOrder": "dmy",
     "instants": [
-      "2026-04-03T04:00:00Z",
-      "2026-04-03T12:00:00Z",
-      "2026-04-03T17:00:00Z"
+      "2026-04-10T04:00:00Z",
+      "2026-04-10T12:00:00Z",
+      "2026-04-10T17:00:00Z"
     ],
     "originals": [
       "America/New_York Friday midnight to UTC noon",
@@ -14222,16 +14222,16 @@
   {
     "name": "undated end inherits all owned start calendars CST Friday noon UTC dmy",
     "text": "CST Friday noon to UTC midnight; UTC 5pm",
-    "now": "2026-04-06T22:00:00.123456789Z",
+    "now": "2026-04-10T20:00:00Z",
     "sourceZone": "UTC",
     "dateOrder": "dmy",
     "instants": [
-      "2026-04-03T18:00:00Z",
-      "2026-04-10T04:00:00Z",
-      "2026-04-04T00:00:00Z",
+      "2026-04-10T18:00:00Z",
+      "2026-04-17T04:00:00Z",
       "2026-04-11T00:00:00Z",
-      "2026-04-03T17:00:00Z",
-      "2026-04-10T17:00:00Z"
+      "2026-04-18T00:00:00Z",
+      "2026-04-10T17:00:00Z",
+      "2026-04-17T17:00:00Z"
     ],
     "originals": [
       "CST Friday noon to UTC midnight",
@@ -14247,7 +14247,7 @@
   {
     "name": "undated end inherits all owned start calendars CST next Friday noon UTC dmy",
     "text": "CST next Friday noon to UTC midnight; UTC 5pm",
-    "now": "2026-04-06T22:00:00.123456789Z",
+    "now": "2026-04-10T20:00:00Z",
     "sourceZone": "UTC",
     "dateOrder": "dmy",
     "instants": [
@@ -14289,16 +14289,16 @@
   {
     "name": "undated end inherits all owned start calendars CST Friday midnight UTC dmy",
     "text": "CST Friday midnight to UTC noon; UTC 5pm",
-    "now": "2026-04-06T22:00:00.123456789Z",
+    "now": "2026-04-10T20:00:00Z",
     "sourceZone": "UTC",
     "dateOrder": "dmy",
     "instants": [
-      "2026-04-03T06:00:00Z",
-      "2026-04-09T16:00:00Z",
-      "2026-04-03T12:00:00Z",
+      "2026-04-10T06:00:00Z",
+      "2026-04-16T16:00:00Z",
       "2026-04-10T12:00:00Z",
-      "2026-04-03T17:00:00Z",
-      "2026-04-10T17:00:00Z"
+      "2026-04-17T12:00:00Z",
+      "2026-04-10T17:00:00Z",
+      "2026-04-17T17:00:00Z"
     ],
     "originals": [
       "CST Friday midnight to UTC noon",
@@ -14479,7 +14479,7 @@
     "sourceZone": "Asia/Tokyo",
     "dateOrder": "mdy",
     "instants": [
-      "2026-04-03T12:00:00Z",
+      "2026-04-10T12:00:00Z",
       "2026-04-12T00:00:00Z",
       "2026-04-12T12:00:00Z"
     ],
@@ -14536,7 +14536,7 @@
     "sourceZone": "Asia/Tokyo",
     "dateOrder": "mdy",
     "instants": [
-      "2026-04-03T16:00:00Z",
+      "2026-04-10T16:00:00Z",
       "2026-04-12T00:00:00Z",
       "2026-04-12T12:00:00Z"
     ],
@@ -14593,7 +14593,7 @@
     "sourceZone": "Asia/Tokyo",
     "dateOrder": "mdy",
     "instants": [
-      "2026-04-03T18:00:00Z",
+      "2026-04-10T18:00:00Z",
       "2026-04-10T04:00:00Z",
       "2026-04-12T00:00:00Z",
       "2026-04-12T12:00:00Z"
@@ -14732,9 +14732,9 @@
     "sourceZone": "Asia/Tokyo",
     "dateOrder": "mdy",
     "instants": [
-      "2026-04-03T12:00:00Z",
-      "2026-04-04T00:00:00Z",
-      "2026-04-03T17:00:00Z"
+      "2026-04-10T12:00:00Z",
+      "2026-04-11T00:00:00Z",
+      "2026-04-10T17:00:00Z"
     ],
     "originals": [
       "UTC Friday noon to UTC midnight",
@@ -14789,9 +14789,9 @@
     "sourceZone": "Asia/Tokyo",
     "dateOrder": "mdy",
     "instants": [
-      "2026-04-03T00:00:00Z",
-      "2026-04-03T12:00:00Z",
-      "2026-04-03T17:00:00Z"
+      "2026-04-10T00:00:00Z",
+      "2026-04-10T12:00:00Z",
+      "2026-04-10T17:00:00Z"
     ],
     "originals": [
       "UTC Friday midnight to UTC noon",
@@ -14808,9 +14808,9 @@
     "sourceZone": "Asia/Tokyo",
     "dateOrder": "mdy",
     "instants": [
-      "2026-04-03T16:00:00Z",
-      "2026-04-04T00:00:00Z",
-      "2026-04-03T17:00:00Z"
+      "2026-04-10T16:00:00Z",
+      "2026-04-11T00:00:00Z",
+      "2026-04-10T17:00:00Z"
     ],
     "originals": [
       "America/New_York Friday noon to UTC midnight",
@@ -14865,9 +14865,9 @@
     "sourceZone": "Asia/Tokyo",
     "dateOrder": "mdy",
     "instants": [
-      "2026-04-03T04:00:00Z",
-      "2026-04-03T12:00:00Z",
-      "2026-04-03T17:00:00Z"
+      "2026-04-10T04:00:00Z",
+      "2026-04-10T12:00:00Z",
+      "2026-04-10T17:00:00Z"
     ],
     "originals": [
       "America/New_York Friday midnight to UTC noon",
@@ -14880,16 +14880,16 @@
   {
     "name": "undated end inherits all owned start calendars CST Friday noon Asia/Tokyo mdy",
     "text": "CST Friday noon to UTC midnight; UTC 5pm",
-    "now": "2026-04-06T22:00:00.123456789Z",
+    "now": "2026-04-10T20:00:00Z",
     "sourceZone": "Asia/Tokyo",
     "dateOrder": "mdy",
     "instants": [
-      "2026-04-03T18:00:00Z",
-      "2026-04-10T04:00:00Z",
-      "2026-04-04T00:00:00Z",
+      "2026-04-10T18:00:00Z",
+      "2026-04-17T04:00:00Z",
       "2026-04-11T00:00:00Z",
-      "2026-04-03T17:00:00Z",
-      "2026-04-10T17:00:00Z"
+      "2026-04-18T00:00:00Z",
+      "2026-04-10T17:00:00Z",
+      "2026-04-17T17:00:00Z"
     ],
     "originals": [
       "CST Friday noon to UTC midnight",
@@ -14905,7 +14905,7 @@
   {
     "name": "undated end inherits all owned start calendars CST next Friday noon Asia/Tokyo mdy",
     "text": "CST next Friday noon to UTC midnight; UTC 5pm",
-    "now": "2026-04-06T22:00:00.123456789Z",
+    "now": "2026-04-10T20:00:00Z",
     "sourceZone": "Asia/Tokyo",
     "dateOrder": "mdy",
     "instants": [
@@ -14947,16 +14947,16 @@
   {
     "name": "undated end inherits all owned start calendars CST Friday midnight Asia/Tokyo mdy",
     "text": "CST Friday midnight to UTC noon; UTC 5pm",
-    "now": "2026-04-06T22:00:00.123456789Z",
+    "now": "2026-04-10T20:00:00Z",
     "sourceZone": "Asia/Tokyo",
     "dateOrder": "mdy",
     "instants": [
-      "2026-04-03T06:00:00Z",
-      "2026-04-09T16:00:00Z",
-      "2026-04-03T12:00:00Z",
+      "2026-04-10T06:00:00Z",
+      "2026-04-16T16:00:00Z",
       "2026-04-10T12:00:00Z",
-      "2026-04-03T17:00:00Z",
-      "2026-04-10T17:00:00Z"
+      "2026-04-17T12:00:00Z",
+      "2026-04-10T17:00:00Z",
+      "2026-04-17T17:00:00Z"
     ],
     "originals": [
       "CST Friday midnight to UTC noon",
@@ -15137,7 +15137,7 @@
     "sourceZone": "Asia/Tokyo",
     "dateOrder": "dmy",
     "instants": [
-      "2026-04-03T12:00:00Z",
+      "2026-04-10T12:00:00Z",
       "2026-04-12T00:00:00Z",
       "2026-04-12T12:00:00Z"
     ],
@@ -15194,7 +15194,7 @@
     "sourceZone": "Asia/Tokyo",
     "dateOrder": "dmy",
     "instants": [
-      "2026-04-03T16:00:00Z",
+      "2026-04-10T16:00:00Z",
       "2026-04-12T00:00:00Z",
       "2026-04-12T12:00:00Z"
     ],
@@ -15251,7 +15251,7 @@
     "sourceZone": "Asia/Tokyo",
     "dateOrder": "dmy",
     "instants": [
-      "2026-04-03T18:00:00Z",
+      "2026-04-10T18:00:00Z",
       "2026-04-10T04:00:00Z",
       "2026-04-12T00:00:00Z",
       "2026-04-12T12:00:00Z"
@@ -15390,9 +15390,9 @@
     "sourceZone": "Asia/Tokyo",
     "dateOrder": "dmy",
     "instants": [
-      "2026-04-03T12:00:00Z",
-      "2026-04-04T00:00:00Z",
-      "2026-04-03T17:00:00Z"
+      "2026-04-10T12:00:00Z",
+      "2026-04-11T00:00:00Z",
+      "2026-04-10T17:00:00Z"
     ],
     "originals": [
       "UTC Friday noon to UTC midnight",
@@ -15447,9 +15447,9 @@
     "sourceZone": "Asia/Tokyo",
     "dateOrder": "dmy",
     "instants": [
-      "2026-04-03T00:00:00Z",
-      "2026-04-03T12:00:00Z",
-      "2026-04-03T17:00:00Z"
+      "2026-04-10T00:00:00Z",
+      "2026-04-10T12:00:00Z",
+      "2026-04-10T17:00:00Z"
     ],
     "originals": [
       "UTC Friday midnight to UTC noon",
@@ -15466,9 +15466,9 @@
     "sourceZone": "Asia/Tokyo",
     "dateOrder": "dmy",
     "instants": [
-      "2026-04-03T16:00:00Z",
-      "2026-04-04T00:00:00Z",
-      "2026-04-03T17:00:00Z"
+      "2026-04-10T16:00:00Z",
+      "2026-04-11T00:00:00Z",
+      "2026-04-10T17:00:00Z"
     ],
     "originals": [
       "America/New_York Friday noon to UTC midnight",
@@ -15523,9 +15523,9 @@
     "sourceZone": "Asia/Tokyo",
     "dateOrder": "dmy",
     "instants": [
-      "2026-04-03T04:00:00Z",
-      "2026-04-03T12:00:00Z",
-      "2026-04-03T17:00:00Z"
+      "2026-04-10T04:00:00Z",
+      "2026-04-10T12:00:00Z",
+      "2026-04-10T17:00:00Z"
     ],
     "originals": [
       "America/New_York Friday midnight to UTC noon",
@@ -15538,16 +15538,16 @@
   {
     "name": "undated end inherits all owned start calendars CST Friday noon Asia/Tokyo dmy",
     "text": "CST Friday noon to UTC midnight; UTC 5pm",
-    "now": "2026-04-06T22:00:00.123456789Z",
+    "now": "2026-04-10T20:00:00Z",
     "sourceZone": "Asia/Tokyo",
     "dateOrder": "dmy",
     "instants": [
-      "2026-04-03T18:00:00Z",
-      "2026-04-10T04:00:00Z",
-      "2026-04-04T00:00:00Z",
+      "2026-04-10T18:00:00Z",
+      "2026-04-17T04:00:00Z",
       "2026-04-11T00:00:00Z",
-      "2026-04-03T17:00:00Z",
-      "2026-04-10T17:00:00Z"
+      "2026-04-18T00:00:00Z",
+      "2026-04-10T17:00:00Z",
+      "2026-04-17T17:00:00Z"
     ],
     "originals": [
       "CST Friday noon to UTC midnight",
@@ -15563,7 +15563,7 @@
   {
     "name": "undated end inherits all owned start calendars CST next Friday noon Asia/Tokyo dmy",
     "text": "CST next Friday noon to UTC midnight; UTC 5pm",
-    "now": "2026-04-06T22:00:00.123456789Z",
+    "now": "2026-04-10T20:00:00Z",
     "sourceZone": "Asia/Tokyo",
     "dateOrder": "dmy",
     "instants": [
@@ -15605,16 +15605,16 @@
   {
     "name": "undated end inherits all owned start calendars CST Friday midnight Asia/Tokyo dmy",
     "text": "CST Friday midnight to UTC noon; UTC 5pm",
-    "now": "2026-04-06T22:00:00.123456789Z",
+    "now": "2026-04-10T20:00:00Z",
     "sourceZone": "Asia/Tokyo",
     "dateOrder": "dmy",
     "instants": [
-      "2026-04-03T06:00:00Z",
-      "2026-04-09T16:00:00Z",
-      "2026-04-03T12:00:00Z",
+      "2026-04-10T06:00:00Z",
+      "2026-04-16T16:00:00Z",
       "2026-04-10T12:00:00Z",
-      "2026-04-03T17:00:00Z",
-      "2026-04-10T17:00:00Z"
+      "2026-04-17T12:00:00Z",
+      "2026-04-10T17:00:00Z",
+      "2026-04-17T17:00:00Z"
     ],
     "originals": [
       "CST Friday midnight to UTC noon",
@@ -18331,7 +18331,7 @@
   {
     "name": "real text: Sep 30, 4:00 AM (UTC+8)",
     "text": "Sep 30, 4:00 AM (UTC+8)",
-    "instants": ["2026-09-29T20:00:00Z"],
+    "instants": ["2027-09-29T20:00:00Z"],
     "now": "2026-12-23T12:00:00Z",
     "sourceZone": "Asia/Kathmandu"
   },
@@ -19241,7 +19241,7 @@
   {
     "name": "real text: Friday 8pm EST, 5pm PST",
     "text": "Friday 8pm EST, 5pm PST",
-    "instants": ["2026-04-04T01:00:00Z", "2026-04-04T01:00:00Z"],
+    "instants": ["2026-04-11T01:00:00Z", "2026-04-11T01:00:00Z"],
     "sourceZone": "Asia/Kathmandu"
   },
   {
@@ -19327,13 +19327,13 @@
   {
     "name": "real text: Friday / Standup 9am UTC / Sunday / Race 7pm UTC",
     "text": "Friday\nStandup 9am UTC\nSunday\nRace 7pm UTC",
-    "instants": ["2026-04-03T09:00:00Z", "2026-04-05T19:00:00Z"],
+    "instants": ["2026-04-10T09:00:00Z", "2026-04-12T19:00:00Z"],
     "sourceZone": "Asia/Kathmandu"
   },
   {
     "name": "real text: 3pm in London on Friday",
     "text": "3pm in London on Friday",
-    "instants": ["2026-04-03T14:00:00Z"],
+    "instants": ["2026-04-10T14:00:00Z"],
     "sourceZone": "Asia/Kathmandu"
   },
   {
@@ -19345,7 +19345,7 @@
   {
     "name": "real text: 3pm in London, Friday 4pm in Paris",
     "text": "3pm in London, Friday 4pm in Paris",
-    "instants": ["2026-04-06T14:00:00Z", "2026-04-03T14:00:00Z"],
+    "instants": ["2026-04-06T14:00:00Z", "2026-04-10T14:00:00Z"],
     "sourceZone": "Asia/Kathmandu"
   },
   {
@@ -19387,7 +19387,7 @@
   {
     "name": "real text: Jan 9 - 12, 3pm UTC",
     "text": "Jan 9 - 12, 3pm UTC",
-    "instants": ["2026-01-09T15:00:00Z", "2026-01-12T15:00:00Z"],
+    "instants": ["2027-01-09T15:00:00Z", "2027-01-12T15:00:00Z"],
     "sourceZone": "Asia/Kathmandu"
   },
   {
@@ -19460,13 +19460,13 @@
   {
     "name": "real text: 7pm EST / Saturday",
     "text": "7pm EST\nSaturday",
-    "instants": ["2026-04-05T00:00:00Z"],
+    "instants": ["2026-04-12T00:00:00Z"],
     "sourceZone": "Asia/Kathmandu"
   },
   {
     "name": "real text: 7pm EST / Saturday / Bring food",
     "text": "7pm EST\nSaturday\nBring food",
-    "instants": ["2026-04-05T00:00:00Z"],
+    "instants": ["2026-04-12T00:00:00Z"],
     "sourceZone": "Asia/Kathmandu"
   },
   {
@@ -19509,7 +19509,7 @@
   {
     "name": "real text: Friday 9am - 5pm UTC next day",
     "text": "Friday 9am - 5pm UTC next day",
-    "instants": ["2026-04-03T09:00:00Z", "2026-04-04T17:00:00Z"],
+    "instants": ["2026-04-10T09:00:00Z", "2026-04-11T17:00:00Z"],
     "sourceZone": "Asia/Kathmandu"
   },
   {
@@ -20529,7 +20529,7 @@
   {
     "name": "real text: London: 4pm on Friday",
     "text": "London: 4pm on Friday",
-    "instants": ["2026-04-03T15:00:00Z"],
+    "instants": ["2026-04-10T15:00:00Z"],
     "sourceZone": "Asia/Kathmandu"
   },
   {
@@ -20559,7 +20559,7 @@
   {
     "name": "real text: London: 4pm on Friday EST",
     "text": "London: 4pm on Friday EST",
-    "instants": ["2026-04-03T21:00:00Z"],
+    "instants": ["2026-04-10T21:00:00Z"],
     "sourceZone": "Asia/Kathmandu"
   },
   {
@@ -20583,19 +20583,19 @@
   {
     "name": "real text: London: 4pm - 5pm on Friday",
     "text": "London: 4pm - 5pm on Friday",
-    "instants": ["2026-04-03T10:15:00Z", "2026-04-03T11:15:00Z"],
+    "instants": ["2026-04-10T10:15:00Z", "2026-04-10T11:15:00Z"],
     "sourceZone": "Asia/Kathmandu"
   },
   {
     "name": "real text: SAT: 3pm EST",
     "text": "SAT: 3pm EST",
-    "instants": ["2026-04-04T20:00:00Z"],
+    "instants": ["2026-04-11T20:00:00Z"],
     "sourceZone": "Asia/Kathmandu"
   },
   {
     "name": "real text: London: 4pm - 5pm, Friday",
     "text": "London: 4pm - 5pm, Friday",
-    "instants": ["2026-04-03T10:15:00Z", "2026-04-03T11:15:00Z"],
+    "instants": ["2026-04-10T10:15:00Z", "2026-04-10T11:15:00Z"],
     "sourceZone": "Asia/Kathmandu"
   },
   {
@@ -20613,13 +20613,13 @@
   {
     "name": "real text: London: 4pm, Friday EST",
     "text": "London: 4pm, Friday EST",
-    "instants": ["2026-04-03T21:00:00Z"],
+    "instants": ["2026-04-10T21:00:00Z"],
     "sourceZone": "Asia/Kathmandu"
   },
   {
     "name": "real text: London: 4pm, Friday",
     "text": "London: 4pm, Friday",
-    "instants": ["2026-04-03T15:00:00Z"],
+    "instants": ["2026-04-10T15:00:00Z"],
     "sourceZone": "Asia/Kathmandu"
   },
   {
@@ -20784,13 +20784,13 @@
   {
     "name": "real text: EST: 4pm to 5pm Friday",
     "text": "EST: 4pm to 5pm Friday",
-    "instants": ["2026-04-03T21:00:00Z", "2026-04-03T22:00:00Z"],
+    "instants": ["2026-04-10T21:00:00Z", "2026-04-10T22:00:00Z"],
     "sourceZone": "Asia/Kathmandu"
   },
   {
     "name": "real text: London: 4pm - 5pm / Friday",
     "text": "London: 4pm - 5pm\nFriday",
-    "instants": ["2026-04-03T15:00:00Z", "2026-04-03T16:00:00Z"],
+    "instants": ["2026-04-10T15:00:00Z", "2026-04-10T16:00:00Z"],
     "sourceZone": "Asia/Kathmandu"
   },
   {
@@ -20856,7 +20856,7 @@
   {
     "name": "real text: Friday 3pm my time. All times ET",
     "text": "Friday 3pm my time. All times ET",
-    "instants": ["2026-04-03T09:15:00Z"],
+    "instants": ["2026-04-10T09:15:00Z"],
     "sourceZone": "Asia/Kathmandu"
   },
   {
@@ -21006,7 +21006,7 @@
   {
     "name": "real text: 3pm Friday / ET / 4pm Saturday / PT / ",
     "text": "3pm Friday\nET\n4pm Saturday\nPT\n",
-    "instants": ["2026-04-03T19:00:00Z", "2026-04-04T23:00:00Z"],
+    "instants": ["2026-04-10T19:00:00Z", "2026-04-11T23:00:00Z"],
     "sourceZone": "Asia/Kathmandu"
   },
   {
@@ -21566,5 +21566,345 @@
     "instants": ["2026-04-06T11:15:00Z"],
     "sourceZone": "Asia/Kathmandu",
     "warning": "local time"
+  },
+  {
+    "name": "real text: Webinar: December 15 at 1pm ET",
+    "text": "Webinar: December 15 at 1pm ET",
+    "instants": ["2026-12-15T18:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: March 20 3pm UTC",
+    "text": "March 20 3pm UTC",
+    "instants": ["2026-03-20T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Feb 20 3pm UTC",
+    "text": "Feb 20 3pm UTC",
+    "instants": ["2027-02-20T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Dec 28 3pm - Jan 3 5pm UTC",
+    "text": "Dec 28 3pm - Jan 3 5pm UTC",
+    "instants": ["2026-12-28T15:00:00Z", "2027-01-03T17:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Posted Nov 2025. Webinar Dec 15 at 1pm UTC",
+    "text": "Posted Nov 2025. Webinar Dec 15 at 1pm UTC",
+    "instants": ["2025-12-15T13:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Dec 28 3pm UTC",
+    "text": "Dec 28 3pm UTC",
+    "instants": ["2026-12-28T15:00:00Z"],
+    "now": "2027-01-10T12:00:00Z",
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Sunday 7pm UTC",
+    "text": "Sunday 7pm UTC",
+    "instants": ["2026-04-12T19:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Fri 10pm - Sat 2am UTC",
+    "text": "Fri 10pm - Sat 2am UTC",
+    "instants": ["2026-04-10T22:00:00Z", "2026-04-11T02:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: last Sunday 7pm UTC",
+    "text": "last Sunday 7pm UTC",
+    "instants": ["2026-04-05T19:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Monday 9am UTC",
+    "text": "Monday 9am UTC",
+    "instants": ["2026-04-06T09:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 9-5pm UTC",
+    "text": "9-5pm UTC",
+    "instants": ["2026-04-06T09:00:00Z", "2026-04-06T17:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 9:00 - 5:00 pm EST",
+    "text": "9:00 - 5:00 pm EST",
+    "instants": ["2026-04-06T14:00:00Z", "2026-04-06T22:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 11:30 - 1:00 pm UTC",
+    "text": "11:30 - 1:00 pm UTC",
+    "instants": ["2026-04-06T11:30:00Z", "2026-04-06T13:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 10 - 2am UTC",
+    "text": "10 - 2am UTC",
+    "instants": ["2026-04-06T22:00:00Z", "2026-04-07T02:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Friday 9-5pm UTC",
+    "text": "Friday 9-5pm UTC",
+    "instants": ["2026-04-10T09:00:00Z", "2026-04-10T17:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 9, 2026 10-2am UTC",
+    "text": "April 9, 2026 10-2am UTC",
+    "instants": ["2026-04-09T22:00:00Z", "2026-04-10T02:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: between 10 and 2pm UTC",
+    "text": "between 10 and 2pm UTC",
+    "instants": ["2026-04-06T10:00:00Z", "2026-04-06T14:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: between 10 and 2am UTC",
+    "text": "between 10 and 2am UTC",
+    "instants": ["2026-04-06T22:00:00Z", "2026-04-07T02:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 8:00-10:00 pm UTC",
+    "text": "8:00-10:00 pm UTC",
+    "instants": ["2026-04-06T20:00:00Z", "2026-04-06T22:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: a time after midnight in one day's list",
+    "text": "April 9, 2026: 9pm UTC, 11pm UTC, 1am UTC",
+    "instants": [
+      "2026-04-09T21:00:00Z",
+      "2026-04-09T23:00:00Z",
+      "2026-04-09T01:00:00Z"
+    ],
+    "assumptions": [
+      [],
+      ["Date from message context: 2026-04-09"],
+      [
+        "Date from message context: 2026-04-09",
+        "Listed after 23:00, so it may mean the next day"
+      ]
+    ],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Jan 9 (Fri) 3pm UTC",
+    "text": "Jan 9 (Fri) 3pm UTC",
+    "instants": ["2026-01-09T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 3pm UTC on Jan 9 (Fri)",
+    "text": "3pm UTC on Jan 9 (Fri)",
+    "instants": ["2026-01-09T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: January 5 / Monday 3pm UTC",
+    "text": "January 5\nMonday 3pm UTC",
+    "instants": ["2026-01-05T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: March 1 (Sunday) 3pm UTC",
+    "text": "March 1 (Sunday) 3pm UTC",
+    "instants": ["2026-03-01T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: March 1 9am - April 30 5pm UTC",
+    "text": "March 1 9am - April 30 5pm UTC",
+    "instants": ["2026-03-01T09:00:00Z", "2026-04-30T17:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Mon Jan 5 3pm UTC, Jan 6 3pm UTC, Fri Jan 9 3pm UTC",
+    "text": "Mon Jan 5 3pm UTC, Jan 6 3pm UTC, Fri Jan 9 3pm UTC",
+    "instants": [
+      "2026-01-05T15:00:00Z",
+      "2026-01-06T15:00:00Z",
+      "2026-01-09T15:00:00Z"
+    ],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Feb 14 3pm UTC / Mar 14 3pm UTC / Apr 18 3pm UTC",
+    "text": "Feb 14 3pm UTC\nMar 14 3pm UTC\nApr 18 3pm UTC",
+    "instants": [
+      "2026-02-14T15:00:00Z",
+      "2026-03-14T15:00:00Z",
+      "2026-04-18T15:00:00Z"
+    ],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Posted April 2. Webinar Dec 15 at 1pm UTC",
+    "text": "Posted April 2. Webinar Dec 15 at 1pm UTC",
+    "instants": ["2026-12-15T13:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Sunday 8pm ET / Monday 9am JST",
+    "text": "Sunday 8pm ET / Monday 9am JST",
+    "instants": ["2026-04-13T00:00:00Z", "2026-04-13T00:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Monday 9am JST / Sunday 8pm ET",
+    "text": "Monday 9am JST / Sunday 8pm ET",
+    "instants": ["2026-04-06T00:00:00Z", "2026-04-06T00:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: March 5 3pm PT / March 6 8am JST",
+    "text": "March 5 3pm PT / March 6 8am JST",
+    "instants": ["2026-03-05T23:00:00Z", "2026-03-05T23:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Dec 15 2025 3pm UTC, Jan 10 3pm UTC",
+    "text": "Dec 15 2025 3pm UTC, Jan 10 3pm UTC",
+    "instants": ["2025-12-15T15:00:00Z", "2026-01-10T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: last Friday 3pm UTC and Saturday 5pm UTC",
+    "text": "last Friday 3pm UTC and Saturday 5pm UTC",
+    "instants": ["2026-04-03T15:00:00Z", "2026-04-04T17:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Friday 3pm UTC, April 3",
+    "text": "Friday 3pm UTC, April 3",
+    "instants": ["2026-04-03T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Friday 3pm UTC Apr 3 2026",
+    "text": "Friday 3pm UTC Apr 3 2026",
+    "instants": ["2026-04-03T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Friday 3pm UTC last week",
+    "text": "Friday 3pm UTC last week",
+    "instants": ["2026-04-03T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Sunday 3pm UTC (yesterday)",
+    "text": "Sunday 3pm UTC (yesterday)",
+    "instants": ["2026-04-05T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Fri 3pm UTC, Sat 3pm UTC, Sun 3pm UTC, Mon 3pm UTC",
+    "text": "Fri 3pm UTC, Sat 3pm UTC, Sun 3pm UTC, Mon 3pm UTC",
+    "instants": [
+      "2026-04-10T15:00:00Z",
+      "2026-04-11T15:00:00Z",
+      "2026-04-12T15:00:00Z",
+      "2026-04-13T15:00:00Z"
+    ],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Friday is out, how about Thursday 3pm UTC?",
+    "text": "Friday is out, how about Thursday 3pm UTC?",
+    "instants": ["2026-04-09T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Tonight 10-2am UTC",
+    "text": "Tonight 10-2am UTC",
+    "instants": ["2026-04-06T22:00:00Z", "2026-04-07T02:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 9:00:00 - 5:00:00 pm UTC",
+    "text": "9:00:00 - 5:00:00 pm UTC",
+    "instants": ["2026-04-06T09:00:00Z", "2026-04-06T17:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: this Friday 3pm EST, next Friday 4pm EST",
+    "text": "this Friday 3pm EST, next Friday 4pm EST",
+    "instants": ["2026-04-10T20:00:00Z", "2026-04-17T21:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Monday 3pm UTC or next Monday 5pm UTC",
+    "text": "Monday 3pm UTC or next Monday 5pm UTC",
+    "instants": ["2026-04-06T15:00:00Z", "2026-04-13T17:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Monday 9am JST (Sunday 8pm ET)",
+    "text": "Monday 9am JST (Sunday 8pm ET)",
+    "instants": ["2026-04-06T00:00:00Z", "2026-04-06T00:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Friday the 9th of January, 3pm EST",
+    "text": "Friday the 9th of January, 3pm EST",
+    "instants": ["2026-01-09T20:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Sunday 8pm ET / Monday 9am JST, early Monday in Asia",
+    "text": "Sunday 8pm ET / Monday 9am JST, early Monday in Asia",
+    "instants": ["2026-04-06T00:00:00Z", "2026-04-06T00:00:00Z"],
+    "now": "2026-04-06T02:00:00Z",
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Dec 31 11pm UTC, Jan 3 1am UTC",
+    "text": "Dec 31 11pm UTC, Jan 3 1am UTC",
+    "instants": ["2026-12-31T23:00:00Z", "2027-01-03T01:00:00Z"],
+    "now": "2027-02-02T12:00:00Z",
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: last Friday 3pm UTC, Sunday 5pm UTC",
+    "text": "last Friday 3pm UTC, Sunday 5pm UTC",
+    "instants": ["2026-04-03T15:00:00Z", "2026-04-05T17:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: last Monday 3pm UTC, Tuesday 4pm UTC",
+    "text": "last Monday 3pm UTC, Tuesday 4pm UTC",
+    "instants": ["2026-03-30T15:00:00Z", "2026-04-07T16:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Friday 3pm UTC, Monday 3pm UTC",
+    "text": "Friday 3pm UTC, Monday 3pm UTC",
+    "instants": ["2026-04-10T15:00:00Z", "2026-04-13T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Friday 3pm UTC, April 17 3pm UTC",
+    "text": "Friday 3pm UTC, April 17 3pm UTC",
+    "instants": ["2026-04-10T15:00:00Z", "2026-04-17T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Sunday 3pm in Tokyo (yesterday)",
+    "text": "Sunday 3pm in Tokyo (yesterday)",
+    "instants": ["2026-04-05T06:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
   }
 ]

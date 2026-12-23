@@ -6,6 +6,7 @@ import {
   startsAfterUnrelatedDate,
   usesReferenceDate,
   usesReferenceYear,
+  weekdayPlace,
 } from "./parser";
 import type { ParsedComponents, ParsingResult } from "chrono-node";
 import type { Temporal as TemporalTypes } from "@js-temporal/polyfill";
@@ -182,6 +183,33 @@ function componentDate(c: ParsedComponents): TemporalTypes.PlainDate {
     { year: c.get("year")!, month: c.get("month")!, day: c.get("day")! },
     { overflow: "reject" },
   );
+}
+/**
+ * The date of a phrase read again on its own, in its own timezone, moved by what
+ * the whole message says about it: "Posted Nov 2025. Dec 15", "last Friday 3pm
+ * and Saturday 5pm". `previous` is the weekday before it, in the same timezone
+ * if there is one.
+ */
+function settledDate(
+  own: ParsedComponents,
+  whole: ParsedComponents,
+  today: TemporalTypes.PlainDate,
+  previous: TemporalTypes.PlainDate | undefined,
+): TemporalTypes.PlainDate {
+  const date = componentDate(own);
+  if (own === whole) return date;
+  if (whole.isCertain("month") && !whole.isCertain("year")) {
+    // Two timezones may stand on either side of a new year.
+    const months = (c: ParsedComponents) =>
+      c.get("year")! * 12 + c.get("month")!;
+    return date.add({ years: Math.round((months(whole) - months(own)) / 12) });
+  }
+  const place = weekdayPlace(whole);
+  if (!place) return date;
+  if ("date" in place) return weekdayNear(place.date, date.dayOfWeek % 7, 3);
+  if ("after" in place)
+    return previous ? previous.add({ days: place.after }) : date;
+  return today.until(date).days > 3 ? date.subtract({ days: 7 }) : date;
 }
 function referenceAssumption(now: string, zone: string): string {
   const date = Temporal.Instant.from(now)
@@ -687,6 +715,7 @@ function convertWording(
   let unprefixedHeading = false;
   let contextDate: TemporalTypes.PlainDate | undefined,
     contextText = "",
+    contextStart: ParsedComponents | undefined,
     contextNumeric = false,
     contextOrder = options.dateOrder || "mdy",
     contextParagraph = -1,
@@ -835,6 +864,8 @@ function convertWording(
   const listedDate = (
     neighbour: { index: number },
     reference: { instant: Date; timezone: number },
+    zone: string,
+    from: number,
   ) => {
     const { start, text: own } = parsed[neighbour.index];
     let date = componentDate(start),
@@ -854,7 +885,11 @@ function convertWording(
       // Read "tomorrow" again in this time's own zone.
       const again = parser.parse(own, reference, { timezones: timezoneHints });
       if (again[0]) {
-        date = componentDate(again[0].start);
+        // A weekday already passed has its date; one ahead still follows.
+        date =
+          (neighbour.index < from && weekdayPlace(start)
+            ? (weekdays.get(zone) ?? [...weekdays.values()][0])
+            : undefined) ?? settled(again[0].start, start, zone);
         referenceUsed = usesReferenceDate(again[0].start);
       }
     }
@@ -882,6 +917,20 @@ function convertWording(
     );
   };
   // Instants of the linked times before this one, to spot a day boundary.
+  // The dates of the last weekday named, by timezone.
+  let weekdays = new Map<string, TemporalTypes.PlainDate>(),
+    ownWeekdays = new Map<string, TemporalTypes.PlainDate>();
+  const settled = (
+    own: ParsedComponents,
+    whole: ParsedComponents,
+    zone: string,
+  ) =>
+    settledDate(
+      own,
+      whole,
+      Temporal.Instant.from(now).toZonedDateTimeISO(zone).toPlainDate(),
+      weekdays.get(zone) ?? [...weekdays.values()][0],
+    );
   let listInstants: string[] = [],
     ownInstants: string[] = [];
 
@@ -890,6 +939,8 @@ function convertWording(
       block = paragraph(text, r.index);
     listInstants = linked[i - 1] ? [...listInstants, ...ownInstants] : [];
     ownInstants = [];
+    if (ownWeekdays.size) weekdays = ownWeekdays;
+    ownWeekdays = new Map();
     const prefix = prefixAt(r.index);
     const sourceIndex = prefix?.index ?? r.index;
     const matchedText = text.slice(sourceIndex, r.index + r.text.length);
@@ -1075,7 +1126,7 @@ function convertWording(
         : r.start;
       const components = local ?? r.start;
       return {
-        date: componentDate(components),
+        date: settled(components, r.start, choice.zone),
         choice,
         referenceUsed: usesReferenceDate(components),
         yearAssumed: !components.isCertain("year"),
@@ -1131,6 +1182,7 @@ function convertWording(
           )
         : undefined;
       contextText = r.text;
+      contextStart = r.start;
       contextNumeric = hasNumericDate(r.start);
       contextOrder = numericDateOrder(r.start, options.dateOrder || "mdy");
     }
@@ -1149,6 +1201,7 @@ function convertWording(
       )
     ) {
       contextText = contextDate ? "" : r.text;
+      contextStart = r.start;
       contextDate = contextDate
         ? weekdayNear(contextDate, r.start.get("weekday")!, 0)
         : componentDate(r.start);
@@ -1461,8 +1514,21 @@ function convertWording(
         for (const dateOwner of !exactNow && calendarOwners
           ? calendarOwners
           : [undefined]) {
-          let selectedDate = componentDate(components),
-            assumptions = [
+          let selectedDate = settled(components, c, choice.zone);
+          if (endpoint === "end" && weekdayPlace(c) && local) {
+            // The end of a weekday range moves with its start.
+            const start = componentDate(local.start);
+            selectedDate = componentDate(components).add({
+              days: start.until(settled(local.start, r.start, choice.zone))
+                .days,
+            });
+          } else if (
+            endpoint !== "end" &&
+            c.isCertain("weekday") &&
+            !c.isCertain("day")
+          )
+            ownWeekdays.set(choice.zone, selectedDate);
+          let assumptions = [
               ...(choice.assumption ? [choice.assumption] : []),
               ...(qualifier?.flatMap((city) =>
                 city.assumption ? [city.assumption] : [],
@@ -1479,7 +1545,7 @@ function convertWording(
               );
           const sharedDate =
             neighbour && sharesDate && !explicitEndpointDate
-              ? listedDate(neighbour, zoneRef)
+              ? listedDate(neighbour, zoneRef, choice.zone, i)
               : undefined;
           if (exactNow) {
             selectedDate = Temporal.Instant.from(now)
@@ -1489,8 +1555,11 @@ function convertWording(
             // The end inherits the accepted start calendar, not a new reading
             // of that start's relative date in the end timezone.
             selectedDate = dateOwner.date.add({
-              days: componentDate(local?.start ?? r.start).until(selectedDate)
-                .days,
+              days: settled(
+                local?.start ?? r.start,
+                r.start,
+                choice.zone,
+              ).until(selectedDate).days,
             });
             referenceUsed = dateOwner.referenceUsed;
             if (referenceUsed && dateOwner.choice.zone !== choice.zone)
@@ -1503,8 +1572,11 @@ function convertWording(
             const context = sharedDate.date;
             referenceUsed = sharedDate.referenceUsed;
             selectedDate = context.add({
-              days: componentDate(local?.start || r.start).until(selectedDate)
-                .days,
+              days: settled(
+                local?.start ?? r.start,
+                r.start,
+                choice.zone,
+              ).until(selectedDate).days,
             });
             assumptions.push(`Date from message context: ${context}`);
           } else if (
@@ -1522,8 +1594,11 @@ function convertWording(
             );
             referenceUsed = false;
             selectedDate = context.add({
-              days: componentDate(local?.start || r.start).until(selectedDate)
-                .days,
+              days: settled(
+                local?.start ?? r.start,
+                r.start,
+                choice.zone,
+              ).until(selectedDate).days,
             });
             assumptions.push(`Date from message context: ${context}`);
           } else if (!explicitEndpointDate && contextDate) {
@@ -1532,7 +1607,11 @@ function convertWording(
             })[0];
             const context =
               dateOwner?.date ??
-              (header ? componentDate(header.start) : contextDate);
+              (header
+                ? contextStart
+                  ? settled(header.start, contextStart, choice.zone)
+                  : componentDate(header.start)
+                : contextDate);
             referenceUsed =
               dateOwner?.referenceUsed ??
               (header ? usesReferenceDate(header.start) : referenceUsed);
@@ -1541,8 +1620,11 @@ function convertWording(
                 `Date context timezone: ${dateOwner.choice.label}`,
               );
             selectedDate = context.add({
-              days: componentDate(local?.start || r.start).until(selectedDate)
-                .days,
+              days: settled(
+                local?.start ?? r.start,
+                r.start,
+                choice.zone,
+              ).until(selectedDate).days,
             });
             assumptions.push(`Date from message context: ${context}`);
           } else if (!explicitEndpointDate) {
@@ -1630,6 +1712,33 @@ function convertWording(
               if (Temporal.PlainDate.compare(civil.toPlainDate(), next) < 0)
                 civil = next.toPlainDateTime(civil.toPlainTime());
             }
+          }
+          // "10pm, 11pm, 1am" under one date keeps it, but says so.
+          const earlier = results
+            .slice(0, firstOwn)
+            .reverse()
+            .find(
+              (result) => result.instant && result.sourceZone === choice.zone,
+            );
+          if (
+            endpoint !== "end" &&
+            earlier &&
+            !explicitEndpointDate &&
+            !nextDay &&
+            civil.hour < 6
+          ) {
+            const before = Temporal.Instant.from(earlier.instant!)
+              .toZonedDateTimeISO(earlier.sourceZone)
+              .toPlainDateTime();
+            const note =
+              before.hour >= 18
+                ? `Listed after ${before.toPlainTime().toString({ smallestUnit: "minute" })}, so it may mean the next day`
+                : // "11pm, 1am, 2am": the later ones follow the first.
+                  earlier.assumptions.find((value) =>
+                    value.endsWith("may mean the next day"),
+                  );
+            if (note && before.toPlainDate().equals(civil.toPlainDate()))
+              assumptions.push(note);
           }
           if (priorResults.length)
             priorResults.forEach((result) => {

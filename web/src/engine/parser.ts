@@ -10,6 +10,40 @@ const abbreviations = Object.keys({ ...FIXED, ...AMBIGUOUS, ...REGIONAL }).join(
   "|",
 );
 export const dateParts = ["year", "month", "day"] as const;
+const dateOf = (c: ParsedComponents): TemporalTypes.PlainDate =>
+  Temporal.PlainDate.from({
+    year: c.get("year")!,
+    month: c.get("month")!,
+    day: c.get("day")!,
+  });
+/** The weekday written in or beside a date, on its line or the next. */
+function weekdayBeside(
+  before: string,
+  own: string,
+  after: string,
+): number | undefined {
+  const name =
+    own.match(WEEKDAY)?.[1] ??
+    after.match(
+      new RegExp(`^[ \\t,(]*\\n?[ \\t]*${WEEKDAY.source}`, "i"),
+    )?.[1] ??
+    before.match(
+      new RegExp(`${WEEKDAY.source}[ \\t,]*(?:the[ \\t]*)?$`, "i"),
+    )?.[1];
+  return name
+    ? ["sun", "mon", "tue", "wed", "thu", "fri", "sat"].indexOf(
+        name.toLowerCase(),
+      )
+    : undefined;
+}
+const WEEKDAY =
+  /\b(mon|tue|wed|thu|fri|sat|sun)(?:day|s|sday|nesday|rs|rsday|urday)?\b/i;
+/** How the rest of a message places a bare weekday that is not the coming one. */
+export type WeekdayPlace =
+  { after: number } | { date: TemporalTypes.PlainDate } | { nearest: true };
+const weekdayPlaces = new WeakMap<object, WeekdayPlace>();
+export const weekdayPlace = (c: ParsedComponents): WeekdayPlace | undefined =>
+  weekdayPlaces.get(c);
 const unrelatedDateBoundary = "result/unrelated-date-boundary";
 export function startsAfterUnrelatedDate(c: ParsedComponents): boolean {
   return c.tags().has(unrelatedDateBoundary);
@@ -604,12 +638,26 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
       /\bbetween\s+(1[0-2]|[1-9])(?::([0-5]\d))?\s+and\s+(1[0-2]|[1-9])(?::([0-5]\d))?\s*([ap])m\b/i,
     extract: (context, m) => {
       const pm = m[5].toLowerCase() === "p" ? 12 : 0;
-      return context.createParsingResult(
+      const minutes = (hour: string, minute = "0") =>
+        (+hour % 12) * 60 + +minute;
+      // "Between 10 and 2pm" starts in the other half of the day.
+      const crosses = minutes(m[1], m[2]) > minutes(m[3], m[4]);
+      const start = crosses ? 12 - pm : pm;
+      const result = context.createParsingResult(
         m.index!,
         m[0],
-        { hour: (+m[1] % 12) + pm, minute: +(m[2] || 0), meridiem: pm ? 1 : 0 },
+        {
+          hour: (+m[1] % 12) + start,
+          minute: +(m[2] || 0),
+          meridiem: start ? 1 : 0,
+        },
         { hour: (+m[3] % 12) + pm, minute: +(m[4] || 0), meridiem: pm ? 1 : 0 },
       );
+      if (crosses && !pm) {
+        const next = dateOf(result.start).add({ days: 1 });
+        for (const part of dateParts) result.end!.imply(part, next[part]);
+      }
+      return result;
     },
   });
   parser.refiners.push({
@@ -820,6 +868,135 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
       return results;
     },
   });
+  // A date with no year is the coming one. A date within the last month may be
+  // news, and so is every date of that year in the same message.
+  parser.refiners.push({
+    refine: (context, results) => {
+      const today = dateOf(context.createParsingComponents({}));
+      const age = (c: ParsedComponents) => dateOf(c).until(today).days;
+      const dated = results.filter(
+        ({ start }) => start.isCertain("month") && start.isCertain("day"),
+      );
+      const stale = ({ index, text, start, end }: ParsingResult) =>
+        !start.isCertain("year") &&
+        !end?.isCertain("year") &&
+        !start.isCertain("weekday") &&
+        !isYearlessLeapDay(start) &&
+        age(end ?? start) > 31 &&
+        // "Posted November 2025. Webinar Dec 15" is about that year.
+        !new RegExp(`\\b${start.get("year")}\\b`).test(context.text) &&
+        // "Jan 9 (Fri)", "January 5 / Monday 3pm": the weekday settles the year.
+        weekdayBeside(
+          context.text.slice(Math.max(0, index - 20), index),
+          text,
+          context.text.slice(index + text.length),
+        ) !==
+          dateOf(start).dayOfWeek % 7;
+      if (dated.some(({ start }) => start.isCertain("year") && age(start) > 0))
+        return results;
+      const moving = new Set(dated.filter(stale));
+      // Dates of one year, or within a month of each other, stay together.
+      for (let settled = false; !settled;) {
+        settled = true;
+        const current = dated.filter((result) => !moving.has(result));
+        const years = new Set(current.map(({ start }) => start.get("year")));
+        const last = current.reduce(
+          (days, { start }) => Math.max(days, age(start)),
+          0,
+        );
+        for (const result of moving)
+          if (
+            years.has(result.start.get("year")) ||
+            (current.length && age(result.start) - last <= 31)
+          ) {
+            moving.delete(result);
+            settled = false;
+          }
+      }
+      for (const { start, end } of moving)
+        for (const c of [start, end])
+          if (c) c.imply("year", c.get("year")! + 1);
+      return results;
+    },
+  });
+  // A weekday on its own is today or the coming one, and keeps its place beside
+  // the one before it: "Friday, Saturday", "Sunday 8pm ET / Monday 9am JST".
+  parser.refiners.push({
+    refine: (context, results) => {
+      const today = dateOf(context.createParsingComponents({}));
+      const bare = ({ start, end }: ParsingResult) =>
+        start.isCertain("weekday") &&
+        !start.isCertain("day") &&
+        !end?.isCertain("day");
+      let previous:
+        | { end: number; date: TemporalTypes.PlainDate; last: boolean }
+        | undefined;
+      results.forEach((result, i) => {
+        const { index, text, start, end } = result;
+        const after = index + text.length;
+        if (!bare(result)) return;
+        const own = dateOf(start);
+        const named = text
+          .match(/\b(?:this|next|coming|last|past|previous)\b/i)?.[0]
+          .toLowerCase();
+        const last = /^(?:last|past|previous)$/.test(named ?? "");
+        if (named) {
+          previous = { end: after, date: own, last };
+          return;
+        }
+        const coming = own.until(today).days > 0 ? 7 : 0;
+        let days = coming;
+        let place: WeekdayPlace | undefined;
+        // "Friday 3pm, April 3" is that Friday.
+        const beside = [results[i + 1], results[i - 1]].find(
+          (other) =>
+            other?.start.isCertain("day") &&
+            !(other.start.isCertain("hour") && start.isCertain("hour")) &&
+            dateOf(other.start).dayOfWeek === own.dayOfWeek &&
+            /^[ \t,(–-]*$/.test(
+              other.index > index
+                ? context.text.slice(after, other.index)
+                : context.text.slice(other.index + other.text.length, index),
+            ),
+        );
+        const gap =
+          previous &&
+          context.text.slice(previous.end, index) + text.match(/^\W*/)![0];
+        if (beside) place = { date: dateOf(beside.start) };
+        else if (
+          /^(?:[ \t]+in[ \t]+\p{Lu}[\p{L} ]{1,20})?[ \t,(]*(?:yesterday|last week)\b/iu.test(
+            context.text.slice(after),
+          )
+        )
+          place = { nearest: true };
+        else if (previous && !/[.!?]\s|\n[ \t]*\n/.test(gap!)) {
+          const apart = (own.dayOfWeek - previous.date.dayOfWeek + 7) % 7;
+          const listed = /^[ \t]*(?:[,&/]|and\b|or\b|\n)[ \t]*$/i.test(gap!);
+          // After "last Friday", a Sunday is the nearest one.
+          if (previous.last) place = { nearest: true };
+          // Two names for one moment may run backwards over midnight.
+          else if (apart === 6 && /[/|=(~]/.test(gap!)) place = { after: -1 };
+          else if (apart < (listed ? 4 : 2)) place = { after: apart };
+        }
+        if (place && "date" in place) days = own.until(place.date).days;
+        else if (place && "after" in place)
+          days = own.until(previous!.date.add({ days: place.after })).days;
+        else if (place) days = 0;
+        for (const c of [start, end]) {
+          if (!c) continue;
+          const next = dateOf(c).add({ days });
+          for (const part of dateParts) c.imply(part, next[part]);
+          if (place) weekdayPlaces.set(c, place);
+        }
+        previous = {
+          end: after,
+          date: dateOf(start),
+          last: !!previous?.last && !!place,
+        };
+      });
+      return results;
+    },
+  });
   // A bare "2 – 1" is a score. A range of hours needs a word, a date or a zone.
   parser.refiners.push({
     refine: (context, results) =>
@@ -837,6 +1014,37 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
           ) ||
           SCORE_CUE.test(context.text.slice(0, result.index)),
       ),
+  });
+  // "9:00 - 5:00 pm" starts in the morning: Chrono copies the pm to its start,
+  // which would make it twenty hours long.
+  parser.refiners.push({
+    refine: (_context, results) => {
+      for (const { text, start, end } of results) {
+        const hour = start.get("hour")!;
+        if (
+          !end?.isCertain("meridiem") ||
+          start.isCertain("meridiem") ||
+          !/(?<![\d:.])(?:0?[1-9]|1[0-2])(?:[:.][0-5]\d){0,2}[ \t]*(?:-|–|—|to|until|till|through|and)[ \t]*\d{1,2}(?:[:.][0-5]\d){0,2}[ \t]*[ap]\.?m/i.test(
+            text,
+          )
+        )
+          continue;
+        const minutes = (c: ParsedComponents) =>
+          c.get("hour")! * 60 + (c.get("minute") ?? 0);
+        const day = 24 * 60;
+        const length = (minutes(end) - minutes(start) + day) % day;
+        const flips = length === 0 || length > day / 2;
+        if (flips) start.assign("hour", (hour + 12) % 24);
+        // An evening start keeps the end on the next morning.
+        const overnight = minutes(end) <= minutes(start);
+        if (!flips && !overnight) continue;
+        const date = dateOf(start).add({ days: overnight ? 1 : 0 });
+        for (const part of dateParts)
+          if (end.isCertain(part)) end.assign(part, date[part]);
+          else end.imply(part, date[part]);
+      }
+      return results;
+    },
   });
   // Chrono reads "12:05–12:55am" as noon first, and keeps its overnight end.
   parser.refiners.push({
