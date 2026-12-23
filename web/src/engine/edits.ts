@@ -14,7 +14,7 @@ export type Edits = Readonly<Record<string, Edit>>;
 
 // These describe how a date was found, so they end when another is chosen.
 const DATE_PROVENANCE =
-  /^(?:Date assumed|Year assumed|Reference date used|Date from message context|Date context timezone): /;
+  /^(?:Date assumed|Year assumed|Reference date used|Date from message context|Date context timezone): |^(?:Date moved to|Next day after) /;
 
 /** The date, or date and time, as read in the source timezone. */
 export function sourceCivil(result: TimeResult): string {

@@ -50,6 +50,19 @@ describe("corrected readings", () => {
     expect(edited.assumptions.join()).toContain("Source timezone assumed");
   });
 
+  test("stop claiming a date was moved once another is chosen", () => {
+    const results = read("April 9, 2026 10pm EST, 3am GMT");
+    expect(results[1].assumptions.join()).toContain("Date moved to 2026-04-10");
+    const edited = applyEdits(results, {
+      [results[1].group]: { date: "2026-04-12" },
+    });
+    expect(instants(edited)).toEqual([
+      "2026-04-10T03:00:00Z",
+      "2026-04-12T03:00:00Z",
+    ]);
+    expect(edited[1].assumptions).toEqual(["Date edited: 2026-04-12"]);
+  });
+
   test("drop the numeric date order once the date is chosen", () => {
     const results = read("04/09/2026 3pm UTC");
     expect(results[0].numericDate?.order).toBe("mdy");
