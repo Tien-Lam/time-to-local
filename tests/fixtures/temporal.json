@@ -23158,5 +23158,41 @@
     "text": "Daily at 9am ET until April 20",
     "instants": ["2026-04-06T13:00:00Z", "2026-04-20T13:00:00Z"],
     "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Every Monday 9am ET, starting March 2",
+    "text": "Every Monday 9am ET, starting March 2",
+    "instants": ["2026-04-06T13:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Every Tuesday at 7pm ET (starting Jan 13)",
+    "text": "Every Tuesday at 7pm ET (starting Jan 13)",
+    "instants": ["2026-04-07T23:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Weekdays 9am-5pm ET (April 17 closed)",
+    "text": "Weekdays 9am-5pm ET (April 17 closed)",
+    "instants": ["2026-04-06T13:00:00Z", "2026-04-06T21:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Daily at 9am ET (April 13 cancelled)",
+    "text": "Daily at 9am ET (April 13 cancelled)",
+    "instants": ["2026-04-06T13:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Every Friday at 3pm ET, April 13 deadline",
+    "text": "Every Friday at 3pm ET, April 13 deadline",
+    "instants": ["2026-04-10T19:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Every Tuesday 8pm ET (April 14)",
+    "text": "Every Tuesday 8pm ET (April 14)",
+    "instants": ["2026-04-15T00:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
   }
 ]

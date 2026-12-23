@@ -979,14 +979,29 @@ function convertWording(
         parsed[i].index + parsed[i].text.trimEnd().length,
         repeat.end,
       );
-      if (
-        next.start.isCertain("day") &&
-        !next.start.isCertain("hour") &&
-        /^[ \t)]*[,(–:-]?[ \t]*(?:(?:starting|starts|beginning|from|effective|commencing)[ \t]{1,2}(?:on[ \t])?)?$/i.test(
-          text.slice(end, next.index).replace(anyZone, ""),
-        )
-      )
-        repeatsFrom[i] = componentDate(next.start);
+      if (!next.start.isCertain("day") || next.start.isCertain("hour"))
+        continue;
+      const joint = text
+        .slice(end, next.index)
+        .replace(/[ \t]{3,}/g, "  ")
+        .replace(anyZone, "")
+        .match(
+          /^[ \t)]*[,(–:-]?[ \t]*((?:starting|starts|beginning|from|effective|commencing)[ \t]{1,2}(?:on[ \t])?)?$/i,
+        );
+      // "Daily 9am ET (April 13 cancelled)" does not start on that day.
+      const alone = /^[ \t]{0,3}(?:$|[\n./)])/.test(
+        text.slice(next.index + next.text.trimEnd().length),
+      );
+      const date = componentDate(next.start);
+      // "Starting March 2", read in April, has started: it is not next March.
+      const passed =
+        !next.start.isCertain("year") &&
+        Temporal.Instant.from(now)
+          .toZonedDateTimeISO(options.sourceZone)
+          .toPlainDate()
+          .until(date).days > 183;
+      if (joint && (joint[1] || next.end || alone) && !passed)
+        repeatsFrom[i] = date;
     }
   }
   /** The next of its days on which a repeating time has not passed. */
@@ -1218,8 +1233,12 @@ function convertWording(
     const sourceIndex = prefix?.index ?? r.index;
     const matchedText = text.slice(sourceIndex, r.index + r.text.length);
     const prior = parsed[i - 1];
+    // Long runs of spaces would make the patterns below slow.
     const priorSuffix = prior
-      ? text.slice(prior.index + prior.text.length, sourceIndex)
+      ? text
+          .slice(prior.index + prior.text.length, sourceIndex)
+          .replace(/[ \t]{3,}/g, "  ")
+          .replace(/\n{3,}/g, "\n\n")
       : "";
     const qualifiedRange =
       prior &&
