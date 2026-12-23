@@ -7,7 +7,7 @@
   },
   "total": 1202,
   "crashes": 0,
-  "legacyCountDifferences": 36,
+  "legacyCountDifferences": 37,
   "note": "This inventories actual browser engine output. Count matches and local clock matches are not exact date/zone accuracy evidence. Reviewed exact fixtures are in tests/fixtures/temporal.json. Differences include intentional ambiguity, deduplication and date-only changes as well as parser gaps.",
   "differences": [
     {
@@ -292,6 +292,15 @@
       "warnings": [
         "“3ish” needs a clear clock time. Replace it with a time such as 3:30pm."
       ],
+      "dates": []
+    },
+    {
+      "id": "android-208",
+      "input": "standup at 9 Pacific",
+      "legacyExpectedCount": 1,
+      "actualCount": 2,
+      "missingLocalTimes": [],
+      "warnings": [],
       "dates": []
     },
     {

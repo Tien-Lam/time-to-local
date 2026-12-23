@@ -31,6 +31,7 @@ import { civilInstants } from "./time";
 import { reword } from "./wording";
 import { LAST_MINUTE } from "./wording-pairs";
 import { noteFor } from "./wording-notes";
+import type { Repeat } from "./wording-repeats";
 import {
   abbreviations,
   calendarWord,
@@ -211,6 +212,29 @@ function settledDate(
     return previous ? previous.add({ days: place.after }) : date;
   return today.until(date).days > 3 ? date.subtract({ days: 7 }) : date;
 }
+/** A clock that says which half of the day it is in. */
+const UNTIL = /\d[ \t]?[ap]\.?m\b|\bnoon|midnight|\b(?:1[3-9]|2[0-3]):[0-5]\d/i;
+/** A part of the day with only a comma or a date between it and the clock. */
+const HALF_BEFORE_DATE =
+  /\b(?:morning|breakfast|afternoon|evening|tonight|night|dinner)[ \t]?,(?:[ \t,]{1,3}(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?|\d{1,2}(?:st|nd|rd|th)?|\d{4}|of|at|from|between|around|by)){0,7}[ \t,]*$/i;
+// Words straight after a date that take it out of a series. In "April 13-17,
+// no class April 15" they are about another date, and in "April 17 and 20
+// closed" about every date before them.
+const MORE_DAYS =
+  "(?:[ \\t]{0,3}(?:[-–—&]|and\\b|or\\b|to\\b|through\\b)[ \\t]{0,3}(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]{0,6}\\.?[ \\t]{1,2})?\\d{1,2}(?:st|nd|rd|th)?(?!:\\d|[\\d%a-z])){0,4}";
+const dayOff = (words: string) =>
+  new RegExp(
+    `^${MORE_DAYS}[ \\t]{0,3}[-–—:,(=]{0,2}[ \\t]{0,3}(?:(?:is|are|was|be|will|has|been|we|we're|an?|the|office|early)[ \\t]{1,2}){0,3}(?:${words})\\b(?!-|[ \\t]{1,2}(?:on[ \\t]|the[ \\t]){0,2}(?:\\d|(?:mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\b))`,
+    "i",
+  );
+const OFF =
+  "close[sd]?|closing|cancell?ed|off|(?:[a-z]{3,12}[ \\t])?holiday|break";
+const RANGE_OFF = dayOff(OFF);
+const DAY_OFF = dayOff(
+  `${OFF}|no[ \\t](?:class(?:es)?|meetings?|calls?|sessions?|shows?|games?|streams?|raids?|stand-?ups?|lessons?|practice|events?)|not[ \\t][a-z]+|none|skip(?:ped|ping)?|exclud(?:ed|ing)|except(?:ed)?|moved|postponed|rescheduled|deadline|due|unavailable|away|out`,
+);
+const withReading = (reading: string | undefined, other: string | undefined) =>
+  [other, reading].filter(Boolean).join(" · ") || undefined;
 function referenceAssumption(now: string, zone: string): string {
   const date = Temporal.Instant.from(now)
     .toZonedDateTimeISO(zone)
@@ -441,7 +465,7 @@ export function convert(
 }
 
 function convertWording(
-  { text, nextDays, notes }: ReturnType<typeof reword>,
+  { text, nextDays, notes, repeats, written }: ReturnType<typeof reword>,
   options: ConversionOptions,
 ): Conversion {
   let now = options.now || Temporal.Now.instant().toString();
@@ -917,6 +941,278 @@ function convertWording(
     );
   };
   // Instants of the linked times before this one, to spot a day boundary.
+  const quoted = new Map<TimeResult, Repeat>();
+  /** The repeating days that each time falls under, if it names no day itself. */
+  const repeatOf: (Repeat | undefined)[] = [];
+  /** The first day of "Daily at 9am ET, April 13-17". */
+  const repeatsFrom: (TemporalTypes.PlainDate | undefined)[] = [];
+  /** Times whose repeating days are written after a later time. */
+  const borrowed = new Set<number>();
+  if (repeats.length) {
+    const leading = repeats.filter(({ trailing }) => !trailing);
+    const trailing = repeats.filter(({ trailing }) => trailing);
+    let heading: Repeat | undefined,
+      from = 0;
+    parsed.forEach(({ index: at, text: own, start }, i) => {
+      while (leading.length && leading[0].start < at + own.length) {
+        heading = leading.shift()!;
+        from = heading.end;
+      }
+      // A sentence, a paragraph or another day ends the repeating days.
+      if (/[.!?](?:\s|$)|\n[ \t]*\n/.test(text.slice(from, at)))
+        heading = undefined;
+      from = Math.max(from, at);
+      if (statesDay(start)) {
+        if (!heading || at > heading.end) heading = undefined;
+      } else repeatOf[i] = heading;
+    });
+    for (let i = parsed.length - 1; i >= 0; i--) {
+      const { index: at, text: own, start } = parsed[i];
+      if (statesDay(start)) continue;
+      const next = parsed[i + 1]?.index ?? text.length;
+      while (trailing.length && trailing.at(-1)!.start >= next) trailing.pop();
+      const after = trailing.at(-1);
+      if (
+        after &&
+        after.start >= at &&
+        !/[.!?\n]/.test(text.slice(at + own.length, after.start))
+      )
+        repeatOf[i] = after;
+      else if (!repeatOf[i] && linked[i] && repeatOf[i + 1]?.trailing) {
+        repeatOf[i] = repeatOf[i + 1];
+        borrowed.add(i);
+      }
+    }
+    for (let i = parsed.length - 2; i >= 0; i--) {
+      const repeat = repeatOf[i];
+      const next = parsed[i + 1];
+      if (!repeat) continue;
+      if (linked[i] && repeatOf[i + 1] === repeat) {
+        repeatsFrom[i] = repeatsFrom[i + 1];
+        continue;
+      }
+      const end = Math.max(
+        parsed[i].index + parsed[i].text.trimEnd().length,
+        repeat.end,
+      );
+      if (!next.start.isCertain("day") || next.start.isCertain("hour"))
+        continue;
+      const joint = text
+        .slice(end, next.index)
+        .replace(/[ \t]{3,}/g, "  ")
+        .replace(anyZone, "")
+        .match(
+          /^[ \t)]*[,(–:-]?[ \t]*((?:starting|starts|beginning|from|effective|commencing)[ \t]{1,2}(?:on[ \t])?)?$/i,
+        );
+      // "Daily 9am ET (April 13 cancelled)" does not start on that day.
+      const excepted = (next.end ? RANGE_OFF : DAY_OFF).test(
+        text.slice(next.index + next.text.trimEnd().length),
+      );
+      const date = componentDate(next.start);
+      // "Starting March 2", read in April, has started: it is not next March.
+      const passed =
+        !next.start.isCertain("year") &&
+        Temporal.Instant.from(now)
+          .toZonedDateTimeISO(options.sourceZone)
+          .toPlainDate()
+          .until(date).days > 183;
+      if (joint && (joint[1] || !excepted) && !passed) repeatsFrom[i] = date;
+    }
+  }
+  /** The next of its days on which a repeating time has not passed. */
+  const nextRepeat = (
+    { days }: Repeat,
+    { start, end }: (typeof parsed)[number],
+    zone: string,
+    heading: TemporalTypes.PlainDate | undefined,
+    half?: 0 | 12,
+  ): TemporalTypes.PlainDate => {
+    const here = Temporal.Instant.from(now)
+      .toZonedDateTimeISO(zone)
+      .toPlainDateTime();
+    const today = here.toPlainDate();
+    const from =
+      heading && Temporal.PlainDate.compare(heading, today) > 0
+        ? heading
+        : today;
+    const hour = start.get("hour") ?? 0;
+    const begins = {
+      hour: half === undefined ? hour : (hour % 12) + half,
+      minute: start.get("minute") ?? 0,
+    };
+    const lasts = !end
+      ? 0
+      : half === undefined
+        ? componentDate(start)
+            .toPlainDateTime({ ...begins })
+            .until(
+              componentDate(end).toPlainDateTime({
+                hour: end.get("hour") ?? 0,
+                minute: end.get("minute") ?? 0,
+              }),
+            )
+            .total("minutes")
+        : (((end.get("hour") ?? 0) - hour + 24) % 12 || 12) * 60;
+    return Array.from({ length: 9 }, (_, i) => from.add({ days: i })).find(
+      (date) =>
+        days.has(date.dayOfWeek % 7) &&
+        Temporal.PlainDateTime.compare(
+          date.toPlainDateTime(begins).add({ minutes: lasts }),
+          here,
+        ) >= 0,
+    )!;
+  };
+  const endOfClock = ({ index, text: own }: (typeof parsed)[number]) =>
+    index + own.length - own.match(/\D*$/)![0].length;
+  const endHalvesOf = ({ text: own }: (typeof parsed)[number]): (0 | 12)[] => {
+    const rest = own.replace(/^[^]*?:00:00/, "");
+    return /\b(?:morning|breakfast)\b/i.test(rest)
+      ? [0]
+      : /\b(?:afternoon|evening|tonight|night|dinner)\b/i.test(rest)
+        ? [12]
+        : [0, 12];
+  };
+  /** "to April 9", "- 4/11", or the 11 of "April 8-11"; not an overnight end. */
+  const statesOwnDay = (
+    rest: string,
+    start: ParsedComponents,
+    end: ParsedComponents,
+  ) => {
+    if (
+      /(?:[-–—][ \t]*|\b(?:to|until|till|through)[ \t]+)(?:today|tomorrow|mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|\d{1,2}[ \t](?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|\d{1,2}[/.]\d|\d{4}-\d)/i.test(
+        rest,
+      )
+    )
+      return true;
+    if (!end.isCertain("day")) return false;
+    const days = componentDate(start).until(componentDate(end)).days;
+    return (
+      days > 1 || (days === 1 && end.get("hour")! >= (start.get("hour") ?? 0))
+    );
+  };
+  /** Whether the end of a range from a bare hour states its own clock or date. */
+  const endOf = ({ text: own, start, end }: (typeof parsed)[number]) => {
+    const rest = own
+      .split(/\d{1,2}:00:00/)
+      .slice(1)
+      .join(" ");
+    if (UNTIL.test(rest)) return "clock";
+    return end && statesOwnDay(rest, start, end) ? "date" : undefined;
+  };
+  /** The halves of the day that "8-11 EST" may mean. */
+  const halvesOf = (index: number): (0 | 12)[] | undefined => {
+    const { index: at, text: own } = parsed[index];
+    const clocks = [...own.matchAll(/(?<!\d)(\d{1,2}):00:00\b/g)];
+    if (
+      !clocks.length ||
+      clocks.some((clock) =>
+        written(
+          at + clock.index!,
+          at + clock.index! + clock[0].length,
+        ).text.includes(":"),
+      )
+    )
+      return;
+    // "9am to 5 ET": only the end is bare, and it follows the start.
+    if (
+      parsed[index].end &&
+      /(?:\d[ \t]?[AaPp]\.?[Mm]\b\.?|:\d\d|\b[Aa]t[ \t]\d{1,2}|\d[ \t]?[A-Z]{2,5}|[Nn]oon|[Mm]idnight)[^\n\d]{0,12}?(?:\b(?:to|until|till)\b|[-–—])[^\n]*$/.test(
+        own.slice(0, clocks[0].index),
+      )
+    )
+      return;
+    if (clocks[0][1] === "12" && !UNTIL.test(own)) return [0, 12];
+    // The nearest "tonight" or "morning" that no other time has taken.
+    let previous = index - 1;
+    while (previous >= 0 && !/\d/.test(parsed[previous].text)) previous--;
+    let following = index + 1;
+    while (parsed[following] && !/\d/.test(parsed[following].text)) following++;
+    // An end with its own date does not speak for the start.
+    const closing =
+      endOf(parsed[index]) === "date" ? clocks[0] : clocks.at(-1)!;
+    const last = at + closing.index! + closing[0].length;
+    const first = at + clocks[0].index!;
+    const line = text.lastIndexOf("\n", first) + 1;
+    const said = (part: string) =>
+      [
+        ...part
+          .replace(/\bgood[ \t](?:morning|afternoon|evening|night)\b/gi, "")
+          .matchAll(
+            /\b(?:(morning|breakfast)|afternoon|evening|tonight|night|dinner)\b/gi,
+          ),
+      ].map((match): 0 | 12 => (match[1] ? 0 : 12));
+    // Its own words: after the last time, and after the last clause break.
+    const onLine = previous >= 0 && endOfClock(parsed[previous]) > line;
+    const before = text
+      .slice(onLine ? endOfClock(parsed[previous]) : line, last)
+      .replace(/^[^]*[.!?][ \t]/, "")
+      // "tonight to tomorrow at 9 ET": the end of a range has its own day.
+      .replace(
+        /^[^]*(?:\b(?:to|until|till)\b|[-–—])[ \t]*(?=(?:today|tomorrow|(?:mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b))/i,
+        "",
+      );
+    const clause = before.match(/[,;|][^,;|]*$/)?.[0];
+    const unclaimed = onLine
+      ? text.slice(
+          Math.max(
+            line,
+            parsed[previous].index + parsed[previous].text.trimEnd().length,
+          ),
+          last,
+        )
+      : before;
+    const after = text.slice(
+      last,
+      parsed[following] &&
+        parsed[following].index + parsed[following].text.search(/\d/),
+    );
+    const half =
+      // "8 ET tonight" says more than "This morning we agreed on 8 ET".
+      said(
+        text
+          .slice(last, last + 80)
+          .replace(
+            /^[ \t]?(?:\((?=[^\s)]+\)))?(?:(?!T(?:onight|his|omorrow)|Morning|Afternoon|Evening)[A-Z][\w/+:-]*\)?[ \t]?){0,2}(?:time\b)?/,
+            "",
+          )
+          .match(
+            // After a comma or a bracket it must stand alone: in "8 ET, dinner at
+            // 7 ET" it belongs to the next event.
+            /^[ \t]{0,3}(?:(?:(?:in|on|at|the|this|next|every|today|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)[ \t]){0,3}(?:morning|breakfast|afternoon|evening|tonight|night|dinner)\b|[,(–-][ \t]?(?:(?:in|on|at|the|this|next|every|today|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)[ \t]){0,3}(?:morning|breakfast|afternoon|evening|tonight|night|dinner)[ \t]*(?:$|[\n.,;!?)]))/i,
+          )?.[0] ?? "",
+      )[0] ??
+      said(clause ?? unclaimed).at(-1) ??
+      said(
+        after.split(/[\n.,;!?/|→•·–—]| - |\b(?:and|or|then|but)\b/, 1)[0],
+      )[0] ??
+      // "Tonight, 8 ET", "Friday morning, April 10, at 9 ET".
+      (onLine
+        ? undefined
+        : said(text.slice(line, first).match(HALF_BEFORE_DATE)?.[0] ?? "")[0]);
+    if (half !== undefined) return [half];
+    // In "9 ET until 5pm" the end says which half the start is in.
+    const until = own
+      .slice(clocks[0].index! + clocks[0][0].length)
+      .match(UNTIL);
+    if (until && parsed[index].end) {
+      const minutes = ({ start, end }: (typeof parsed)[number]) =>
+        ((end!.get("hour") ?? 0) - ((start.get("hour") ?? 0) % 12)) * 60 +
+        (end!.get("minute") ?? 0);
+      const length = (minutes(parsed[index]) + 1440) % 1440;
+      return [length > 0 && length <= 720 ? 0 : 12];
+    }
+    return [0, 12];
+  };
+  // "9 ET – tomorrow morning" has one clock, so it is not a range.
+  parsed.forEach((result, i) => {
+    if (
+      result.end &&
+      !result.end.isCertain("hour") &&
+      !/\d|\bnoon|midnight/i.test(result.text.replace(/^[^]*?:00:00/, "")) &&
+      halvesOf(i)
+    )
+      (result as { end?: ParsedComponents }).end = undefined;
+  });
   // The dates of the last weekday named, by timezone.
   let weekdays = new Map<string, TemporalTypes.PlainDate>(),
     ownWeekdays = new Map<string, TemporalTypes.PlainDate>();
@@ -937,7 +1233,14 @@ function convertWording(
   for (let i = 0; i < parsed.length; i++) {
     const r = parsed[i],
       block = paragraph(text, r.index);
-    listInstants = linked[i - 1] ? [...listInstants, ...ownInstants] : [];
+    // "8pm ET Fridays, 5pm PT" is one moment, however the two are joined.
+    const besideRepeat =
+      !!repeatOf[i - 1] &&
+      !/[.!?](?:\s|$)|\n[ \t]*\n/.test(
+        text.slice(parsed[i - 1].index + parsed[i - 1].text.length, r.index),
+      );
+    listInstants =
+      linked[i - 1] || besideRepeat ? [...listInstants, ...ownInstants] : [];
     ownInstants = [];
     if (ownWeekdays.size) weekdays = ownWeekdays;
     ownWeekdays = new Map();
@@ -945,8 +1248,12 @@ function convertWording(
     const sourceIndex = prefix?.index ?? r.index;
     const matchedText = text.slice(sourceIndex, r.index + r.text.length);
     const prior = parsed[i - 1];
+    // Long runs of spaces would make the patterns below slow.
     const priorSuffix = prior
-      ? text.slice(prior.index + prior.text.length, sourceIndex)
+      ? text
+          .slice(prior.index + prior.text.length, sourceIndex)
+          .replace(/[ \t]{3,}/g, "  ")
+          .replace(/\n{3,}/g, "\n\n")
       : "";
     const qualifiedRange =
       prior &&
@@ -1327,6 +1634,12 @@ function convertWording(
     let zoneUnnamed = false;
     const firstOwn = results.length;
     const endDateOwners: DateOwner[] = [];
+    const repeat = repeatOf[i];
+    const repeatStart = repeatsFrom[i] ?? contextDate;
+    const halves = halvesOf(i);
+    // Where each reading of an hour without am or pm starts.
+    const halfStarts = new Map<string, TemporalTypes.PlainDateTime>();
+    const repeatDays = new Map<string, TemporalTypes.PlainDate>();
     for (const [c, endpoint] of endpoints) {
       // If both endpoints carry a different abbreviation, resolve each independently.
       const zoneText =
@@ -1515,6 +1828,7 @@ function convertWording(
           ? calendarOwners
           : [undefined]) {
           let selectedDate = settled(components, c, choice.zone);
+          let repeated: TemporalTypes.PlainDate | undefined;
           if (endpoint === "end" && weekdayPlace(c) && local) {
             // The end of a weekday range moves with its start.
             const start = componentDate(local.start);
@@ -1551,6 +1865,31 @@ function convertWording(
             selectedDate = Temporal.Instant.from(now)
               .toZonedDateTimeISO(choice.zone)
               .toPlainDate();
+          } else if (repeat && !explicitEndpointDate) {
+            const date = nextRepeat(
+              repeat,
+              r,
+              choice.zone,
+              repeatStart,
+              halves?.[0],
+            );
+            repeated = date;
+            selectedDate = date.add({
+              days: settled(
+                local?.start ?? r.start,
+                r.start,
+                choice.zone,
+              ).until(selectedDate).days,
+            });
+            referenceUsed =
+              !repeatStart ||
+              Temporal.PlainDate.compare(repeatStart, date) > 0 ||
+              !repeatStart.equals(date);
+            const label = written(repeat.start, repeat.end).text.replace(
+              /\.$/,
+              "",
+            );
+            assumptions.push(`Repeats ${label}: next on ${date}`);
           } else if (inheritsOwnedStart && dateOwner) {
             // The end inherits the accepted start calendar, not a new reading
             // of that start's relative date in the end timezone.
@@ -1689,9 +2028,25 @@ function convertWording(
                 civilInstants(civil.add({ days }), choice.zone).instants.some(
                   (instant) =>
                     listInstants.includes(instant) ||
-                    (!!sharedDate && neighbour!.ahead?.includes(instant)),
+                    (!repeat &&
+                      !!sharedDate &&
+                      neighbour!.ahead?.includes(instant)),
                 );
-              listShift = listed(0) ? undefined : [1, -1].find(listed);
+              // The next Monday 9am in Tokyo may be a week after "Sunday 8pm ET".
+              // Other repeating days are another event, even at the same hour.
+              const shifts =
+                repeat && repeat !== repeatOf[i - 1] && !borrowed.has(i)
+                  ? []
+                  : besideRepeat
+                    ? [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7]
+                    : [1, -1];
+              listShift = listed(0) ? undefined : shifts.find(listed);
+              if (besideRepeat && (listShift || listed(0)))
+                repeatOf[i] ??= repeatOf[i - 1];
+              if (listShift && repeat)
+                assumptions = assumptions.filter(
+                  (value) => !value.startsWith("Repeats "),
+                );
               if (listShift)
                 assumptions.push(
                   `Date moved to ${civil.toPlainDate().add({ days: listShift })} to match the time beside it`,
@@ -1713,6 +2068,21 @@ function convertWording(
                 civil = next.toPlainDateTime(civil.toPlainTime());
             }
           }
+          // "Every Sunday 8pm ET / Monday 9am JST" is one moment.
+          else if (
+            repeatOf[i - 1] &&
+            linked[i - 1] &&
+            endpoint !== "end" &&
+            !c.isCertain("day")
+          )
+            civil = civil.add({
+              days:
+                [0, 7, -7].find((days) =>
+                  civilInstants(civil.add({ days }), choice.zone).instants.some(
+                    (instant) => listInstants.includes(instant),
+                  ),
+                ) ?? 0,
+            });
           // "10pm, 11pm, 1am" under one date keeps it, but says so.
           const earlier = results
             .slice(0, firstOwn)
@@ -1745,141 +2115,231 @@ function convertWording(
               result.endpoint = "start";
               result.rangeId = `range-${prior.index}`;
             });
-          // An ISO offset owns this endpoint's instant, even in a repeated hour.
-          // A prefix may supply a label only when its offset agrees at that instant.
-          const isoOffset = writtenIsoOffset(c);
-          const isoInstant =
-            isoOffset === undefined
-              ? undefined
-              : civil
-                  .toZonedDateTime(offsetZone(isoOffset))
-                  .toInstant()
-                  .toString();
-          const cityConflict = qualifier?.some((city) => {
-            if (!/^[+-]/.test(choice.zone))
-              return (
-                zoneIdentity(choice.zone) !== zoneIdentity(city.zone) ||
-                !sameCivilClock(civil, choice.zone, city.zone)
-              );
-            const candidates = civilInstants(civil, city.zone).instants;
-            return !candidates.some(
-              (instant) =>
-                offsetMinutes(city.zone, instant) ===
-                offsetMinutes(choice.zone, instant),
-            );
-          });
-          // Browsers can retain pre-1970 backzone history behind a current IANA
-          // link. Compare the actual clock too instead of rewriting either ID.
-          const aliasConflict = zones.some((token) => {
-            if (
-              rangeBoundary !== undefined &&
-              sourceIndex + token.index! >= rangeBoundary !==
-                (endpoint === "end")
-            )
-              return false;
-            return explicitZones(token[0])!.some(
-              (other) =>
-                zoneIdentity(choice.zone) === zoneIdentity(other.zone) &&
-                !sameCivilClock(civil, choice.zone, other.zone),
-            );
-          });
-          if (
-            cityConflict ||
-            aliasConflict ||
-            (isoInstant && offsetMinutes(choice.zone, isoInstant) !== isoOffset)
-          ) {
-            invalidEndpoint = true;
-            warnings.push(
-              "Conflicting timezones around one time. Keep one source timezone per time and try again.",
-            );
-            continue;
-          }
-          // "Now" denotes an instant, including during the repeated civil hour
-          // when a regional zone moves its clocks back.
-          const resolved = isoInstant
-            ? { instants: [isoInstant], nonexistent: false }
-            : exactNow
-              ? {
-                  instants: [Temporal.Instant.from(now).toString()],
-                  nonexistent: false,
+          const dated = civil;
+          const endStated = halves && endpoint === "end" && endOf(r);
+          // "tonight at 8 ET to tomorrow at 9 ET": the end may be am or pm.
+          const endHalves =
+            endStated === "date" &&
+            components.isCertain("hour") &&
+            /:00:00[^]*:00:00/.test(r.text) &&
+            (halves!.length === 1 || endHalvesOf(r).length === 1)
+              ? endHalvesOf(r)
+              : halves;
+          for (const half of endHalves ?? [undefined]) {
+            let reading: string | undefined;
+            let civil = dated;
+            let day = repeated;
+            if (half !== undefined) {
+              const start = endHalves === halves ? half : halves![0];
+              const key = `${choice.zone} ${start}`;
+              const begun =
+                halfStarts.get(key) ??
+                // The start may be in another timezone: "8 EST until 11 PT".
+                [...halfStarts]
+                  .filter(([other]) => other.endsWith(` ${start}`))
+                  .map(([other, at]) =>
+                    at
+                      .toZonedDateTime(other.slice(0, other.lastIndexOf(" ")))
+                      .withTimeZone(choice.zone)
+                      .toPlainDateTime(),
+                  )[0];
+              const hour = (components.get("hour") ?? 0) % 12;
+              const minute = components.get("minute") ?? 0;
+              if (endpoint === "end" && begun && !endStated) {
+                civil = begun.add({
+                  minutes:
+                    (hour * 60 + minute - (begun.hour % 12) * 60 + 720) % 720 ||
+                    720,
+                });
+                day = repeatDays.get(key) ?? day;
+              } else if (endpoint === "end" && begun) {
+                // "April 8 at 9 ET to April 9 at 11 ET" keeps its own end.
+                if (!components.isCertain("hour"))
+                  civil = dated
+                    .toPlainDate()
+                    .toPlainDateTime(begun.toPlainTime());
+                else if (/:00:00 - \d{1,2}:00:00/.test(r.text)) {
+                  // "April 13-17, 9-5 ET" is from 9 to 5 on each of its days.
+                  const closes = begun.add({
+                    hours: (hour - (begun.hour % 12) + 12) % 12 || 12,
+                  });
+                  civil = dated
+                    .toPlainDate()
+                    .add({
+                      days: begun.toPlainDate().until(closes.toPlainDate())
+                        .days,
+                    })
+                    .toPlainDateTime(closes.toPlainTime());
+                } else if (endStated === "date")
+                  civil = dated.with({ hour: hour + half });
+                // "12 ET to 3am" is three hours, not a day and three hours.
+                else if (
+                  !r.end?.isCertain("day") &&
+                  begun.until(civil, { largestUnit: "hours" }).hours >= 24
+                )
+                  civil = civil.subtract({ days: 1 });
+              } else {
+                civil = dated.with({ hour: hour + half });
+                if (repeat && repeated) {
+                  day = nextRepeat(repeat, r, choice.zone, repeatStart, half);
+                  civil = civil.add({ days: repeated.until(day).days });
+                  repeatDays.set(key, day);
                 }
-              : civilInstants(civil, choice.zone);
-          if (resolved.nonexistent) {
-            invalidEndpoint = true;
-            warnings.push(
-              `${civil.toString().replace("T", " ")} doesn't exist in ${choice.label} because the clocks move forward. Edit the time or timezone in your message${choice.assumption?.startsWith("Source timezone assumed:") ? ", or change Source timezone in Message interpretation" : ""}.`,
-            );
-            continue;
-          }
-          if (
-            endpoint === "end" &&
-            (c.isCertain("day") ||
-              (!!endpointPrefix && c.isCertain("weekday"))) &&
-            !exactNow
-          )
-            endDateOwners.push({
-              date: civil.toPlainDate(),
-              choice,
-              referenceUsed,
-              yearAssumed:
-                !c.isCertain("year") && usesReferenceYear(components),
+                halfStarts.set(key, civil);
+              }
+              if (endHalves!.length > 1)
+                reading = `${r.end && endHalves === halves ? "Starting" : "Read as"} ${half ? "pm" : "am"}`;
+            }
+            // An ISO offset owns this endpoint's instant, even in a repeated hour.
+            // A prefix may supply a label only when its offset agrees at that instant.
+            const isoOffset = writtenIsoOffset(c);
+            const isoInstant =
+              isoOffset === undefined
+                ? undefined
+                : civil
+                    .toZonedDateTime(offsetZone(isoOffset))
+                    .toInstant()
+                    .toString();
+            const cityConflict = qualifier?.some((city) => {
+              if (!/^[+-]/.test(choice.zone))
+                return (
+                  zoneIdentity(choice.zone) !== zoneIdentity(city.zone) ||
+                  !sameCivilClock(civil, choice.zone, city.zone)
+                );
+              const candidates = civilInstants(civil, city.zone).instants;
+              return !candidates.some(
+                (instant) =>
+                  offsetMinutes(city.zone, instant) ===
+                  offsetMinutes(choice.zone, instant),
+              );
             });
-          for (let n = 0; n < resolved.instants.length; n++) {
-            const instant = resolved.instants[n];
-            const season = seasonNote(choice, instant);
-            if (endpoint !== "end") ownInstants.push(instant);
-            results.push({
-              id: `${sourceIndex}-${endpoint || "time"}-${choice.zone}-${dateOwner?.date ?? ""}-${n}`,
-              group: `${sourceIndex}-${endpoint || "time"}`,
-              original,
-              sourceIndex,
-              endpoint: priorResults.length ? "end" : endpoint,
-              ...(r.end || priorResults.length
-                ? {
-                    rangeId: `range-${priorResults.length ? prior.index : r.index}`,
-                  }
-                : {}),
-              ...(hasNumericDate(c) ||
-              (!c.isCertain("day") &&
-                (hasNumericDate(r.start) ||
-                  (r.end && hasNumericDate(r.end)) ||
-                  contextNumeric))
-                ? {
-                    numericDate: {
-                      date: civil.toPlainDate().toString(),
-                      order: numericDateOrder(
-                        hasNumericDate(c)
-                          ? c
-                          : hasNumericDate(r.start)
-                            ? r.start
-                            : r.end && hasNumericDate(r.end)
-                              ? r.end
-                              : c,
-                        contextNumeric
-                          ? contextOrder
-                          : options.dateOrder || "mdy",
-                      ),
-                    },
-                  }
-                : {}),
-              instant,
-              ...(exactNow || elapsed ? { exact: true } : {}),
-              sourceZone: choice.zone,
-              sourceLabel: choice.label,
-              interpretation:
-                resolved.instants.length > 1
-                  ? `${choice.interpretation ? choice.interpretation + " · " : ""}${n === 0 ? "First" : "Second"} occurrence (clocks move back)`
-                  : (choice.interpretation ??
-                    (dateOwner && contextOwners && contextOwners.length > 1
-                      ? `Date context: ${dateOwner?.choice.label}`
-                      : undefined)),
-              assumptions: season ? [...assumptions, season] : assumptions,
-              occurrences: 1,
+            // Browsers can retain pre-1970 backzone history behind a current IANA
+            // link. Compare the actual clock too instead of rewriting either ID.
+            const aliasConflict = zones.some((token) => {
+              if (
+                rangeBoundary !== undefined &&
+                sourceIndex + token.index! >= rangeBoundary !==
+                  (endpoint === "end")
+              )
+                return false;
+              return explicitZones(token[0])!.some(
+                (other) =>
+                  zoneIdentity(choice.zone) === zoneIdentity(other.zone) &&
+                  !sameCivilClock(civil, choice.zone, other.zone),
+              );
             });
+            if (
+              cityConflict ||
+              aliasConflict ||
+              (isoInstant &&
+                offsetMinutes(choice.zone, isoInstant) !== isoOffset)
+            ) {
+              invalidEndpoint = true;
+              warnings.push(
+                "Conflicting timezones around one time. Keep one source timezone per time and try again.",
+              );
+              continue;
+            }
+            // "Now" denotes an instant, including during the repeated civil hour
+            // when a regional zone moves its clocks back.
+            const resolved = isoInstant
+              ? { instants: [isoInstant], nonexistent: false }
+              : exactNow
+                ? {
+                    instants: [Temporal.Instant.from(now).toString()],
+                    nonexistent: false,
+                  }
+                : civilInstants(civil, choice.zone);
+            if (resolved.nonexistent) {
+              invalidEndpoint = true;
+              warnings.push(
+                `${civil.toString().replace("T", " ")} doesn't exist in ${choice.label} because the clocks move forward. Edit the time or timezone in your message${choice.assumption?.startsWith("Source timezone assumed:") ? ", or change Source timezone in Message interpretation" : ""}.`,
+              );
+              continue;
+            }
+            if (
+              endpoint === "end" &&
+              (c.isCertain("day") ||
+                (!!endpointPrefix && c.isCertain("weekday"))) &&
+              !exactNow
+            )
+              endDateOwners.push({
+                date: civil.toPlainDate(),
+                choice,
+                referenceUsed,
+                yearAssumed:
+                  !c.isCertain("year") && usesReferenceYear(components),
+              });
+            for (let n = 0; n < resolved.instants.length; n++) {
+              const instant = resolved.instants[n];
+              const season = seasonNote(choice, instant);
+              if (endpoint !== "end") ownInstants.push(instant);
+              results.push({
+                id: `${sourceIndex}-${endpoint || "time"}-${choice.zone}-${dateOwner?.date ?? ""}-${half ?? ""}-${n}`,
+                group: `${sourceIndex}-${endpoint || "time"}`,
+                original,
+                sourceIndex,
+                endpoint: priorResults.length ? "end" : endpoint,
+                ...(r.end || priorResults.length
+                  ? {
+                      rangeId: `range-${priorResults.length ? prior.index : r.index}`,
+                    }
+                  : {}),
+                ...(hasNumericDate(c) ||
+                (!c.isCertain("day") &&
+                  (hasNumericDate(r.start) ||
+                    (r.end && hasNumericDate(r.end)) ||
+                    contextNumeric))
+                  ? {
+                      numericDate: {
+                        date: civil.toPlainDate().toString(),
+                        order: numericDateOrder(
+                          hasNumericDate(c)
+                            ? c
+                            : hasNumericDate(r.start)
+                              ? r.start
+                              : r.end && hasNumericDate(r.end)
+                                ? r.end
+                                : c,
+                          contextNumeric
+                            ? contextOrder
+                            : options.dateOrder || "mdy",
+                        ),
+                      },
+                    }
+                  : {}),
+                instant,
+                ...(exactNow || elapsed ? { exact: true } : {}),
+                sourceZone: choice.zone,
+                sourceLabel: choice.label,
+                interpretation: withReading(
+                  reading,
+                  resolved.instants.length > 1
+                    ? `${choice.interpretation ? choice.interpretation + " · " : ""}${n === 0 ? "First" : "Second"} occurrence (clocks move back)`
+                    : (choice.interpretation ??
+                        (dateOwner && contextOwners && contextOwners.length > 1
+                          ? `Date context: ${dateOwner?.choice.label}`
+                          : undefined)),
+                ),
+                assumptions: [
+                  ...assumptions.map((value) =>
+                    half !== undefined && value.startsWith("Date assumed: ")
+                      ? `Date assumed: ${civil.toPlainDate()}`
+                      : value.startsWith("Repeats ")
+                        ? value.replace(/\S+$/, `${day}`)
+                        : value,
+                  ),
+                  ...(season ? [season] : []),
+                ],
+                occurrences: 1,
+              });
+            }
           }
         }
       }
     }
+    if (repeat)
+      for (const result of results.slice(firstOwn)) quoted.set(result, repeat);
     if (zoneUnnamed) {
       results.length = firstOwn;
       ownInstants = [];
@@ -1915,6 +2375,18 @@ function convertWording(
       assumptions: [],
       occurrences: 1,
     });
+  }
+  // Quote the days that a repeating time was read with, where they touch.
+  for (const [result, { start, end }] of quoted) {
+    const last = result.sourceIndex + result.original.length;
+    const between = text.slice(
+      Math.min(last, end),
+      Math.max(result.sourceIndex, start),
+    );
+    if (between.length > 12 || /\n/.test(between)) continue;
+    const from = Math.min(result.sourceIndex, start);
+    result.original = text.slice(from, Math.max(last, end));
+    result.sourceIndex = from;
   }
   const merged = new Map<string, TimeResult>();
   for (const r of results.sort((a, b) => a.sourceIndex - b.sourceIndex)) {

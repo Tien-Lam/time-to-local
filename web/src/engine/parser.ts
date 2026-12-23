@@ -5,6 +5,7 @@ import type { Parser, Refiner } from "chrono-node";
 import type { ParsedComponents } from "chrono-node";
 import type { Temporal as TemporalTypes } from "@js-temporal/polyfill";
 import { temporal as Temporal } from "./temporal";
+import { REPEATING } from "./wording-patterns";
 import { AMBIGUOUS, FIXED, REGIONAL, cityZones } from "./zones";
 const abbreviations = Object.keys({ ...FIXED, ...AMBIGUOUS, ...REGIONAL }).join(
   "|",
@@ -284,6 +285,14 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
     adapter.shouldMergeResults = (between, from, to, context) => {
       if (!shouldMerge(between, from, to, context)) return false;
       const separator = between.trim();
+      // "Mon-Fri 9am, Sat 10am": the first clock already has its days.
+      if (
+        from.start.isOnlyTime() &&
+        new RegExp(
+          `${REPEATING}[^\\n\\d.!?]{0,40}\\n?[^\\n\\d.!?]{0,12}$`,
+        ).test(context.text.slice(Math.max(0, from.index - 54), from.index))
+      )
+        return false;
       // A clock that ends its line does not take the date heading the next one:
       // "18:00 CEST\nJuly 22 - Qualifier 2; 18:00 CEST".
       if (
@@ -371,6 +380,64 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
       }
     };
   }
+  // "2 hours after 3pm EST" counts from the written clock, in its own timezone.
+  // Chrono gives the answer on the device's clock instead.
+  const counted = parser.refiners.filter((refiner) => {
+    const candidate = refiner as unknown as Partial<DateTimeMerger>;
+    return (
+      candidate.patternBetween?.().test(" ") &&
+      !candidate.patternBetween().test(" at ") &&
+      !candidate.patternBetween().test(" to ")
+    );
+  }) as unknown as DateTimeMerger[];
+  if (counted.length !== 1 || !counted[0].mergeResults)
+    throw new Error(
+      "Chrono relative time adapter requires review after dependency upgrade",
+    );
+  const counter = Object.create(counted[0]) as DateTimeMerger;
+  parser.refiners[parser.refiners.indexOf(counted[0] as unknown as Refiner)] =
+    counter as unknown as Refiner;
+  counter.mergeResults = (between, from, to) => {
+    const result = counted[0].mergeResults(between, from, to);
+    if (
+      !to.start.isCertain("hour") ||
+      to.start.tags().has("casualReference/now") ||
+      !result.start.tags().has("result/relativeDateAndTime")
+    )
+      return result;
+    const at = (
+      part: "year" | "month" | "day" | "hour" | "minute" | "second",
+    ) => to.start.get(part) ?? 0;
+    const written = Temporal.PlainDateTime.from({
+      year: at("year"),
+      month: at("month"),
+      day: at("day"),
+      hour: at("hour"),
+      minute: at("minute"),
+      second: at("second"),
+    });
+    // Measured in mid-January, when no device changes its clocks.
+    const still = to.clone();
+    still.start.assign("year", 2001);
+    still.start.assign("month", 1);
+    still.start.assign("day", 15);
+    const after = counted[0].mergeResults(between, from, still);
+    const moved = written.add({
+      milliseconds: after.start.date().getTime() - still.start.date().getTime(),
+    });
+    const components = to.start.clone();
+    for (const part of ["hour", "minute", "second"] as const)
+      components.assign(part, moved[part]);
+    components.assign("meridiem", moved.hour < 12 ? 0 : 1);
+    if (!moved.toPlainDate().equals(written.toPlainDate())) {
+      for (const part of ["year", "month", "day"] as const)
+        components.assign(part, moved[part]);
+      components.assign("weekday", moved.dayOfWeek % 7);
+      if (!to.start.isCertain("day")) components.addTag("result/relativeDate");
+    }
+    result.start = components;
+    return result;
+  };
   // Chrono's range merger sorts endpoints by instant. Our contract preserves
   // textual clock/zone identity, and treats a lower end clock as overnight.
   // Locate the pinned English merger by its behavior, not a minified class name.
@@ -929,19 +996,28 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
         !start.isCertain("day") &&
         !end?.isCertain("day");
       let previous:
-        | { end: number; date: TemporalTypes.PlainDate; last: boolean }
+        | {
+            end: number;
+            date: TemporalTypes.PlainDate;
+            last: boolean;
+            row: boolean;
+          }
         | undefined;
       results.forEach((result, i) => {
         const { index, text, start, end } = result;
         const after = index + text.length;
         if (!bare(result)) return;
         const own = dateOf(start);
+        // A row of a schedule: "Friday: 3pm, 5pm / Monday: 3pm".
+        const row = /(?:^|\n)[^\p{L}\d\n]*$/u.test(
+          context.text.slice(Math.max(0, index - 10), index),
+        );
         const named = text
           .match(/\b(?:this|next|coming|last|past|previous)\b/i)?.[0]
           .toLowerCase();
         const last = /^(?:last|past|previous)$/.test(named ?? "");
         if (named) {
-          previous = { end: after, date: own, last };
+          previous = { end: after, date: own, last, row };
           return;
         }
         const coming = own.until(today).days > 0 ? 7 : 0;
@@ -971,7 +1047,9 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
           place = { nearest: true };
         else if (previous && !/[.!?]\s|\n[ \t]*\n/.test(gap!)) {
           const apart = (own.dayOfWeek - previous.date.dayOfWeek + 7) % 7;
-          const listed = /^[ \t]*(?:[,&/]|and\b|or\b|\n)[ \t]*$/i.test(gap!);
+          const listed =
+            (row && previous.row) ||
+            /^[ \t]*(?:[,&/]|and\b|or\b|\n)[ \t]*$/i.test(gap!);
           // After "last Friday", a Sunday is the nearest one.
           if (previous.last) place = { nearest: true };
           // Two names for one moment may run backwards over midnight.
@@ -992,6 +1070,7 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
           end: after,
           date: dateOf(start),
           last: !!previous?.last && !!place,
+          row,
         };
       });
       return results;

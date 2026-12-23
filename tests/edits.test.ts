@@ -398,3 +398,13 @@ describe("corrected readings", () => {
     expect(edited.instant).toBeUndefined();
   });
 });
+
+test("an edited hour is no longer read as am or pm", () => {
+  const results = read("8-11 EST");
+  const start = results.find(({ endpoint }) => endpoint === "start")!;
+  const edited = applyEdits(results, { [start.group]: { time: "22:00:00" } });
+  const [only, ...others] = edited.filter(({ group }) => group === start.group);
+  expect(others).toEqual([]);
+  expect(only.instant).toBe("2026-04-01T03:00:00Z");
+  expect(only.interpretation).toBeUndefined();
+});

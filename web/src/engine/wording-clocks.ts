@@ -14,6 +14,18 @@ import type { Rule } from "./wording-patterns";
 
 const zoneNext = `(?=${gap}\\(?(?:(?:${abbreviations})\\b|${offset}|(?:Pacific|Eastern|Central|Mountain)\\b(?![ \\t](?!time)[a-z])|${iana}))`;
 const clock24 = "(?:[01]\\d|2[0-3]):?[0-5]\\d";
+const ZONE_AHEAD = rule(
+  `^${gap}\\(?(?:${offset}|${iana}|(?:${abbreviations})\\b|\\w+)(?:[ \\t]time\\b)?\\)?`,
+  "i",
+);
+const NOT_CLOCKS = rule(
+  `\\b(?:${month}|weeks?|rooms?|sections?|pages?|items?|steps?|parts?|chapters?|levels?|questions?)[ \\t]{0,3}$`,
+  "i",
+);
+const SCORE = rule(
+  "\\b(?:(?<!sign[ \\t]|open[ \\t])(?:up|down|over)[ \\t]|final(?:[ \\t](?:score|was))*[ \\t:]{1,3}|(?:won|win|lead|leads|led|leading|trail|trails|trailing|lost|lose|beat|beats|defeated|finished|score|scored)\\b[^\\n.;]{0,30})$",
+  "i",
+);
 const shortMonth = "(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)";
 const uppercase = (word: string) => word === word.toUpperCase();
 const colon = (digits: string) => `${digits.slice(0, 2)}:${digits.slice(-2)}`;
@@ -33,10 +45,56 @@ function minutesOf(clock: string): number {
   );
 }
 
+const bareHour = (hour: string): string | undefined =>
+  +hour > 23
+    ? undefined
+    : +hour && +hour < 13 && !hour.startsWith("0")
+      ? `${+hour}:00:00`
+      : `${hour.padStart(2, "0")}:00`;
+/** "18-20" says which half of the day "8-11" leaves open. */
+const bareRange = (clocks: string[]) =>
+  (clocks.every((clock) => clock.length > 5)
+    ? clocks
+    : clocks.map((clock) => clock.replace(/^(\d):/, "0$1:").slice(0, 5))
+  ).join(" - ");
+/** "after 5 CT scans", "a 2-1 ET win": the letters are not a timezone. */
+const COUNTED =
+  /^[ \t]{0,2}(?:(?:win|loss|victory|defeat|draw|scan|patient|score)\b|(?!(?:is|was|this|as|us|thanks|always|unless|across|perhaps|sometimes|plus|works|starts|begins|ends|opens|closes|kicks|goes|runs|airs|lasts|means|hours|days|doors|gates|guys|folks|weekdays|weekends|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|tues|thurs|sundays)\b)[a-z]+s\b)/;
+/** Whether numbers before a timezone are a date, a score or a count of things. */
+function notHours(match: RegExpMatchArray): boolean {
+  const { from, to } = match.groups!;
+  const input = match.input!;
+  const end = match.index! + match[0].length;
+  const rest = input.slice(end, end + 60).replace(ZONE_AHEAD, "");
+  const before = input.slice(Math.max(0, match.index! - 40), match.index);
+  return (
+    // "2-1 ET" is not a shift of eleven hours.
+    (to !== undefined && ((+from < 6 && +to < +from) || SCORE.test(before))) ||
+    COUNTED.test(rest) ||
+    NOT_CLOCKS.test(before)
+  );
+}
+
 /** Characters that look like, or hide inside, the ones the parser reads. */
 export const CHARACTERS: Rule[] = [
   [/[\u200B-\u200F\u2060\uFEFF]/g, () => ""],
   [/[\u00A0\u2009\u202F\u3000]/g, () => " "],
+  // The dash of a list item is not the dash of a range.
+  [
+    /(?<keep>^[ \t]{0,6})[-–—](?=[ \t])/gm,
+    ({ index, input }) => {
+      const next = input!.indexOf("\n", index) + 1 || index!;
+      const last = input!.lastIndexOf("\n", index! - 2) + 1;
+      return [last, next].some(
+        (line) =>
+          line !== index &&
+          (line || last < index!) &&
+          /^[ \t]{0,6}[-–—][ \t]/.test(input!.slice(line, line + 8)),
+      )
+        ? "•"
+        : undefined;
+    },
+  ],
   // Full-width "１５：００（JST）".
   [
     /[\uFF01-\uFF5E]/g,
@@ -227,6 +285,53 @@ export const CLOCKS: Rule[] = [
       if (moved < 0 || moved >= 1440) return;
       return `${String(Math.floor(moved / 60)).padStart(2, "0")}:${String(moved % 60).padStart(2, "0")}`;
     },
+  ],
+  // "9pm EST in the evening" says it twice.
+  [
+    rule(
+      `(?<keep>\\d[ \\t]?[ap]\\.?m\\b\\.?(?:${gap}(?:${abbreviations})\\b)?)[ \\t]in[ \\t]the[ \\t](?:morning|afternoon|evening)\\b`,
+    ),
+    () => " ",
+  ],
+  // "8 EST to 11 EST" says one timezone twice.
+  [
+    rule(
+      `(?<![\\w:.,/$€£+-])(?<from>\\d{1,2})[ \\t]?(?<zone>${abbreviations})[ \\t]?(?<to>(?:-|–|to|until|till)[ \\t]?\\d{1,2}(?::\\d\\d)?(?:[ \\t]?[ap]\\.?m\\b\\.?)?)(?=[ \\t]?\\k<zone>\\b)`,
+      "g",
+    ),
+    ({ groups }) => `${groups!.from} ${groups!.to}`,
+  ],
+  // "8-11 EST", "at 8 EST", "18-20 CET". The seconds mark an hour that says
+  // neither am nor pm, so that both are shown. "April 8-11 EST" is a date.
+  [
+    rule(
+      `(?<![\\w:.,/$€£+-])(?:(?<keep>(?:[Ff]rom|[Bb]etween)[ \\t])?(?<from>\\d{1,2})[ \\t]?(?:-|–|to|until|till|and)[ \\t]?(?<to>\\d{1,2}))${zoneNext}`,
+      "g",
+    ),
+    (match) => {
+      const { keep, from, to } = match.groups!;
+      const between = /between/i.test(keep ?? "");
+      if (/\band\b/.test(match[0]) !== between) return;
+      if (notHours(match)) return;
+      const clocks = [from, to].map(bareHour);
+      return clocks.includes(undefined)
+        ? undefined
+        : bareRange(clocks as string[]);
+    },
+  ],
+  [
+    rule(
+      `(?<keep>\\b(?:[Aa]t|[Ff]rom|[Bb]y|[Uu]ntil|[Bb]efore|[Aa]fter|[Aa]round)[ \\t])(?<hour>\\d{1,2})${zoneNext}`,
+      "g",
+    ),
+    (match) => (notHours(match) ? undefined : bareHour(match.groups!.hour)),
+  ],
+  // "9 EST in the evening" names no city, but it does say which half.
+  [
+    rule(
+      `(?<keep>:00:00${gap}(?:${abbreviations})\\b[ \\t])in(?=[ \\t]the[ \\t](?:morning|afternoon|evening)\\b)`,
+    ),
+    () => " ",
   ],
 ];
 

@@ -397,3 +397,17 @@ test("a time after midnight in one day's list says it may be the next day", () =
     "May mean the next day",
   ]);
 });
+
+test("a repeating time says which day is shown", () => {
+  const { results } = convert("Mon-Fri 9am-5pm UTC", options);
+  expect(assumptionSummary(results[0], "en-AU")).toBe(
+    "Next of Mon-Fri: Mon, 6 Apr 2026 in UTC",
+  );
+  expect(rangePair(resultGroups(results)[0])).toBeDefined();
+});
+
+test("an hour without am or pm is a choice, not a range to copy", () => {
+  const [group] = resultGroups(convert("9-5 UTC", options).results);
+  expect(group.ambiguous).toBe(true);
+  expect(rangePair(group)).toBeUndefined();
+});

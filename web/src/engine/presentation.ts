@@ -140,10 +140,16 @@ export function assumptionSummary(result: TimeResult, locale: string): string {
   );
 }
 
+const repeated = /^Repeats (.+): next on (\d{4}-\d\d-\d\d)$/;
 function assumedSummary(
   result: TimeResult,
   locale: string,
 ): string | undefined {
+  const repeat = result.assumptions
+    .map((value) => value.match(repeated))
+    .find((match) => match);
+  if (repeat)
+    return `Next of ${repeat[1]}: ${humanDate(repeat[2], locale)} in ${result.sourceLabel}`;
   const date = result.assumptions
     .find((value) => value.startsWith("Date assumed: "))
     ?.slice(14);

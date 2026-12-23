@@ -82,7 +82,12 @@ export function ResultCard({
             {alternatives} possible interpretations
           </strong>
           <p>
-            Choose an interpretation. Confirm the sender’s timezone
+            Choose an interpretation. Confirm{" "}
+            {group.entries.some((entry) =>
+              /(?:Read as|Starting) [ap]m/.test(entry.interpretation ?? ""),
+            )
+              ? "whether the sender means am or pm"
+              : "the sender’s timezone"}
             {group.entries.some((entry) =>
               entry.interpretation?.includes("clocks move back"),
             )
