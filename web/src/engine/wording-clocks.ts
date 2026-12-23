@@ -1,0 +1,329 @@
+import { cityZones, explicitZones, offsetMinutes, validZone } from "./zones";
+import {
+  abbreviations,
+  clockEnd,
+  gap,
+  iana,
+  month,
+  offset,
+  rule,
+  weekday,
+  writtenDate,
+} from "./wording-patterns";
+import type { Rule } from "./wording-patterns";
+
+const zoneNext = `(?=${gap}\\(?(?:(?:${abbreviations})\\b|${offset}|(?:Pacific|Eastern|Central|Mountain)\\b(?![ \\t](?!time)[a-z])|${iana}))`;
+const clock24 = "(?:[01]\\d|2[0-3]):?[0-5]\\d";
+const shortMonth = "(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)";
+const uppercase = (word: string) => word === word.toUpperCase();
+const colon = (digits: string) => `${digits.slice(0, 2)}:${digits.slice(-2)}`;
+const wholeClock =
+  "(?:\\d{1,2}(?::\\d\\d)?[ \\t]?[AaPp]\\.?[Mm]\\b\\.?|\\d{1,2}:\\d\\d(?!\\d))";
+const labelStart = "(?:^|[\\n|;,•]|(?:^|[ \\t\\n])[-*])[ \\t]{0,3}";
+
+/** Minutes since midnight of "9", "9:30pm" or "21:30". */
+function minutesOf(clock: string): number {
+  const [, hour, minute = "0", half] = clock.match(
+    /(\d{1,2})(?:[:.](\d\d))?[ \t]?([ap])?/i,
+  )!;
+  return (
+    (half ? (+hour % 12) + (half.toLowerCase() === "p" ? 12 : 0) : +hour % 24) *
+      60 +
+    +minute
+  );
+}
+
+/** Characters that look like, or hide inside, the ones the parser reads. */
+export const CHARACTERS: Rule[] = [
+  [/[\u200B-\u200F\u2060\uFEFF]/g, () => ""],
+  [/[\u00A0\u2009\u202F\u3000]/g, () => " "],
+  // Full-width "１５：００（JST）".
+  [
+    /[\uFF01-\uFF5E]/g,
+    ([character]) => String.fromCharCode(character.charCodeAt(0) - 0xfee0),
+  ],
+  [
+    /(20\d\d)年[ \t]?(\d{1,2})月[ \t]?(\d{1,2})日/g,
+    ([, year, monthNumber, day]) =>
+      `${year}-${monthNumber.padStart(2, "0")}-${day.padStart(2, "0")}`,
+  ],
+];
+
+/** Shorthand for clocks and ranges: "2000-2300 EST", "15h30", "7pmEST". */
+export const CLOCKS: Rule[] = [
+  // Calendar files: "DTSTART;TZID=America/Los_Angeles:20260407T080000".
+  [
+    /\bDT(?:START|END)(?:;VALUE=DATE-TIME)?(?:;TZID=(?<zone>[\w/+-]+))?:(?<year>\d{4})(?<month>\d\d)(?<day>\d\d)T(?<hour>\d\d)(?<minute>\d\d)\d\d(?<utc>Z)?\b/g,
+    ({ groups }) => {
+      const { zone, year, month, day, hour, minute, utc } = groups!;
+      if (zone && !validZone(zone)) return;
+      return `${year}-${month}-${day} ${hour}:${minute}${utc ? " UTC" : zone ? ` ${zone}` : ""}`;
+    },
+  ],
+  // Military date-time groups: "051100Z APR 26", "09APR 1500Z".
+  [
+    rule(
+      `(?<![\\w-])(?<day>[0-3]\\d)(?<clock>(?:[01]\\d|2[0-3])[0-5]\\d)Z[ \\t]?(?<month>${shortMonth})(?:[ \\t]?(?<year>\\d{4}|\\d\\d)\\b)?`,
+      "g",
+    ),
+    ({ groups }) => {
+      const { day, clock, month: name, year } = groups!;
+      return `${+day} ${name}${year ? ` ${year.length === 2 ? `20${year}` : year}` : ""} ${colon(clock)} UTC`;
+    },
+  ],
+  [
+    rule(
+      `(?<![\\w-])(?<day>\\d{1,2})(?<month>${shortMonth})(?=[ \\t]\\d)`,
+      "g",
+    ),
+    ({ groups }) => `${groups!.day} ${groups!.month}`,
+  ],
+  // "Thu 09.04. 15:00": a full stop after both numbers is always day first.
+  // Without a weekday or a line of its own it may be a version or a section.
+  [
+    rule(
+      `(?<keep>(?:\\b${weekday}\\.?,?|(?:^|\\n)(?=[ \\t]{0,3}\\d\\d\\.\\d\\d\\.))[ \\t]{0,3})(?<day>\\d{1,2})\\.(?<month>\\d{1,2})\\.(?=[ \\t]{1,3}\\d{1,2}:\\d\\d)`,
+    ),
+    ({ groups }) => {
+      const name = shortMonth.slice(3, -1).split("|")[+groups!.month - 1];
+      const day = +groups!.day;
+      return name && day >= 1 && day <= 31 ? `${day} ${name}` : undefined;
+    },
+  ],
+  // "15h30", and "20h UTC" but not "every 8h UTC".
+  [
+    rule(
+      `(?<![\\w:.])(?<hour>[01]?\\d|2[0-3])(?:h(?<minute>[0-5]\\d)?|[ \\t]h)(?=(?:${gap}[-–—][ \\t]?(?:[01]?\\d|2[0-3])h(?:[0-5]\\d)?)?${gap}\\(?(?:${abbreviations}|${offset})\\b)`,
+      "g",
+    ),
+    (match) =>
+      /\b(?:every|in|for|after|last|past|next|within)[ \t]$/i.test(
+        match.input!.slice(Math.max(0, match.index! - 8), match.index),
+      )
+        ? undefined
+        : `${match.groups!.hour}:${match.groups!.minute ?? "00"}`,
+  ],
+  // "10:00-10:15 hrs (IST)", "1500 hrs IST". "1200 hrs" alone may be a duration.
+  [/(?<keep>\b(?:[01]\d|2[0-3]):[0-5]\d)[ \t]?(?:hrs?|hours)\b\.?/gi, () => ""],
+  [
+    rule(
+      `(?<![\\d:.,/-]|[$£€])(?<keep>\\b(?:at|from)[ \\t])?(?:(?<from>${clock24})${gap}[-–]${gap})?(?<to>${clock24})[ \\t]?hrs?\\b\\.?(?![ \\t](?:of|experience)\\b)(?<zone>${zoneNext})?`,
+    ),
+    ({ groups }) => {
+      const { keep, from, to, zone } = groups!;
+      if (keep === undefined && zone === undefined) return;
+      return `${from ? `${colon(from)} - ` : ""}${colon(to)}`;
+    },
+  ],
+  // "2000-2300 EST".
+  [
+    rule(
+      `(?<![\\d:.,/-]|[$£€])(?<from>(?:[01]\\d|2[0-3])[0-5]\\d)[ \\t]?[-–][ \\t]?(?<to>(?:[01]\\d|2[0-3])[0-5]\\d)${zoneNext}`,
+    ),
+    ({ groups }) => `${colon(groups!.from)} - ${colon(groups!.to)}`,
+  ],
+  // "0900Z-1100Z", "15:00Z", "at 1500Z". "Model 1500Z" is a product.
+  [
+    rule(
+      `(?<![\\w:.+-])(?<from>${clock24})Z?[ \\t]?[-–][ \\t]?(?<to>${clock24})Z\\b`,
+      "g",
+    ),
+    ({ groups }) => `${colon(groups!.from)} - ${colon(groups!.to)} UTC`,
+  ],
+  [
+    /(?<keep>(?:^|[\n(|,;/]|\b(?:at|from|until|to|by|and|between|after|before|on)\b|\d|\b[A-Z]{3})[ \t]{0,3})(?<![\w:.+-])(?<clock>(?:[01]\d|2[0-3])[0-5]\d)Z\b/g,
+    ({ groups }) => `${colon(groups!.clock)} UTC`,
+  ],
+  [
+    /(?<![\w:.+-])(?<clock>(?:[01]\d|2[0-3]):[0-5]\d)Z\b/g,
+    ({ groups }) => `${groups!.clock} UTC`,
+  ],
+  // "7pmEST", "20:45CET".
+  [
+    rule(
+      `(?<keep>\\b\\d{1,2}(?:(?::\\d\\d)?[ \\t]?(?:[AaPp][Mm]|[AaPp]\\.[Mm]\\.)|:\\d\\d))(?<zone>${abbreviations})\\b`,
+      "g",
+    ),
+    ({ groups }) => (groups!.zone === "Z" ? undefined : ` ${groups!.zone}`),
+  ],
+  // "8:30p EST", "7-9p ET".
+  [
+    rule(`(?<keep>\\b\\d{1,2}(?::\\d\\d)?)(?<half>[ap])\\b${zoneNext}`),
+    ({ groups }) => `${groups!.half}m`,
+  ],
+  // "20:00h CET" and "20:00 Uhr".
+  [/(?<keep>(?<![\d:.])(?:[01]\d|2[0-3]):[0-5]\d)[ \t]?(?:h|Uhr)\b/g, () => ""],
+  // "22:00pm" says the half of the day twice.
+  [/(?<keep>(?<![\d:.])(?:1[3-9]|2[0-3]):[0-5]\d)[ \t]?pm\b/gi, () => ""],
+  // "8pm-late EST", "8pm+ EST": an open end leaves the start.
+  [
+    rule(
+      `(?<keep>${wholeClock})(?:[ \\t]?[-–][ \\t]?late\\b|[ \\t](?:til|till|until)[ \\t]late\\b|\\+)${zoneNext}`,
+    ),
+    () => "",
+  ],
+  // "8pm → 10pm", "9:00 AM — 10:30 AM", "15:00～16:00". An arrow or dash can
+  // also convert ("3pm EST → 12pm PST") or move a time ("3pm → 2pm").
+  [
+    rule(
+      `(?<keep>(?<![\\d:.+\\-−])(?<from>\\d{1,2}(?:[ \\t]?[ap]\\.?m\\b\\.?|[:.]\\d\\d(?:[ \\t]?[ap]\\.?m\\b\\.?)?))(?:${gap}(?<zone>${abbreviations})\\b)?)[ \\t]{0,3}(?:[\\u2010-\\u2012\\u2014\\u2015→⇒➔~〜]|->|=>)[ \\t]{0,3}(?=(?<to>${wholeClock})(?:${gap}\\(?(?<next>${abbreviations})\\b)?|\\d{4}[-/.]\\d{1,2}[-/.]\\d)`,
+    ),
+    ({ groups }) => {
+      const { from, zone, to, next } = groups!;
+      if (zone && zone !== next) return;
+      // In "9:00 — 5:00 pm" the parser would give the start the same half.
+      if (/[ap]\.?m/i.test(to ?? "") && !/[ap]\.?m/i.test(from))
+        return minutesOf(from) % 720 < minutesOf(to) % 720 ? " - " : undefined;
+      const overnight = to && /p\.?m/i.test(from) && /a\.?m/i.test(to);
+      return !to || overnight || minutesOf(to) > minutesOf(from)
+        ? " - "
+        : undefined;
+    },
+  ],
+  // "April 27 (8 PM) to April 28 (11:59 PM) KST".
+  [
+    rule(`(?<keep>${writtenDate}[ \\t]?)\\((?<clock>${wholeClock})\\)`),
+    ({ groups }) => `${/\s$/.test(groups!.keep) ? "" : " "}${groups!.clock}`,
+  ],
+  // "9pm EST/6 PST": the bare hour names the same moment.
+  [
+    rule(
+      `(?<keep>(?<![\\d:.])(?<hour>\\d{1,2})(?::(?<minute>\\d\\d))?[ \\t]?(?<half>[ap])m[ \\t]?(?<zone>${abbreviations})[ \\t]?/[ \\t]?)(?<other>\\d{1,2})(?=[ \\t]?(?<next>${abbreviations})\\b)`,
+    ),
+    ({ groups }) => {
+      const { hour, minute, half, zone, other, next } = groups!;
+      if (!uppercase(zone) || !uppercase(next) || +other < 1 || +other > 12)
+        return;
+      const offsets = [zone, next].map((name) => {
+        const choices = explicitZones(name);
+        return choices?.length === 1
+          ? offsetMinutes(choices[0].zone, "2026-01-15T00:00:00Z")
+          : undefined;
+      });
+      if (offsets.includes(undefined)) return;
+      const start = (+hour % 12) + (half.toLowerCase() === "p" ? 12 : 0);
+      const there =
+        (((start * 60 + offsets[1]! - offsets[0]!) % 1440) + 1440) % 1440;
+      if (Math.floor(there / 60) % 12 !== +other % 12) return;
+      return `${other}${minute ? `:${minute}` : ""}${there < 720 ? "am" : "pm"}`;
+    },
+  ],
+  // "30 minutes before 18:00 CET".
+  [
+    rule(
+      `\\b(?<count>\\d{1,3})[ \\t](?:min(?:ute)?s?)[ \\t](?<way>before|after|past)[ \\t](?<hour>\\d{1,2})(?::(?<minute>\\d\\d))?(?:[ \\t]?(?<half>[ap])\\.?m\\b\\.?)?${zoneNext}`,
+    ),
+    ({ groups }) => {
+      const { count, way, hour, minute = "0", half } = groups!;
+      if (!half && !groups!.minute) return;
+      if (half ? +hour < 1 || +hour > 12 : +hour > 23) return;
+      const written =
+        (half ? (+hour % 12) + (half.toLowerCase() === "p" ? 12 : 0) : +hour) *
+          60 +
+        +minute;
+      const moved =
+        written + (way.toLowerCase() === "before" ? -count : +count);
+      // A shift across midnight would change the date as well.
+      if (moved < 0 || moved >= 1440) return;
+      return `${String(Math.floor(moved / 60)).padStart(2, "0")}:${String(moved % 60).padStart(2, "0")}`;
+    },
+  ],
+];
+
+/** Loose offsets: "UTC + 8", "UTC/GMT+8", "UTC+5h30", "UT". */
+export const OFFSETS: Rule[] = [
+  [/\bUTC\/GMT(?=[ \t]?[+-]\d)/g, () => "UTC"],
+  [
+    /(?<keep>\b(?:UTC|GMT))[ \t]\+[ \t](?=\d{1,2}[ \t]?(?:$|[\n,.;)]))/gm,
+    () => "+",
+  ],
+  [/(?<keep>\b(?:UTC|GMT)[+-]\d{1,2})h(?=[0-5]\d\b)/g, () => ":"],
+  [rule(`(?<keep>${clockEnd}${gap})UT\\b`), () => "UTC"],
+  // "JST/KST" is one offset under two names.
+  [
+    rule(
+      `(?<keep>${clockEnd}${gap}\\(?)(?<first>${abbreviations})/(?<second>${abbreviations})\\b(?!/)`,
+    ),
+    ({ groups }) => {
+      const { first, second } = groups!;
+      if (!uppercase(first + second)) return;
+      const [a, b] = [first, second].map((name) => explicitZones(name));
+      return a?.length === 1 &&
+        b?.length === 1 &&
+        /^[+-]|^UTC$/.test(a[0].zone) &&
+        /^[+-]|^UTC$/.test(b[0].zone) &&
+        offsetMinutes(a[0].zone, "2026-01-15T00:00:00Z") ===
+          offsetMinutes(b[0].zone, "2026-01-15T00:00:00Z")
+        ? first
+        : undefined;
+    },
+  ],
+];
+
+const zoneToken = `(?:${abbreviations}|${offset}|${iana})`;
+/** Labels in front of a time: "London: 4pm", "EMEA: 15:00 CEST". */
+export const LABELS: Rule[] = [
+  // The hyphen of a list item would join the time above it into a range.
+  [
+    rule(
+      `(?<keep>(?:^|\\n)[ \\t]{0,3})-(?=[ \\t]\\p{Lu}[^\\n:]{0,30}:[ \\t]{0,3}${wholeClock})`,
+      "gu",
+    ),
+    () => "•",
+  ],
+  // "New York (EDT)\t10:00am" and "Paris\tCEST\t11:30 PM".
+  [
+    rule(
+      `(?<keep>${labelStart})(?<city>\\p{Lu}[\\p{L}.' -]{1,30}?)(?:[ \\t]?\\((?<round>${abbreviations})\\)|\\t(?<cell>${abbreviations}))[ \\t]?[\\t:|–—-][ \\t]{0,3}(?=${wholeClock}(?!${gap}\\(?${zoneToken}))`,
+      "gu",
+    ),
+    ({ groups }) =>
+      cityZones(groups!.city.trim()).length
+        ? `${groups!.round ?? groups!.cell}: `
+        : undefined,
+  ],
+  // A label whose time writes its own zone adds nothing: "TIME: 3pm ET",
+  // "UK: 5:01 am UTC", "US Pacific: 9:01 pm PDT".
+  [
+    rule(
+      `(?<keep>${labelStart})(?<label>[A-Z]{2,6}|US (?:Pacific|Eastern|Central|Mountain)):[ \\t]{0,3}(?=${wholeClock}(?:${gap}(?:[-–]|to\\b)${gap}${wholeClock})?${gap}\\(?(?<zone>${zoneToken})\\b)`,
+      "g",
+    ),
+    ({ groups }) => {
+      const { label, zone } = groups!;
+      // "SAT: 3pm EST" is a day.
+      if (rule(`^${weekday}$`).test(label)) return `${label} `;
+      const own = explicitZones(label.replace(/^US /, ""));
+      if (!own?.length) return "";
+      // "EST: 3pm PST" stays a conflict.
+      const written = explicitZones(zone);
+      const seasons = (name: string) =>
+        ["2026-01-15T00:00:00Z", "2026-07-15T00:00:00Z"].map((instant) =>
+          offsetMinutes(name, instant),
+        );
+      return label.startsWith("US ") &&
+        written?.length === 1 &&
+        seasons(written[0].zone).some((minutes) =>
+          seasons(own[0].zone).includes(minutes),
+        )
+        ? ""
+        : undefined;
+    },
+  ],
+  // "London: 4pm", as an entry of its own. In "Austin: 4pm works for me" the
+  // label may be a person, and "London: 4pm - 5pm EST" writes its zone.
+  [
+    rule(
+      `(?<keep>${labelStart})(?<city>\\p{Lu}[\\p{L}.'-]*(?:[ \\t]\\p{Lu}[\\p{L}.'-]*){0,2}):[ \\t]{0,3}(?=${wholeClock}(?:${gap}(?:[-–]|to\\b)${gap}${wholeClock}(?!${gap},${gap}(?:on[ \\t])?(?:${weekday}|today\\b|tomorrow\\b|${writtenDate}))|${gap}(?:on[ \\t])?(?:${weekday}|today\\b|tomorrow\\b|${writtenDate}))?[ \\t]{0,3}(?:$|[\\n|;.]|,(?!${gap}\\d{4}\\b|${gap}(?:on[ \\t])?(?:${weekday}|today\\b|tomorrow\\b|${writtenDate})${gap},?${gap}\\(?(?:${zoneToken}|(?:Pacific|Eastern|Central|Mountain|my|your|our|local)\\b)|${gap}\\(?(?:(?:and|or|&)[ \\t])?(?:${wholeClock}|${zoneToken}|(?:Pacific|Eastern|Central|Mountain|my|your|our|local)\\b))|[-–—][ \\t]\\p{L}))`,
+      "giu",
+    ),
+    ({ groups }) => {
+      if (!groups!.city.split(/[ \t]/).every((word) => /^\p{Lu}/u.test(word)))
+        return;
+      const zones = cityZones(groups!.city);
+      return zones.length === 1 && !explicitZones(groups!.city)
+        ? `${zones[0]}: `
+        : undefined;
+    },
+  ],
+];

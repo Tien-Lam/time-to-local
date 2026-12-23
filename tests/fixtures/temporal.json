@@ -19813,5 +19813,870 @@
     "instants": ["2026-05-10T15:00:00Z", "2026-05-12T17:00:00Z"],
     "now": "2026-12-23T12:00:00Z",
     "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: London: 4pm",
+    "text": "London: 4pm",
+    "instants": ["2026-04-06T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 27 (8 PM) to April 28 (11:59 PM) KST",
+    "text": "April 27 (8 PM) to April 28 (11:59 PM) KST",
+    "instants": ["2026-04-27T11:00:00Z", "2026-04-28T14:59:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 2026.04.09 15:00 ~ 2026.04.16 14:59 KST",
+    "text": "2026.04.09 15:00 ~ 2026.04.16 14:59 KST",
+    "instants": ["2026-04-09T06:00:00Z", "2026-04-16T05:59:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 9:00 AM — 10:30 AM CET",
+    "text": "9:00 AM — 10:30 AM CET",
+    "instants": ["2026-04-06T08:00:00Z", "2026-04-06T09:30:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 15:00‑16:00 CET",
+    "text": "15:00‑16:00 CET",
+    "instants": ["2026-04-06T14:00:00Z", "2026-04-06T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 15:00～16:00 JST",
+    "text": "15:00～16:00 JST",
+    "instants": ["2026-04-06T06:00:00Z", "2026-04-06T07:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 15:00 → 16:00 CET",
+    "text": "15:00 → 16:00 CET",
+    "instants": ["2026-04-06T14:00:00Z", "2026-04-06T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 4 December 2026 at 1500 Hrs IST",
+    "text": "4 December 2026 at 1500 Hrs IST",
+    "instants": ["2026-12-04T09:30:00Z", "2026-12-04T14:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 10:00-10:15 hrs (IST)",
+    "text": "10:00-10:15 hrs (IST)",
+    "instants": [
+      "2026-04-06T04:30:00Z",
+      "2026-04-06T09:00:00Z",
+      "2026-04-06T04:45:00Z",
+      "2026-04-06T09:15:00Z"
+    ],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 15:00 hrs IST",
+    "text": "15:00 hrs IST",
+    "instants": ["2026-04-06T09:30:00Z", "2026-04-06T14:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 15h30 CET",
+    "text": "15h30 CET",
+    "instants": ["2026-04-06T14:30:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 9 April 2026, 15h30 – 17h00 CEST",
+    "text": "9 April 2026, 15h30 – 17h00 CEST",
+    "instants": ["2026-04-09T13:30:00Z", "2026-04-09T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 20h UTC",
+    "text": "20h UTC",
+    "instants": ["2026-04-06T20:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 17:00 JST/KST",
+    "text": "17:00 JST/KST",
+    "instants": ["2026-04-06T08:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 8pm SGT/HKT",
+    "text": "8pm SGT/HKT",
+    "instants": ["2026-04-06T12:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 20:45CET",
+    "text": "20:45CET",
+    "instants": ["2026-04-06T19:45:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 3pmEST",
+    "text": "3pmEST",
+    "instants": ["2026-04-06T20:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 15:00Z",
+    "text": "15:00Z",
+    "instants": ["2026-04-06T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 1500Z",
+    "text": "1500Z",
+    "instants": ["2026-04-06T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 051100Z APR 26",
+    "text": "051100Z APR 26",
+    "instants": ["2026-04-05T11:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 09APR 1500Z",
+    "text": "09APR 1500Z",
+    "instants": ["2026-04-09T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Thu 09.04. 15:00 CET",
+    "text": "Thu 09.04. 15:00 CET",
+    "instants": ["2026-04-09T14:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 3pm UTC + 8",
+    "text": "3pm UTC + 8",
+    "instants": ["2026-04-06T07:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 3pm UTC/GMT+8",
+    "text": "3pm UTC/GMT+8",
+    "instants": ["2026-04-06T07:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 3pm UTC+5h30",
+    "text": "3pm UTC+5h30",
+    "instants": ["2026-04-06T09:30:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 3pm UT",
+    "text": "3pm UT",
+    "instants": ["2026-04-06T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: １５：００ JST",
+    "text": "１５：００ JST",
+    "instants": ["2026-04-06T06:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 15:00（JST）",
+    "text": "15:00（JST）",
+    "instants": ["2026-04-06T06:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 3:00​pm EST",
+    "text": "3:00​pm EST",
+    "instants": ["2026-04-06T20:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 3:00 PM‎ EST",
+    "text": "3:00 PM‎ EST",
+    "instants": ["2026-04-06T20:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 2026年4月9日 15:00 JST",
+    "text": "2026年4月9日 15:00 JST",
+    "instants": ["2026-04-09T06:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: New York (EDT)\t10:00am, May 26, 2026 / Paris (CEST)\t4:00pm, May 26, 2026",
+    "text": "New York (EDT)\t10:00am, May 26, 2026\nParis (CEST)\t4:00pm, May 26, 2026",
+    "instants": ["2026-05-26T14:00:00Z", "2026-05-26T14:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: May 18, 2026 / Paris\tCEST\t11:30 PM",
+    "text": "May 18, 2026\nParis\tCEST\t11:30 PM",
+    "instants": ["2026-05-18T21:30:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: US Pacific: 9:01 pm PDT (Monday, May 18, 2026)",
+    "text": "US Pacific: 9:01 pm PDT (Monday, May 18, 2026)",
+    "instants": ["2026-05-19T04:01:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: May 19, 2026 / UK: 5:01 am UTC / Japan: 1:01 pm JST",
+    "text": "May 19, 2026\nUK: 5:01 am UTC\nJapan: 1:01 pm JST",
+    "instants": ["2026-05-19T05:01:00Z", "2026-05-19T04:01:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Thursday, April 9 2026 / AMER: 2:00 PM ET | EMEA: 15:00 CEST | APAC: 12:00 PM SGT",
+    "text": "Thursday, April 9 2026\nAMER: 2:00 PM ET | EMEA: 15:00 CEST | APAC: 12:00 PM SGT",
+    "instants": [
+      "2026-04-09T18:00:00Z",
+      "2026-04-09T13:00:00Z",
+      "2026-04-09T04:00:00Z"
+    ],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: TIME: 3pm ET",
+    "text": "TIME: 3pm ET",
+    "instants": ["2026-04-06T19:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: DTSTART;TZID=America/Los_Angeles:20260407T080000 / DTEND;TZID=America/Los_Angeles:20260407",
+    "text": "DTSTART;TZID=America/Los_Angeles:20260407T080000\nDTEND;TZID=America/Los_Angeles:20260407T085000",
+    "instants": ["2026-04-07T15:00:00Z", "2026-04-07T15:50:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: DTSTART:20260407T130000Z",
+    "text": "DTSTART:20260407T130000Z",
+    "instants": ["2026-04-07T13:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 0900-1800 EST",
+    "text": "0900-1800 EST",
+    "instants": ["2026-04-06T14:00:00Z", "2026-04-06T23:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 11 April 2026 20:00 – 20:59UTC",
+    "text": "11 April 2026 20:00 – 20:59UTC",
+    "instants": ["2026-04-11T20:00:00Z", "2026-04-11T20:59:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Monday 13th of April, starting at 22:00pm UTC",
+    "text": "Monday 13th of April, starting at 22:00pm UTC",
+    "instants": ["2026-04-13T22:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: NA: 8PM EST / EU: 8PM CET",
+    "text": "NA: 8PM EST\nEU: 8PM CET",
+    "instants": ["2026-12-24T01:00:00Z", "2026-12-23T19:00:00Z"],
+    "now": "2026-12-23T12:00:00Z",
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 2000-2300 EST",
+    "text": "2000-2300 EST",
+    "instants": ["2026-12-24T01:00:00Z", "2026-12-24T04:00:00Z"],
+    "now": "2026-12-23T12:00:00Z",
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 7pmEST",
+    "text": "7pmEST",
+    "instants": ["2026-12-24T00:00:00Z"],
+    "now": "2026-12-23T12:00:00Z",
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 19:00CET",
+    "text": "19:00CET",
+    "instants": ["2026-12-23T18:00:00Z"],
+    "now": "2026-12-23T12:00:00Z",
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 8pm-late EST",
+    "text": "8pm-late EST",
+    "instants": ["2026-12-24T01:00:00Z"],
+    "now": "2026-12-23T12:00:00Z",
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 8pm+ EST",
+    "text": "8pm+ EST",
+    "instants": ["2026-12-24T01:00:00Z"],
+    "now": "2026-12-23T12:00:00Z",
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 8pm → 10pm EST",
+    "text": "8pm → 10pm EST",
+    "instants": ["2026-12-24T01:00:00Z", "2026-12-24T03:00:00Z"],
+    "now": "2026-12-23T12:00:00Z",
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 8:30p EST",
+    "text": "8:30p EST",
+    "instants": ["2026-12-24T01:30:00Z"],
+    "now": "2026-12-23T12:00:00Z",
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 30 minutes before 18:00 CET",
+    "text": "30 minutes before 18:00 CET",
+    "instants": ["2026-12-23T16:30:00Z"],
+    "now": "2026-12-23T12:00:00Z",
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Boston: 4pm",
+    "text": "Boston: 4pm",
+    "instants": ["2026-04-06T20:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Mary: 4pm",
+    "text": "Mary: 4pm",
+    "instants": ["2026-04-06T10:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Florence: 4pm works",
+    "text": "Florence: 4pm works",
+    "instants": ["2026-04-06T10:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: NYC: 10am | London: 3pm | Tokyo: 11pm",
+    "text": "NYC: 10am | London: 3pm | Tokyo: 11pm",
+    "instants": [
+      "2026-04-06T14:00:00Z",
+      "2026-04-06T14:00:00Z",
+      "2026-04-06T14:00:00Z"
+    ],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Paris: 4pm UTC",
+    "text": "Paris: 4pm UTC",
+    "instants": ["2026-04-06T16:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: ABC: 3pm",
+    "text": "ABC: 3pm",
+    "instants": [],
+    "sourceZone": "Asia/Kathmandu",
+    "warning": "Unknown timezone ABC"
+  },
+  {
+    "name": "real text: ABC: 3pm UTC",
+    "text": "ABC: 3pm UTC",
+    "instants": ["2026-04-06T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: EST: 3pm PST",
+    "text": "EST: 3pm PST",
+    "instants": [],
+    "sourceZone": "Asia/Kathmandu",
+    "warning": "Conflicting timezones"
+  },
+  {
+    "name": "real text: Paid $1500-2000",
+    "text": "Paid $1500-2000",
+    "instants": [],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: takes 15h30",
+    "text": "takes 15h30",
+    "instants": [],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: every 8h UTC",
+    "text": "every 8h UTC",
+    "instants": [],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 8pm+ people",
+    "text": "8pm+ people",
+    "instants": ["2026-04-06T14:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 10 min after 3pm EST",
+    "text": "10 min after 3pm EST",
+    "instants": ["2026-04-06T20:10:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 9pm EST/7 PST",
+    "text": "9pm EST/7 PST",
+    "instants": [],
+    "sourceZone": "Asia/Kathmandu",
+    "warning": "Unknown timezone EST/7"
+  },
+  {
+    "name": "real text: 9am EST — 5pm PST",
+    "text": "9am EST — 5pm PST",
+    "instants": ["2026-04-06T14:00:00Z", "2026-04-07T01:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Doors 8pm — Show 9pm EST",
+    "text": "Doors 8pm — Show 9pm EST",
+    "instants": ["2026-04-06T14:15:00Z", "2026-04-07T02:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 3pm UTC + 8 guests",
+    "text": "3pm UTC + 8 guests",
+    "instants": [],
+    "sourceZone": "Asia/Kathmandu",
+    "warning": "Invalid timezone offset"
+  },
+  {
+    "name": "real text: 3pm CST/IST",
+    "text": "3pm CST/IST",
+    "instants": [],
+    "sourceZone": "Asia/Kathmandu",
+    "warning": "Unknown timezone CST/IST"
+  },
+  {
+    "name": "real text: 9a-5p ET",
+    "text": "9a-5p ET",
+    "instants": ["2026-04-06T13:00:00Z", "2026-04-06T21:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 10p-2a ET",
+    "text": "10p-2a ET",
+    "instants": ["2026-04-07T02:00:00Z", "2026-04-07T06:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 20:00h CET",
+    "text": "20:00h CET",
+    "instants": ["2026-04-06T19:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 20 h CET",
+    "text": "20 h CET",
+    "instants": ["2026-04-06T19:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 2026-04-06T15:00Z",
+    "text": "2026-04-06T15:00Z",
+    "instants": ["2026-04-06T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: New York: 10am-11am",
+    "text": "New York: 10am-11am",
+    "instants": ["2026-04-06T14:00:00Z", "2026-04-06T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: London: 4pm - 5pm EST",
+    "text": "London: 4pm - 5pm EST",
+    "instants": ["2026-04-06T21:00:00Z", "2026-04-06T22:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Boston: 4pm - 5pm PT",
+    "text": "Boston: 4pm - 5pm PT",
+    "instants": ["2026-04-06T23:00:00Z", "2026-04-07T00:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: London: 4pm - 5pm GMT",
+    "text": "London: 4pm - 5pm GMT",
+    "instants": ["2026-04-06T16:00:00Z", "2026-04-06T17:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Paris: 4pm London time",
+    "text": "Paris: 4pm London time",
+    "instants": ["2026-04-06T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: London: 3pm Eastern",
+    "text": "London: 3pm Eastern",
+    "instants": ["2026-04-06T19:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: London: 3pm my time",
+    "text": "London: 3pm my time",
+    "instants": ["2026-04-06T09:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Austin: 4pm works for me",
+    "text": "Austin: 4pm works for me",
+    "instants": ["2026-04-06T10:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 3pm EST → 12pm PST",
+    "text": "3pm EST → 12pm PST",
+    "instants": ["2026-04-06T20:00:00Z", "2026-04-06T20:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 15:00 UTC → 08:00 PDT",
+    "text": "15:00 UTC → 08:00 PDT",
+    "instants": ["2026-04-06T15:00:00Z", "2026-04-06T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Meeting moved 3pm EST → 2pm EST",
+    "text": "Meeting moved 3pm EST → 2pm EST",
+    "instants": ["2026-04-06T20:00:00Z", "2026-04-06T19:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 9 2026 15:00 UTC — 14:00 UTC moved",
+    "text": "April 9 2026 15:00 UTC — 14:00 UTC moved",
+    "instants": ["2026-04-09T15:00:00Z", "2026-04-09T14:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 10pm → 2am EST",
+    "text": "10pm → 2am EST",
+    "instants": ["2026-04-07T03:00:00Z", "2026-04-07T07:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 2.1. 10:00 CET Welcome / 2.2. 11:00 CET Break",
+    "text": "2.1. 10:00 CET Welcome\n2.2. 11:00 CET Break",
+    "instants": ["2026-04-06T09:00:00Z", "2026-04-06T10:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Version 1.12. 15:00 UTC release",
+    "text": "Version 1.12. 15:00 UTC release",
+    "instants": ["2026-04-06T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: See section 4.2. 15:00 UTC call",
+    "text": "See section 4.2. 15:00 UTC call",
+    "instants": ["2026-04-06T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Ubuntu 24.04. 15:00 UTC",
+    "text": "Ubuntu 24.04. 15:00 UTC",
+    "instants": ["2026-04-06T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 0900Z-1100Z",
+    "text": "0900Z-1100Z",
+    "instants": ["2026-04-06T09:00:00Z", "2026-04-06T11:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: I have 1200 hrs experience",
+    "text": "I have 1200 hrs experience",
+    "instants": [],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: The project took 1200 hrs. Demo 3pm EST April 9 2026",
+    "text": "The project took 1200 hrs. Demo 3pm EST April 9 2026",
+    "instants": ["2026-04-09T20:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Budget 1200-1500 hrs, review 3pm EST",
+    "text": "Budget 1200-1500 hrs, review 3pm EST",
+    "instants": ["2026-04-06T20:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Model 1200Z ships 3pm EST",
+    "text": "Model 1200Z ships 3pm EST",
+    "instants": ["2026-04-06T20:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 2010-2015 Eastern Conference champions play 7pm EST",
+    "text": "2010-2015 Eastern Conference champions play 7pm EST",
+    "instants": ["2026-04-07T00:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Duration 1:45h. Start 3pm EST",
+    "text": "Duration 1:45h. Start 3pm EST",
+    "instants": ["2026-04-06T20:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: London: 4pm, Paris: 5pm",
+    "text": "London: 4pm, Paris: 5pm",
+    "instants": ["2026-04-06T15:00:00Z", "2026-04-06T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: - London: 4pm / - Paris: 5pm",
+    "text": "- London: 4pm\n- Paris: 5pm",
+    "instants": ["2026-04-06T15:00:00Z", "2026-04-06T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: TIME: 3pm - 4pm ET",
+    "text": "TIME: 3pm - 4pm ET",
+    "instants": ["2026-04-06T19:00:00Z", "2026-04-06T20:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: NA: 8pm-10pm EST",
+    "text": "NA: 8pm-10pm EST",
+    "instants": ["2026-04-07T01:00:00Z", "2026-04-07T03:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: １５:００ JST",
+    "text": "１５:００ JST",
+    "instants": ["2026-04-06T06:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Dallas: 3pm / Phoenix: 4pm",
+    "text": "Dallas: 3pm\nPhoenix: 4pm",
+    "instants": ["2026-04-06T20:00:00Z", "2026-04-06T23:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 9:00 — 5:00 pm EST",
+    "text": "9:00 — 5:00 pm EST",
+    "instants": ["2026-04-06T03:15:00Z", "2026-04-06T22:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 11:00 → 1:00 pm EST",
+    "text": "11:00 → 1:00 pm EST",
+    "instants": ["2026-04-06T05:15:00Z", "2026-04-06T18:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: London: 4pm, 5pm and 6pm GMT",
+    "text": "London: 4pm, 5pm and 6pm GMT",
+    "instants": [
+      "2026-04-06T16:00:00Z",
+      "2026-04-06T17:00:00Z",
+      "2026-04-06T18:00:00Z"
+    ],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: New York: 9am, 10am EST",
+    "text": "New York: 9am, 10am EST",
+    "instants": ["2026-04-06T14:00:00Z", "2026-04-06T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: London: 4pm - 5pm, EST",
+    "text": "London: 4pm - 5pm, EST",
+    "instants": ["2026-04-06T21:00:00Z", "2026-04-06T22:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: London: 4pm, my time",
+    "text": "London: 4pm, my time",
+    "instants": ["2026-04-06T10:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: - EMEA: 4pm CEST / - AMER: 10am EDT",
+    "text": "- EMEA: 4pm CEST\n- AMER: 10am EDT",
+    "instants": ["2026-04-06T14:00:00Z", "2026-04-06T14:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: - London: 4pm / - New York: 11am",
+    "text": "- London: 4pm\n- New York: 11am",
+    "instants": ["2026-04-06T15:00:00Z", "2026-04-06T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: London: 4pm on Friday",
+    "text": "London: 4pm on Friday",
+    "instants": ["2026-04-03T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: London: 4pm tomorrow",
+    "text": "London: 4pm tomorrow",
+    "instants": ["2026-04-07T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: WHEN: 3pm to 4pm ET",
+    "text": "WHEN: 3pm to 4pm ET",
+    "instants": ["2026-04-06T19:00:00Z", "2026-04-06T20:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: from 1200 hrs experience",
+    "text": "from 1200 hrs experience",
+    "instants": [],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: London: 4pm on April 9 2026 GMT",
+    "text": "London: 4pm on April 9 2026 GMT",
+    "instants": ["2026-04-09T16:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: London: 4pm on Friday EST",
+    "text": "London: 4pm on Friday EST",
+    "instants": ["2026-04-03T21:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: London: 4pm, and 5pm GMT",
+    "text": "London: 4pm, and 5pm GMT",
+    "instants": ["2026-04-06T16:00:00Z", "2026-04-06T17:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Austin: 4pm tomorrow works for me",
+    "text": "Austin: 4pm tomorrow works for me",
+    "instants": ["2026-04-07T10:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: London: 4pm tomorrow my time",
+    "text": "London: 4pm tomorrow my time",
+    "instants": ["2026-04-07T10:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: London: 4pm - 5pm on Friday",
+    "text": "London: 4pm - 5pm on Friday",
+    "instants": ["2026-04-03T10:15:00Z", "2026-04-03T11:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: SAT: 3pm EST",
+    "text": "SAT: 3pm EST",
+    "instants": ["2026-04-04T20:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: London: 4pm - 5pm, Friday",
+    "text": "London: 4pm - 5pm, Friday",
+    "instants": ["2026-04-03T10:15:00Z", "2026-04-03T11:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: London: 4pm on May 5, 2027 EST",
+    "text": "London: 4pm on May 5, 2027 EST",
+    "instants": ["2027-05-05T21:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: London: 4pm, May 5, 2027 EST",
+    "text": "London: 4pm, May 5, 2027 EST",
+    "instants": ["2027-05-05T21:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: London: 4pm, Friday EST",
+    "text": "London: 4pm, Friday EST",
+    "instants": ["2026-04-03T21:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: London: 4pm, Friday",
+    "text": "London: 4pm, Friday",
+    "instants": ["2026-04-03T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 9, 2026 3:15:30pm in Tokyo",
+    "text": "April 9, 2026 3:15:30pm in Tokyo",
+    "instants": ["2026-04-09T06:15:30Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 9, 2026 1:22:45 pm EST",
+    "text": "April 9, 2026 1:22:45 pm EST",
+    "instants": ["2026-04-09T18:22:45Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 9, 2026 3:15:30pmEST",
+    "text": "April 9, 2026 3:15:30pmEST",
+    "instants": ["2026-04-09T20:15:30Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 9, 2026 3:15:30 pm - 4:20:15 pm EST",
+    "text": "April 9, 2026 3:15:30 pm - 4:20:15 pm EST",
+    "instants": ["2026-04-09T20:15:30Z", "2026-04-09T21:20:15Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 9, 2026 15:20:00 hrs IST",
+    "text": "April 9, 2026 15:20:00 hrs IST",
+    "instants": ["2026-04-09T09:50:00Z", "2026-04-09T14:20:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 9, 2026 3:15:30 PM (UTC+8)",
+    "text": "April 9, 2026 3:15:30 PM (UTC+8)",
+    "instants": ["2026-04-09T07:15:30Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 2026-04-09 15:00 +02:00 → 17:00 +02:00",
+    "text": "2026-04-09 15:00 +02:00 → 17:00 +02:00",
+    "instants": ["2026-04-09T13:00:00Z", "2026-04-09T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 15:00+02:00 → 17:00",
+    "text": "15:00+02:00 → 17:00",
+    "instants": ["2026-04-06T13:00:00Z", "2026-04-06T11:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 3:15 p.m.EST April 9 2026",
+    "text": "3:15 p.m.EST April 9 2026",
+    "instants": ["2026-04-09T20:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 15:00 +02:00 in Paris on Friday",
+    "text": "15:00 +02:00 in Paris on Friday",
+    "instants": ["2026-04-06T13:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 3:15:30pm EST → 12:15:30pm PST",
+    "text": "3:15:30pm EST → 12:15:30pm PST",
+    "instants": ["2026-04-06T20:15:30Z", "2026-04-06T20:15:30Z"],
+    "sourceZone": "Asia/Kathmandu"
   }
 ]

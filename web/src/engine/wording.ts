@@ -8,6 +8,7 @@ import {
   offsetMinutes,
   validZone,
 } from "./zones";
+import { CHARACTERS, CLOCKS, LABELS, OFFSETS } from "./wording-clocks";
 import { DATES, NEXT_DAY } from "./wording-dates";
 import {
   Rewriter,
@@ -284,7 +285,14 @@ const ZONES: Rule[] = [
 
 export function reword(text: string): Wording {
   const message = new Rewriter(text);
-  for (const [pattern, change] of [...ZONES, ...DATES])
+  for (const [pattern, change] of [
+    ...CHARACTERS,
+    ...CLOCKS,
+    ...OFFSETS,
+    ...ZONES,
+    ...LABELS,
+    ...DATES,
+  ])
     message.replace(pattern, change);
   message.mark(NEXT_DAY);
   return message;
