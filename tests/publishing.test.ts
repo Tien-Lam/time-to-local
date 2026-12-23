@@ -26,6 +26,7 @@ test("publication reuse requires a trusted complete PR verification and exact tr
       "Run bun run format:check",
       "Unit tests and production build",
       "Verify the standalone conversion corpus audit",
+      "Verify the browser suite is not empty",
       "Upload the root build for browser verification",
       "Verify repository-subpath deployment",
     ]),

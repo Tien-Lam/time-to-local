@@ -88,6 +88,9 @@ jobs:
         run: |
           bun run corpus:audit
           diff -u "$RUNNER_TEMP/chronoshift-corpus-audit.json" docs/planning/corpus-audit.json
+      # Playwright accepts an empty suite when --shard is set, so reject it here.
+      - name: Verify the browser suite is not empty
+        run: bunx --bun playwright test --list
       # Every browser shard and the publication use these exact files.
       - name: Upload the root build for browser verification
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
@@ -194,9 +197,14 @@ jobs:
       (github.event.label.name == 'ci-run' || github.event.label.name == 'ci-timing')))
       && 'web' || 'web-deferred' }}
     needs: [build, browser]
-    # A skipped job counts as passing, so run and fail when a dependency fails
-    # or is cancelled. Only a deferred event skips the build.
-    if: always() && needs.build.result != 'skipped'
+    # A skipped job counts as passing, so run and fail when a dependency fails,
+    # is cancelled or is skipped. Only a deferred event may skip this job.
+    if: >-
+      always() && (
+      github.event_name != 'pull_request' ||
+      (github.event.action != 'labeled' && !github.event.pull_request.draft) ||
+      (github.event.action == 'labeled' &&
+      (github.event.label.name == 'ci-run' || github.event.label.name == 'ci-timing')))
     runs-on: ubuntu-slim
     timeout-minutes: 5
     env:
