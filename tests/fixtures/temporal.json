@@ -23230,5 +23230,47 @@
     "text": "Weekdays 9am ET April 9 only",
     "instants": ["2026-04-09T13:00:00Z"],
     "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Daily at 9am ET, April 13-17, no registration required",
+    "text": "Daily at 9am ET, April 13-17, no registration required",
+    "instants": ["2026-04-13T13:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Daily at 9am ET, April 13-17 (no class April 15)",
+    "text": "Daily at 9am ET, April 13-17 (no class April 15)",
+    "instants": ["2026-04-13T13:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Tuesdays at 8pm ET, April 14 - 28, except April 21",
+    "text": "Tuesdays at 8pm ET, April 14 - 28, except April 21",
+    "instants": ["2026-04-15T00:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Tuesdays at 8pm ET, April 14-28 with 20% off",
+    "text": "Tuesdays at 8pm ET, April 14-28 with 20% off",
+    "instants": ["2026-04-15T00:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Tuesdays at 8pm ET, April 14 kick-off",
+    "text": "Tuesdays at 8pm ET, April 14 kick-off",
+    "instants": ["2026-04-15T00:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Mon-Fri 9am ET, April 9 no class",
+    "text": "Mon-Fri 9am ET, April 9 no class",
+    "instants": ["2026-04-06T13:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Weekdays 9am-5pm ET (April 17 early close)",
+    "text": "Weekdays 9am-5pm ET (April 17 early close)",
+    "instants": ["2026-04-06T13:00:00Z", "2026-04-06T21:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
   }
 ]

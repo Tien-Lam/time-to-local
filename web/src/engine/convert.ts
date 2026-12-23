@@ -217,6 +217,19 @@ const UNTIL = /\d[ \t]?[ap]\.?m\b|\bnoon|midnight|\b(?:1[3-9]|2[0-3]):[0-5]\d/i;
 /** A part of the day with only a comma or a date between it and the clock. */
 const HALF_BEFORE_DATE =
   /\b(?:morning|breakfast|afternoon|evening|tonight|night|dinner)[ \t]?,(?:[ \t,]{1,3}(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?|\d{1,2}(?:st|nd|rd|th)?|\d{4}|of|at|from|between|around|by)){0,7}[ \t,]*$/i;
+// Words straight after a date that take it out of a series. In "April 13-17,
+// no class April 15" they are about another date.
+const dayOff = (words: string) =>
+  new RegExp(
+    `^[ \\t]{0,3}[-–—:,(=]{0,2}[ \\t]{0,3}(?:(?:is|are|was|be|will|has|been|we|we're|an?|the|office|early)[ \\t]{1,2}){0,3}(?:${words})\\b(?!-|[ \\t]{1,2}(?:on[ \\t]|the[ \\t]){0,2}(?:\\d|(?:mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\b))`,
+    "i",
+  );
+const OFF =
+  "close[sd]?|closing|cancell?ed|off|(?:[a-z]{3,12}[ \\t])?holiday|break";
+const RANGE_OFF = dayOff(OFF);
+const DAY_OFF = dayOff(
+  `${OFF}|no[ \\t](?:class(?:es)?|meetings?|calls?|sessions?|shows?|games?|streams?|raids?|stand-?ups?|lessons?|practice|events?)|not[ \\t][a-z]+|none|skip(?:ped|ping)?|exclud(?:ed|ing)|except(?:ed)?|moved|postponed|rescheduled|deadline|due|unavailable|away|out`,
+);
 const withReading = (reading: string | undefined, other: string | undefined) =>
   [other, reading].filter(Boolean).join(" · ") || undefined;
 function referenceAssumption(now: string, zone: string): string {
@@ -989,10 +1002,9 @@ function convertWording(
           /^[ \t)]*[,(–:-]?[ \t]*((?:starting|starts|beginning|from|effective|commencing)[ \t]{1,2}(?:on[ \t])?)?$/i,
         );
       // "Daily 9am ET (April 13 cancelled)" does not start on that day.
-      const excepted =
-        /^[^\n.;!?]{0,60}?\b(?:closed|closing|cancell?ed|off|holiday|no|not|none|skip(?:ped|ping)?|exclud(?:ed|ing)|except(?:ed)?|moved|postponed|rescheduled|deadline|due|break|unavailable|away|out)\b/i.test(
-          text.slice(next.index + next.text.length),
-        );
+      const excepted = (next.end ? RANGE_OFF : DAY_OFF).test(
+        text.slice(next.index + next.text.trimEnd().length),
+      );
       const date = componentDate(next.start);
       // "Starting March 2", read in April, has started: it is not next March.
       const passed =
