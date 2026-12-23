@@ -23,10 +23,7 @@ for (const design of ["command", "aqua"] as const)
         async () => (await navigator.serviceWorker.getRegistration())!.scope,
       ),
     ).toBe(`${baseURL}/ChronoShift/`);
-    await page.getByLabel("Appearance", { exact: true }).click();
-    await choose(page, "Design", design);
-    await choose(page, "Theme", "light");
-    await page.getByLabel("Appearance", { exact: true }).click();
+    await choose(page, "Appearance", `${design}-light`);
     await page.close();
     await context.setOffline(true);
     const reopened = await context.newPage();

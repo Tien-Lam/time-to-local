@@ -222,8 +222,7 @@ test("close and reopen offline, then convert previously unseen input", async ({
   origin,
 }) => {
   await ready(page);
-  await page.getByLabel("Appearance", { exact: true }).click();
-  await choose(page, "Theme", "light");
+  await choose(page, "Appearance", "command-light");
   await page.close();
   await disconnect(context, origin);
   const reopened = await context.newPage();
@@ -247,8 +246,7 @@ test("preferences persist, input does not; denied storage still converts", async
   await enterZone(page, "Asia/Tokyo");
   await convert(page);
   const result = await page.locator(".hero-time").innerText();
-  await page.getByLabel("Appearance", { exact: true }).click();
-  await choose(page, "Theme", "light");
+  await choose(page, "Appearance", "command-light");
   await expect(page.locator(".hero-time")).toHaveText(result);
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-design", "command");
@@ -294,9 +292,7 @@ test("readable at 320px, dark mode, with no serious accessibility violations", a
   await convert(page, "July 15, 2026 3pm CST");
   await page.setViewportSize({ width: 320, height: 740 });
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
-  await page.getByLabel("Appearance", { exact: true }).click();
-  await choose(page, "Theme", "system");
-  await page.getByLabel("Appearance", { exact: true }).click();
+  await choose(page, "Appearance", "command-system");
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -329,8 +325,6 @@ test("readable at 320px, dark mode, with no serious accessibility violations", a
           .analyze()
       ).violations,
     ).toEqual([]);
-    await page.getByLabel("Appearance", { exact: true }).click();
-
     await page.emulateMedia({ colorScheme: "light" });
     expect(
       (

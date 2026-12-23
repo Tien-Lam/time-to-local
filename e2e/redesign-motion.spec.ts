@@ -61,7 +61,7 @@ for (const theme of ["dark", "light"] as const) {
         }),
       );
     }, theme);
-    const anchors = ["#message", "#target-zone", ".appearance summary"];
+    const anchors = ["#message", "#target-zone", ".appearance button"];
     await installMotionProbe(page, [
       ...anchors,
       ".input-panel",
@@ -445,8 +445,7 @@ test("first System selection resolves the OS palette without explicit theme feed
   await input.fill("April 9, 2026 3pm UTC");
   await expect(page.locator(".hero-time")).toHaveText(/3:00 pm/i);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await page.getByLabel("Appearance", { exact: true }).click();
-  const theme = choiceTrigger(page, "Theme");
+  const theme = choiceTrigger(page, "Appearance");
   await theme.click();
   await beginMotionProbe(page, [
     "#message",
@@ -492,7 +491,7 @@ test("first System selection resolves the OS palette without explicit theme feed
     // lifecycle directly instead of depending on a document click listener.
     requestAnimationFrame(sample);
   });
-  await page.locator('[role="option"][data-value="system"]').click();
+  await page.locator('[role="option"][data-value="command-system"]').click();
   // Capture before any live OS change or settling assertion can conceal the
   // first-selection marker and its finite 200ms decorative feedback.
   const immediate = await page.evaluate(() => ({
@@ -579,16 +578,14 @@ test("explicit theme transitions preserve draft and results; live system resolut
   const input = page.getByLabel("Message with a date or time");
   await input.fill("April 9, 2026 3pm UTC");
   await expect(page.locator(".hero-time")).toHaveText(/3:00 pm/i);
-  await page.getByLabel("Appearance", { exact: true }).click();
-  const theme = choiceTrigger(page, "Theme");
+  const theme = choiceTrigger(page, "Appearance");
   await theme.click();
   await beginMotionProbe(page, [
-    ".appearance summary",
-    "#theme",
+    ".appearance button",
     "#message",
     ".result .copy-button",
   ]);
-  await page.locator('[role="option"][data-value="light"]').click();
+  await page.locator('[role="option"][data-value="command-light"]').click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await expect(page.locator("html")).toHaveAttribute(
     "data-theme-changing",
@@ -599,8 +596,7 @@ test("explicit theme transitions preserve draft and results; live system resolut
   await expect(page.locator(".hero-time")).toHaveText(/3:00 pm/i);
   const record = await finishMotionProbe(page, info, "explicit-theme-frames");
   expectStationary(record, [
-    ".appearance summary",
-    "#theme",
+    ".appearance button",
     "#message",
     ".result .copy-button",
   ]);
@@ -618,7 +614,7 @@ test("explicit theme transitions preserve draft and results; live system resolut
   ).toEqual([]);
   await expect(page.locator("html")).not.toHaveAttribute("data-theme-changing");
   await theme.click();
-  await page.locator('[role="option"][data-value="system"]').click();
+  await page.locator('[role="option"][data-value="command-system"]').click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.emulateMedia({ colorScheme: "light" });
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
@@ -851,35 +847,23 @@ test("IME, clear and a superseded clipboard completion cannot revive stale resul
   ).toEqual([]);
 });
 
-test("immediate Escape closes a child menu and then its retained Appearance parent", async ({
+test("immediate Escape closes the Appearance menu and restores its trigger", async ({
   page,
 }, info) => {
   await installMotionProbe(page);
   await page.goto("/");
-  const appearance = page.getByLabel("Appearance", { exact: true });
-  await appearance.click();
-  const theme = choiceTrigger(page, "Theme");
-  await theme.focus();
-  await theme.press("ArrowDown");
+  const appearance = choiceTrigger(page, "Appearance");
+  await appearance.focus();
+  await appearance.press("ArrowDown");
   await expect(page.getByRole("listbox")).toBeVisible();
-  await beginMotionProbe(page, [
-    ".appearance summary",
-    ".appearance-fields",
-    ".choice-popover",
-  ]);
-  // Exiting child content is retained for presentation. It must not consume
-  // the next Escape intended for the parent, and this action does not settle it.
+  await beginMotionProbe(page, [".appearance button", ".choice-popover"]);
   await page.keyboard.press("Escape");
-  await page.keyboard.press("Escape");
-  const requested = await page
-    .locator(".appearance")
-    .getAttribute("data-expanded");
+  const requested = await appearance.getAttribute("aria-expanded");
   const record = await finishMotionProbe(page, info, "nested-escape-frames");
   expect(requested).toBe("false");
   await expect(appearance).toBeFocused();
-  await expect(page.locator(".appearance-fields")).toHaveAttribute("inert", "");
   await expect(page.getByRole("option")).toHaveCount(0);
-  expectStationary(record, [".appearance summary"]);
+  expectStationary(record, [".appearance button"]);
 });
 
 test("an entering zone menu follows an immediate viewport resize and still accepts keyboard selection", async ({
@@ -1202,7 +1186,7 @@ test("explicit and live System themes preserve contrast in actual semantic text 
     ".result-date",
     ".source-label",
     ".result .copy-button",
-    ".appearance summary",
+    ".appearance button",
   ];
   const check = (record: Awaited<ReturnType<typeof finishMotionProbe>>) => {
     for (const element of record.frames.flatMap((frame) => frame.elements)) {
@@ -1213,12 +1197,13 @@ test("explicit and live System themes preserve contrast in actual semantic text 
       ).toBeGreaterThanOrEqual(minimum);
     }
   };
-  await page.getByLabel("Appearance", { exact: true }).click();
-  const theme = choiceTrigger(page, "Theme");
+  const theme = choiceTrigger(page, "Appearance");
   for (const value of ["light", "dark", "system"]) {
     await theme.click();
     await beginMotionProbe(page, selectors);
-    await page.locator(`[role="option"][data-value="${value}"]`).click();
+    await page
+      .locator(`[role="option"][data-value="command-${value}"]`)
+      .click();
     check(
       await finishMotionProbe(page, info, `semantic-theme-${value}-frames`),
     );

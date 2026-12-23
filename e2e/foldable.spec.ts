@@ -35,9 +35,7 @@ test("input and results avoid a vertical hinge and survive folding", async ({
   expect(input!.x + input!.width).toBeLessThanOrEqual(400);
   expect(result!.x).toBeGreaterThanOrEqual(424);
   expect(result!.x + result!.width).toBeLessThanOrEqual(824);
-  await page.getByLabel("Appearance", { exact: true }).click();
-  await choose(page, "Theme", "light");
-  await page.getByLabel("Appearance", { exact: true }).click();
+  await choose(page, "Appearance", "command-light");
   expect(
     (await page.locator(".input-panel").boundingBox())!.x +
       (await page.locator(".input-panel").boundingBox())!.width,

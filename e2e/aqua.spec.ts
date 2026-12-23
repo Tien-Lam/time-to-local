@@ -59,10 +59,7 @@ for (const theme of ["light", "dark"] as const) {
     page,
   }, info) => {
     await page.goto("/");
-    await page.getByLabel("Appearance", { exact: true }).click();
-    await choose(page, "Design", "aqua");
-    await choose(page, "Theme", theme);
-    await page.getByLabel("Appearance", { exact: true }).click();
+    await choose(page, "Appearance", `aqua-${theme}`);
     await page.getByLabel("Convert to", { exact: true }).fill("Tokyo");
     const option = page.locator(
       '.choice-popover [role="option"][data-value="Asia/Tokyo"]',
@@ -90,10 +87,7 @@ for (const theme of ["light", "dark"] as const) {
     page,
   }) => {
     await page.goto("/");
-    await page.getByLabel("Appearance", { exact: true }).click();
-    await choose(page, "Design", "aqua");
-    await choose(page, "Theme", theme);
-    await page.getByLabel("Appearance", { exact: true }).click();
+    await choose(page, "Appearance", `aqua-${theme}`);
     await page
       .getByRole("button", { name: "Support diagnostics", exact: true })
       .click();
@@ -158,10 +152,7 @@ test("Aqua Light option descriptions remain readable through native touch", asyn
   try {
     const page = await context.newPage();
     await page.goto("/");
-    await page.getByLabel("Appearance", { exact: true }).click();
-    await choose(page, "Design", "aqua");
-    await choose(page, "Theme", "light");
-    await page.getByLabel("Appearance", { exact: true }).click();
+    await choose(page, "Appearance", "aqua-light");
     await page.getByLabel("Convert to", { exact: true }).fill("Tokyo");
     const option = page.locator(
       '.choice-popover [role="option"][data-value="Asia/Tokyo"]',
@@ -217,16 +208,14 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.locator(".hero-time")).toHaveText("15:42:18.123");
     await expect(page.locator(".result-date")).toHaveText(/10 Apr(?:il)? 2026/);
     const result = (await page.locator(".result-group").textContent())!;
-    await page.getByLabel("Appearance", { exact: true }).click();
-    await choose(page, "Theme", theme);
-    await choose(page, "Design", "aqua");
+    await choose(page, "Appearance", `command-${theme}`);
+    await choose(page, "Appearance", `aqua-${theme}`);
     await expect(page.locator("html")).toHaveAttribute("data-design", "aqua");
     await expect(page.locator(".result-group")).toHaveText(result);
-    await expect(choiceTrigger(page, "Design")).toBeFocused();
-    await choose(page, "Design", "command");
+    await expect(choiceTrigger(page, "Appearance")).toBeFocused();
+    await choose(page, "Appearance", `command-${theme}`);
     await expect(page.locator(".result-group")).toHaveText(result);
-    await choose(page, "Design", "aqua");
-    await page.getByLabel("Appearance", { exact: true }).click();
+    await choose(page, "Appearance", `aqua-${theme}`);
     for (const width of [280, 390, 960]) {
       await page.setViewportSize({ width, height: 960 });
       await expect(page.getByLabel("Message with a date or time")).toHaveValue(
@@ -261,13 +250,11 @@ for (const theme of ["light", "dark"] as const) {
       await expect(popup).toHaveCount(0);
     }
     await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "light" });
-    await page.getByLabel("Appearance", { exact: true }).click();
-    await choose(page, "Theme", "system");
+    await choose(page, "Appearance", "aqua-system");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
     await page.emulateMedia({ colorScheme: "dark" });
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await expect(page.locator(".result-group")).toHaveText(result);
-    await page.getByLabel("Appearance", { exact: true }).click();
     await page
       .getByRole("button", { name: "Reset preferences", exact: true })
       .click();
@@ -290,10 +277,7 @@ test("Aqua persists through offline reopen without persisting the draft", async 
   await page.goto("/");
   await expect(page.locator('main[data-offline-ready="true"]')).toBeVisible();
   await enterZone(page, "UTC");
-  await page.getByLabel("Appearance", { exact: true }).click();
-  await choose(page, "Design", "aqua");
-  await choose(page, "Theme", "light");
-  await page.getByLabel("Appearance", { exact: true }).click();
+  await choose(page, "Appearance", "aqua-light");
   await page
     .getByLabel("Message with a date or time")
     .fill("April 9, 2026 3pm in Tokyo");
@@ -338,10 +322,8 @@ test("denied storage keeps Aqua usable for the session", async ({ page }) => {
     }),
   );
   await page.goto("/");
-  await page.getByLabel("Appearance", { exact: true }).click();
-  await choose(page, "Design", "aqua");
+  await choose(page, "Appearance", "aqua-dark");
   await expect(page.locator("html")).toHaveAttribute("data-design", "aqua");
-  await page.getByLabel("Appearance", { exact: true }).click();
   await enterZone(page, "UTC");
   await page
     .getByLabel("Message with a date or time")
@@ -355,9 +337,7 @@ test("denied storage keeps Aqua usable for the session", async ({ page }) => {
 test("Aqua forced colours retain pressed Copy contrast", async ({ page }) => {
   await page.emulateMedia({ forcedColors: "active" });
   await page.goto("/");
-  await page.getByLabel("Appearance", { exact: true }).click();
-  await choose(page, "Design", "aqua");
-  await page.getByLabel("Appearance", { exact: true }).click();
+  await choose(page, "Appearance", "aqua-dark");
   await enterZone(page, "UTC");
   await page
     .getByLabel("Message with a date or time")
@@ -413,10 +393,7 @@ for (const theme of ["light", "dark"] as const) {
     // Multiple viewport and rendering checks need their own overall budget.
     test.setTimeout(60_000);
     await page.goto("/");
-    await page.getByLabel("Appearance", { exact: true }).click();
-    await choose(page, "Design", "aqua");
-    await choose(page, "Theme", theme);
-    await page.getByLabel("Appearance", { exact: true }).click();
+    await choose(page, "Appearance", `aqua-${theme}`);
     await enterZone(page, "UTC");
     await page
       .getByLabel("Message with a date or time")

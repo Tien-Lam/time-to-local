@@ -18,6 +18,7 @@ import { ResultCard } from "./components/Results";
 import { resolveCity, validZone, zoneName } from "./engine/zones";
 import {
   DEFAULTS,
+  type Preferences,
   deviceTimezone,
   loadPreferences,
   resetPreferences,
@@ -36,7 +37,11 @@ import {
   detailedLogsEnabled,
   setDetailedLogs,
 } from "./platform/diagnostics";
-import { ChoiceSelect, ZoneChoice } from "./components/Choices";
+import {
+  AppearanceChoice,
+  ChoiceSelect,
+  ZoneChoice,
+} from "./components/Choices";
 import { DeferredDateChoice } from "./components/DeferredDateChoice";
 import { ActionButton } from "./components/ui/ActionButton";
 import { ControlIcon } from "./components/ui/ControlIcon";
@@ -47,7 +52,6 @@ import { About, GITHUB_URL } from "./components/About";
 import { ConverterGuide, ConverterIntro } from "./components/ConverterGuide";
 import { SITE_TITLE } from "./site";
 import { PopoverVisibilityContext } from "./components/ResizeSafePopover";
-import { useRetainedOpen } from "./components/useRetainedOpen";
 import { useTouchFeedback } from "./components/useTouchFeedback";
 
 const examples = [
@@ -142,8 +146,6 @@ export default function App({
   }, [optionsOpen]);
   const correctionFocus = useRef(false);
   const interpretationIntent = useRef(0);
-  const [appearanceOpen, setAppearanceOpen] = useState(false);
-  const appearanceRetained = useRetainedOpen(appearanceOpen, 120);
   const [copyState, setCopyState] = useState<{
     id: string;
     state: "success" | "failure";
@@ -152,7 +154,6 @@ export default function App({
   const themeReset = useRef<ReturnType<typeof setTimeout>>(undefined);
   const committedGroups = useRef(new Set<string>());
   const [newGroups, setNewGroups] = useState(new Set<string>());
-  const appearance = useRef<HTMLDetailsElement>(null);
   const themeResolutionFrame = useRef<number>(undefined);
   const worker = useRef<Worker | null>(null),
     request = useRef(0);
@@ -180,10 +181,7 @@ export default function App({
   };
 
   useEffect(() => {
-    const navigate = () => {
-      setAboutOpen(location.hash === "#about");
-      setAppearanceOpen(false);
-    };
+    const navigate = () => setAboutOpen(location.hash === "#about");
     window.addEventListener("hashchange", navigate);
     return () => window.removeEventListener("hashchange", navigate);
   }, []);
@@ -326,36 +324,7 @@ export default function App({
   }, [initializing, prefs.theme, prefs.design]);
 
   useEffect(() => {
-    const dismiss = (event: PointerEvent) => {
-      const target = event.target;
-      if (
-        target instanceof Element &&
-        !appearance.current?.contains(target) &&
-        !target.closest(".choice-popover")
-      ) {
-        setAppearanceOpen(false);
-      }
-    };
-    const escape = (event: KeyboardEvent) => {
-      if (
-        event.key !== "Escape" ||
-        document.querySelector(
-          ".choice-popover:not([data-exiting]):not([inert])",
-        )
-      )
-        return;
-      if (appearance.current?.dataset.expanded === "true") {
-        event.preventDefault();
-        event.stopPropagation();
-        setAppearanceOpen(false);
-        appearance.current.querySelector("summary")?.focus();
-      }
-    };
-    document.addEventListener("pointerdown", dismiss);
-    document.addEventListener("keydown", escape, true);
     return () => {
-      document.removeEventListener("pointerdown", dismiss);
-      document.removeEventListener("keydown", escape, true);
       clearTimeout(copyReset.current);
       clearTimeout(themeReset.current);
       delete document.documentElement.dataset.themeChanging;
@@ -428,10 +397,14 @@ export default function App({
     setOptionsOpen(true);
   }
 
-  function changeTheme(theme: "dark" | "light" | "system") {
-    if (theme === prefs.theme) return;
+  function changeAppearance({
+    design,
+    theme,
+  }: Pick<Preferences, "design" | "theme">) {
+    if (design === prefs.design && theme === prefs.theme) return;
     clearTimeout(themeReset.current);
-    if (theme === "system") {
+    // Only an explicit Light/Dark change within a design animates.
+    if (design !== prefs.design || theme === "system") {
       delete document.documentElement.dataset.themeChanging;
       themeReset.current = undefined;
     } else {
@@ -440,7 +413,7 @@ export default function App({
         delete document.documentElement.dataset.themeChanging;
       }, 200);
     }
-    setPrefs({ ...prefs, theme });
+    setPrefs({ ...prefs, design, theme });
   }
 
   function edit(value: string) {
@@ -775,75 +748,13 @@ export default function App({
           Time to Local
         </a>
         <div className="header-tools">
-          <details
-            className="appearance"
-            inert={initializing}
-            ref={appearance}
-            open={appearanceRetained}
-            data-expanded={appearanceOpen}
-          >
-            <summary
-              aria-label="Appearance"
-              aria-expanded={appearanceOpen}
-              onClick={(event) => {
-                event.preventDefault();
-                setAppearanceOpen(!appearanceOpen);
-              }}
-            >
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                aria-hidden="true"
-              >
-                <circle cx="12" cy="12" r="8" />
-                <path
-                  d="M12 4a8 8 0 0 0 0 16Z"
-                  fill="currentColor"
-                  stroke="none"
-                />
-              </svg>
-              <span className="appearance-label">Appearance</span>
-            </summary>
-            <div
-              className="appearance-fields"
-              inert={!appearanceOpen}
-              aria-hidden={!appearanceOpen}
-            >
-              <label htmlFor="design">Design</label>
-              <ChoiceSelect
-                id="design"
-                label="Design"
-                value={prefs.design}
-                onChange={(design) => {
-                  clearTimeout(themeReset.current);
-                  delete document.documentElement.dataset.themeChanging;
-                  setPrefs({ ...prefs, design: design as "command" | "aqua" });
-                }}
-                options={[
-                  { id: "command", label: "Original" },
-                  { id: "aqua", label: "Aqua" },
-                ]}
-              />
-              <label htmlFor="theme">Theme</label>
-              <ChoiceSelect
-                id="theme"
-                label="Theme"
-                value={prefs.theme}
-                onChange={(theme) =>
-                  changeTheme(theme as "dark" | "light" | "system")
-                }
-                options={[
-                  { id: "dark", label: "Dark" },
-                  { id: "light", label: "Light" },
-                  { id: "system", label: "System" },
-                ]}
-              />
-            </div>
-          </details>
+          <div className="appearance" inert={initializing}>
+            <AppearanceChoice
+              design={prefs.design}
+              theme={prefs.theme}
+              onChange={changeAppearance}
+            />
+          </div>
         </div>
       </header>
       {aboutOpen && (

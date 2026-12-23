@@ -221,7 +221,7 @@
 :root[data-design="aqua"]
   :is(
     button.choice-trigger,
-    .appearance summary,
+    .appearance button,
     .action-outline,
     .example-button,
     .calendar-clear-choice
@@ -234,7 +234,7 @@
     inset 0 -1px 1px var(--aqua-inset),
     0 1px 2px var(--aqua-inset);
 }
-:root[data-design="aqua"] .appearance summary,
+:root[data-design="aqua"] .appearance button,
 :root[data-design="aqua"] .action-outline,
 :root[data-design="aqua"] .example-button,
 :root[data-design="aqua"] .calendar-clear-choice {
@@ -301,7 +301,7 @@
 :root[data-design="aqua"]
   :is(
     .copy-button,
-    .appearance summary,
+    .appearance button,
     .action-outline,
     .example-button,
     .calendar-clear-choice,
@@ -313,7 +313,7 @@
 :root[data-design="aqua"]
   :is(
     .copy-button,
-    .appearance summary,
+    .appearance button,
     .action-outline,
     .example-button,
     .calendar-clear-choice,
@@ -337,8 +337,7 @@
   color: var(--accent);
   border-radius: 999px;
 }
-:root[data-design="aqua"] .choice-popover,
-:root[data-design="aqua"] .appearance-fields {
+:root[data-design="aqua"] .choice-popover {
   background: var(--aqua-pinstripe), var(--aqua-menu);
   border-color: var(--control-border);
   border-radius: 6px;
@@ -348,9 +347,6 @@
     0 1px 3px var(--aqua-inset);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-}
-:root[data-design="aqua"] .appearance-fields label:not(:first-child) {
-  margin-top: 16px;
 }
 :root[data-design="aqua"] .choice-item {
   border-radius: 4px;
@@ -474,7 +470,7 @@
     :is(
       .choice-trigger,
       .choice-toggle,
-      .appearance summary,
+      .appearance button,
       .action-outline,
       .example-button,
       .calendar-navigation,
@@ -536,7 +532,7 @@
 :root[data-design="aqua"]
   :is(
     .copy-button,
-    .appearance summary,
+    .appearance button,
     .action-outline,
     .example-button,
     .calendar-clear-choice,
@@ -574,7 +570,6 @@
       .input-panel,
       .result-panel,
       .choice-popover,
-      .appearance-fields,
       .about-page,
       .import-choice,
       .update-banner,
@@ -596,7 +591,7 @@
   :root[data-design="aqua"]
     :is(
       .copy-button,
-      .appearance summary,
+      .appearance button,
       .action-outline,
       .example-button,
       .calendar-clear-choice,

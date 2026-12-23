@@ -183,11 +183,10 @@ a:focus-visible {
   font-size: var(--text-small);
   z-index: 2;
 }
-.appearance summary {
+.appearance button {
   width: max-content;
   min-width: 124px;
   cursor: pointer;
-  list-style: none;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -199,27 +198,9 @@ a:focus-visible {
   background: transparent;
 }
 @media (hover: hover) {
-  .appearance summary:hover {
+  .appearance button:hover {
     background: var(--soft);
   }
-}
-.appearance summary::-webkit-details-marker {
-  display: none;
-}
-.appearance-fields {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 8px);
-  width: min(220px, calc(100vw - 32px));
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-  box-shadow: 0 8px 24px var(--shadow);
-  transition: opacity 120ms ease;
-}
-.appearance-fields label {
-  margin-top: 0;
 }
 main {
   max-width: 1240px;
@@ -427,6 +408,9 @@ select {
   display: flex;
   flex-direction: column;
 }
+.choice-popover.appearance-menu {
+  width: min(220px, calc(100vw - 24px));
+}
 .choice-popover[data-entering] {
   /* React Aria positions and dismisses this surface using its live geometry. */
   animation: surface-fade 180ms var(--motion-ease);
@@ -434,10 +418,6 @@ select {
 .choice-popover[data-exiting] {
   animation: surface-exit 120ms ease;
   pointer-events: none;
-}
-.appearance[data-expanded="true"] .appearance-fields {
-  transition: none;
-  animation: surface-fade 180ms var(--motion-ease);
 }
 .install-help,
 .import-choice,
@@ -1022,7 +1002,7 @@ footer p {
     gap: 12px;
   }
 
-  .appearance summary {
+  .appearance button {
     padding: 8px 12px;
   }
   main {
@@ -1184,7 +1164,7 @@ footer p {
   .appearance-label {
     display: none;
   }
-  .appearance summary {
+  .appearance button {
     width: 44px;
     min-width: 44px;
     padding: 8px;
@@ -1309,8 +1289,7 @@ footer p {
   animation-delay: 40ms;
 }
 :root[data-theme-changing] .input-panel,
-:root[data-theme-changing] .appearance summary,
-:root[data-theme-changing] .appearance-fields,
+:root[data-theme-changing] .appearance button,
 :root[data-theme-changing] .choice-popover,
 :root[data-theme-changing] button,
 :root[data-theme-changing] input,
@@ -1365,15 +1344,11 @@ footer p {
   .workspace,
   .input-panel,
   .result-panel,
-  .appearance summary {
+  .appearance button {
     border: 1px solid ButtonText;
   }
 }
 
-.appearance[data-expanded="false"] .appearance-fields {
-  opacity: 0;
-  pointer-events: none;
-}
 .time-number,
 .clock-suffix {
   display: inline-block;

@@ -655,9 +655,7 @@ test("rollback preserves draft and preferences and removes obsolete caches with 
   ).toBe(204);
   await page.goto("/");
   await expect(page.locator('main[data-offline-ready="true"]')).toBeVisible();
-  await page.getByLabel("Appearance", { exact: true }).click();
-  await choose(page, "Theme", "light");
-  await page.getByLabel("Appearance", { exact: true }).click();
+  await choose(page, "Appearance", "command-light");
   for (const version of ["second", "third", "first"]) {
     await page
       .getByLabel("Message with a date or time")

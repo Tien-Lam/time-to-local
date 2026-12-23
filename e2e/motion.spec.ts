@@ -1,5 +1,5 @@
 import { test, expect } from "./fixtures";
-import { enterZone } from "./choices";
+import { choiceTrigger, enterZone } from "./choices";
 
 test("live feedback covers debounce and worker completion, then settles or cancels", async ({
   page,
@@ -72,7 +72,7 @@ test("reduced motion keeps live feedback and usable results without animation", 
     "data-state",
     "ready",
   );
-  await page.getByLabel("Appearance", { exact: true }).click();
+  await choiceTrigger(page, "Appearance").click();
   expect(
     await page.evaluate(
       () =>
@@ -90,7 +90,7 @@ test("reduced motion keeps live feedback and usable results without animation", 
   });
   expect(styles.animation).toBe("none");
   expect(styles.transition).toBe("0s");
-  await page.getByLabel("Appearance", { exact: true }).click();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /^Copy / }).click();
   await expect(page.locator(".notice")).toBeVisible();
 });

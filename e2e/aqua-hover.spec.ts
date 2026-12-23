@@ -10,10 +10,7 @@ for (const theme of ["light", "dark"] as const) {
     // Capture both fields during hover and press without borrowing the action deadline.
     test.setTimeout(60_000);
     await page.goto("/");
-    await page.getByLabel("Appearance", { exact: true }).click();
-    await choose(page, "Design", "aqua");
-    await choose(page, "Theme", theme);
-    await page.getByLabel("Appearance", { exact: true }).click();
+    await choose(page, "Appearance", `aqua-${theme}`);
     await enterZone(page, "UTC");
     const draft = "April 9, 2026 3:15:30pm in Tokyo";
     await page.getByLabel("Message with a date or time").fill(draft);
