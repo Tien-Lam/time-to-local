@@ -181,8 +181,8 @@ export function Wheel({
   // Done, Copy, Undo edit or a link must act on the row the user sees, even
   // before a flick comes to rest. The value is committed on release, ahead of
   // the control's own click, so nothing moves out from under the press.
-  const turning = useRef({ stop, settled });
-  turning.current = { stop, settled };
+  const turning = useRef({ stop, settled, awaitRest });
+  turning.current = { stop, settled, awaitRest };
   useEffect(() => {
     let release: ReturnType<typeof setTimeout> | undefined;
     const finish = () => {
@@ -191,20 +191,36 @@ export function Wheel({
       if (pending.current) turning.current.settled();
     };
     const press = (event: PointerEvent) => {
+      // A context menu can swallow the release of any other button.
+      if (event.button !== 0) return;
       clearTimeout(release);
       pressing.current = true;
       // Other wheels may keep turning while this one is used.
       if (!(event.target instanceof Element && event.target.closest(".wheel")))
         turning.current.stop();
     };
-    // A click follows its release closely. Scrolls and drags have none.
+    // A click follows its release closely. Without one, this may be a touch
+    // that just became a scroll, so wait for its wheel to come to rest.
     const released = () => {
       clearTimeout(release);
-      release = setTimeout(finish, SETTLE_MS);
+      release = setTimeout(() => {
+        pressing.current = false;
+        if (pending.current) turning.current.awaitRest();
+      }, SETTLE_MS);
+    };
+    // The release happened outside the page.
+    const moved = (event: PointerEvent) => {
+      if (
+        pressing.current &&
+        event.pointerType === "mouse" &&
+        event.buttons === 0
+      )
+        released();
     };
     document.addEventListener("pointerdown", press, true);
     document.addEventListener("pointerup", released, true);
     document.addEventListener("pointercancel", released, true);
+    document.addEventListener("pointermove", moved, true);
     document.addEventListener("click", finish, true);
     document.addEventListener("keydown", finish, true);
     return () => {
@@ -212,6 +228,7 @@ export function Wheel({
       document.removeEventListener("pointerdown", press, true);
       document.removeEventListener("pointerup", released, true);
       document.removeEventListener("pointercancel", released, true);
+      document.removeEventListener("pointermove", moved, true);
       document.removeEventListener("click", finish, true);
       document.removeEventListener("keydown", finish, true);
     };

@@ -214,6 +214,72 @@ test("acting before a wheel settles uses the row under the band", async ({
   await expect(page.locator(".hero-time")).toHaveText("20:00");
 });
 
+test("a touch flick commits only where it stops", async ({ page }, info) => {
+  test.skip(
+    info.project.name !== "android-emulation",
+    "Needs Chromium's touch input",
+  );
+  await open(page, "January 31, 2026 3pm UTC", "24");
+  await wheel(page, "Month").scrollIntoViewIfNeeded();
+  await page.evaluate(() => {
+    const seen: string[] = ((window as any).__seen = []);
+    const trigger = document.querySelector(".detected-trigger")!;
+    new MutationObserver(() => seen.push(trigger.textContent!)).observe(
+      trigger,
+      { characterData: true, childList: true, subtree: true },
+    );
+  });
+  const box = (await wheel(page, "Month").boundingBox())!;
+  const x = box.x + box.width / 2,
+    y = box.y + box.height / 2;
+  const touch = await page.context().newCDPSession(page);
+  const send = (type: string, touchPoints: { x: number; y: number }[]) =>
+    touch.send("Input.dispatchTouchEvent", { type: type as any, touchPoints });
+  await send("touchStart", [{ x, y }]);
+  // Two rows over longer than the settle delay, passing February slowly.
+  for (let step = 1; step <= 30; step++) {
+    await send("touchMove", [{ x, y: y - step * 3 }]);
+    await page.waitForTimeout(16);
+  }
+  await send("touchEnd", []);
+  await expect(wheel(page, "Month")).not.toHaveAttribute(
+    "aria-valuetext",
+    "Jan",
+  );
+  await page.waitForTimeout(400);
+  const seen: string[] = await page.evaluate(() => (window as any).__seen);
+  expect(seen).toHaveLength(1);
+  expect(seen[0]).toMatch(/31 Mar|30 Apr|31 May/);
+});
+
+test("Copy waits for a choice when the turning wheel reveals two", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async (value: string) => {
+          (window as any).__copied = value;
+        },
+      },
+    }),
+  );
+  await open(page, "April 5, 2026 1am Australia/Sydney", "24");
+  const copy = page.getByRole("button", { name: /^Copy / }).first();
+  await copy.scrollIntoViewIfNeeded();
+  const box = (await copy.boundingBox())!;
+  await flick(page, "Hour", 1);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(page.locator(".hero-time")).toHaveText(["15:00", "16:00"]);
+  expect(await page.evaluate(() => (window as any).__copied)).toBeUndefined();
+  await copy.click();
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__copied))
+    .toContain("First occurrence");
+});
+
 test("a press lands on its control while the turning wheel commits", async ({
   page,
 }) => {

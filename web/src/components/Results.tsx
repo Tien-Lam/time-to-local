@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { ActionButton } from "./ui/ActionButton";
 import { ControlIcon } from "./ui/ControlIcon";
 import { DetectedTime, describeReading } from "./DetectedTime";
@@ -61,6 +62,9 @@ export function ResultCard({
   onEdit: (group: string, edit: Edit | undefined) => void;
 }) {
   const pair = rangePair(group);
+  // A turning wheel commits as Copy is pressed. If that reveals a second
+  // interpretation, the user has not chosen one yet.
+  const pressedAmbiguous = useRef(false);
   const reversed = endsBeforeStart(group);
   const rangeId = `copy-${group.id}`;
   const originals = [...new Set(group.entries.map((entry) => entry.original))];
@@ -239,7 +243,13 @@ export function ResultCard({
                     copyState?.id === result.id ? copyState.state : "idle"
                   }
                   aria-label={`Copy ${range ? range + ": " : ""}${d.time ? d.time + " · " : ""}${d.date} · ${d.zone} · ${sourceDescription(result)}`}
-                  onPress={() => onCopy(result)}
+                  onPressStart={() => {
+                    pressedAmbiguous.current = group.ambiguous;
+                  }}
+                  onPress={() => {
+                    if (group.ambiguous && !pressedAmbiguous.current) return;
+                    onCopy(result);
+                  }}
                 >
                   <CopyFeedback
                     id={result.id}
