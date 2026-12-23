@@ -24,8 +24,10 @@ type Artifact = {
   size_in_bytes: number;
   digest: string;
 };
-// Match the shard matrix in .github/workflows/web.yml. A different total also
-// changes the job names, so a mismatch falls back to complete verification.
+// Only full-suite runs use these job names; Chromium-only PR runs are named
+// `browser-chromium`. Match the full shard matrix in .github/workflows/web.yml.
+// A different total also changes the names, so a mismatch falls back to
+// complete verification.
 const browserShards = 3;
 const requiredJobs: { name: string; steps: string[] }[] = [
   {

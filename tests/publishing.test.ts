@@ -54,6 +54,18 @@ test("publication reuse requires a trusted complete PR verification and exact tr
       { name: "web-deferred", conclusion: "skipped", steps: [] },
     ]),
   ).toBe(false);
+  // An ordinary PR run skips Firefox and WebKit, so it cannot be published.
+  expect(
+    trustedRun(
+      run,
+      3,
+      2,
+      jobs.map((item) => ({
+        ...item,
+        name: item.name.replace("browser (", "browser-chromium ("),
+      })),
+    ),
+  ).toBe(false);
   // Every job and every one of its steps must have run and passed.
   for (const [index, current] of jobs.entries()) {
     const replaced = (patch: Partial<typeof current>) =>
