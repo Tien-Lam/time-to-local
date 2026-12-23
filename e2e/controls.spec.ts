@@ -609,3 +609,33 @@ test("hovering timezone suggestions preserves typed values while explicit select
   await expect(page.locator(".hero-time")).toHaveText(/12:00 am/i);
   await expect(page.locator(".result-date")).toContainText("10 Apr");
 });
+
+test("an open Appearance menu follows its trigger through resizing and closes on navigation", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 900, height: 800 });
+  await page.goto("/");
+  const trigger = choiceTrigger(page, "Appearance");
+  const menu = page.locator(".appearance-menu");
+  await trigger.click();
+  await expect(menu).toBeVisible();
+  for (const width of [400, 280, 900]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect
+      .poll(async () => {
+        const button = (await page.locator(".appearance").boundingBox())!;
+        const list = (await menu.boundingBox())!;
+        return Math.abs(list.x + list.width - button.x - button.width);
+      })
+      .toBeLessThanOrEqual(1);
+  }
+  await page.evaluate(() => {
+    location.hash = "#about";
+  });
+  await expect(menu).toHaveCount(0);
+  await expect(page.locator("#about-title")).toBeFocused();
+  // The header remains usable away from the converter.
+  await choose(page, "Appearance", "aqua-light");
+  await expect(page.locator("html")).toHaveAttribute("data-design", "aqua");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+});
