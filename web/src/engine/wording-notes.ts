@@ -66,6 +66,8 @@ const ALONE = rule(
 const hasClock = rule(clockEnd, "i");
 // A clock on this line, not followed by a zone of its own.
 const bareClock = rule(`${clockEnd}(?!${gap}\\(?${token})`, "i");
+const hasDate = rule(writtenDate, "i");
+const DATE_ONLY = rule(`^[ \\t]{0,3}${writtenDate}$`, "i");
 const RECURRING = rule(
   `^[ \\t]{0,3}Time:[^\\n]{0,60}${clockEnd}[ \\t]{0,3}(?<zone>${named})[^\\n]{0,40}\\n[ \\t]{0,8}Every\\b`,
   "gim",
@@ -95,6 +97,16 @@ export function zoneNotes(
         : (later[1] ?? later[0]);
     return { start: start ?? -1, end };
   };
+  // In "7pm / April 11, 2026 (ET) / Doors 6pm" the zone covers 7pm too, but not
+  // in "April 9, 7pm / April 10 (ET)" or "Posted 3pm / Webinar April 9 (ET)".
+  const belowTime = (match: RegExpMatchArray) => {
+    const above = message.text.slice(0, match.index).split("\n").at(-2) ?? "";
+    return (
+      DATE_ONLY.test(match.groups!.keep) &&
+      bareClock.test(above) &&
+      !hasDate.test(above)
+    );
+  };
   const notesAbove = (index: number, start: number) =>
     notes.filter(
       (note) => !note.everywhere && note.index > start && note.index < index,
@@ -115,13 +127,10 @@ export function zoneNotes(
         !hasClock.test(message.text.slice(index, scope.end))
       )
         return false;
-      // In "7pm / April 11, 2026 (ET) / Doors 6pm" it covers the time above too.
       const covers =
-        kind === "heading" &&
+        pattern === HEADING &&
         !notesAbove(index, scope.start).length &&
-        bareClock.test(
-          message.text.slice(Math.max(0, scope.start), match.index),
-        );
+        belowTime(match);
       notes.push({
         index: covers ? scope.start : index,
         ...scope,

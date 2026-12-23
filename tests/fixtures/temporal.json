@@ -21093,5 +21093,29 @@
     "text": "ET\n3pm\nPT\nnoon\n",
     "instants": ["2026-04-06T19:00:00Z", "2026-04-06T19:00:00Z"],
     "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 9 2026, 7:00pm / April 10 2026 (EST) / 7:30pm",
+    "text": "April 9 2026, 7:00pm\nApril 10 2026 (EST)\n7:30pm",
+    "instants": ["2026-04-09T13:15:00Z", "2026-04-11T00:30:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Posted at 3:12 PM / Webinar April 9 2026 (ET) / 4pm",
+    "text": "Posted at 3:12 PM\nWebinar April 9 2026 (ET)\n4pm",
+    "instants": ["2026-04-06T09:27:00Z", "2026-04-09T20:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Meeting 3pm / Time (EST) / 4pm",
+    "text": "Meeting 3pm\nTime (EST)\n4pm",
+    "instants": ["2026-04-06T09:15:00Z", "2026-04-06T21:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Kickoff 3pm / April 11, 2026 (ET) / Main Hall / Doors 2pm",
+    "text": "Kickoff 3pm\nApril 11, 2026 (ET)\nMain Hall\nDoors 2pm",
+    "instants": ["2026-04-11T19:00:00Z", "2026-04-11T18:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
   }
 ]
