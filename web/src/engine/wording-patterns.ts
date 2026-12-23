@@ -35,6 +35,7 @@ export class Rewriter implements Wording {
       if (replacement === undefined || start === end) continue;
       // An offset or IANA name would absorb punctuation written against it.
       if (
+        replacement.length > 1 &&
         /[\d/][^ ]*$/.test(replacement) &&
         /[\w/+\-−:]/.test(this.text[end] ?? "")
       )

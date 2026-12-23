@@ -7,18 +7,31 @@ import {
   month,
   offset,
   rule,
+  weekday,
   writtenDate,
 } from "./wording-patterns";
 import type { Rule } from "./wording-patterns";
 
-const zoneNext = `(?=${gap}\\(?(?:(?:${abbreviations})\\b|${offset}|(?:Pacific|Eastern|Central|Mountain)\\b|${iana}))`;
+const zoneNext = `(?=${gap}\\(?(?:(?:${abbreviations})\\b|${offset}|(?:Pacific|Eastern|Central|Mountain)\\b(?![ \\t](?!time)[a-z])|${iana}))`;
 const clock24 = "(?:[01]\\d|2[0-3]):?[0-5]\\d";
 const shortMonth = "(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)";
 const uppercase = (word: string) => word === word.toUpperCase();
 const colon = (digits: string) => `${digits.slice(0, 2)}:${digits.slice(-2)}`;
 const wholeClock =
   "(?:\\d{1,2}(?::\\d\\d)?[ \\t]?[AaPp]\\.?[Mm]\\b\\.?|\\d{1,2}:\\d\\d(?!\\d))";
-const labelStart = "(?:^|[\\n|;•]|[ \\t][-*])[ \\t]{0,3}";
+const labelStart = "(?:^|[\\n|;,•]|(?:^|[ \\t\\n])[-*])[ \\t]{0,3}";
+
+/** Minutes since midnight of "9", "9:30pm" or "21:30". */
+function minutesOf(clock: string): number {
+  const [, hour, minute = "0", half] = clock.match(
+    /(\d{1,2})(?:[:.](\d\d))?[ \t]?([ap])?/i,
+  )!;
+  return (
+    (half ? (+hour % 12) + (half.toLowerCase() === "p" ? 12 : 0) : +hour % 24) *
+      60 +
+    +minute
+  );
+}
 
 /** Characters that look like, or hide inside, the ones the parser reads. */
 export const CHARACTERS: Rule[] = [
@@ -66,11 +79,15 @@ export const CLOCKS: Rule[] = [
     ({ groups }) => `${groups!.day} ${groups!.month}`,
   ],
   // "Thu 09.04. 15:00": a full stop after both numbers is always day first.
+  // Without a weekday or a line of its own it may be a version or a section.
   [
-    /(?<![\d.])(\d{1,2})\.(\d{1,2})\.(?=[ \t]{1,3}\d{1,2}:\d\d)/g,
-    ([, day, monthNumber]) => {
-      const name = shortMonth.slice(3, -1).split("|")[+monthNumber - 1];
-      return name && +day >= 1 && +day <= 31 ? `${+day} ${name}` : undefined;
+    rule(
+      `(?<keep>(?:\\b${weekday}\\.?,?|(?:^|\\n)(?=[ \\t]{0,3}\\d\\d\\.\\d\\d\\.))[ \\t]{0,3})(?<day>\\d{1,2})\\.(?<month>\\d{1,2})\\.(?=[ \\t]{1,3}\\d{1,2}:\\d\\d)`,
+    ),
+    ({ groups }) => {
+      const name = shortMonth.slice(3, -1).split("|")[+groups!.month - 1];
+      const day = +groups!.day;
+      return name && day >= 1 && day <= 31 ? `${day} ${name}` : undefined;
     },
   ],
   // "15h30", and "20h UTC" but not "every 8h UTC".
@@ -86,14 +103,15 @@ export const CLOCKS: Rule[] = [
         ? undefined
         : `${match.groups!.hour}:${match.groups!.minute ?? "00"}`,
   ],
-  // "1500 hrs IST", "10:00-10:15 hrs (IST)".
+  // "10:00-10:15 hrs (IST)", "1500 hrs IST". "1200 hrs" alone may be a duration.
+  [/(?<keep>\b(?:[01]\d|2[0-3]):[0-5]\d)[ \t]?(?:hrs?|hours)\b\.?/gi, () => ""],
   [
     rule(
-      `(?<![\\d:.,/-]|[$£€])(?:(?<from>${clock24})${gap}[-–]${gap})?(?<to>${clock24})[ \\t]?(?:hrs?|hours)\\b\\.?`,
+      `(?<![\\d:.,/-]|[$£€])(?<keep>\\b(?:at|from)[ \\t])?(?:(?<from>${clock24})${gap}[-–]${gap})?(?<to>${clock24})[ \\t]?hrs?\\b\\.?(?<zone>${zoneNext})?`,
     ),
-    (match) => {
-      const { from, to } = match.groups!;
-      if (/^\d{4}[ \t]hours$/i.test(match[0])) return;
+    ({ groups }) => {
+      const { keep, from, to, zone } = groups!;
+      if (keep === undefined && zone === undefined) return;
       return `${from ? `${colon(from)} - ` : ""}${colon(to)}`;
     },
   ],
@@ -104,10 +122,21 @@ export const CLOCKS: Rule[] = [
     ),
     ({ groups }) => `${colon(groups!.from)} - ${colon(groups!.to)}`,
   ],
-  // "15:00Z", "1500Z".
+  // "0900Z-1100Z", "15:00Z", "at 1500Z". "Model 1500Z" is a product.
   [
-    /(?<![\w:.+-])(?<clock>(?:[01]\d|2[0-3]):?[0-5]\d)Z\b/g,
+    rule(
+      `(?<![\\w:.+-])(?<from>${clock24})Z?[ \\t]?[-–][ \\t]?(?<to>${clock24})Z\\b`,
+      "g",
+    ),
+    ({ groups }) => `${colon(groups!.from)} - ${colon(groups!.to)} UTC`,
+  ],
+  [
+    /(?<keep>(?:^|[\n(|,;/]|\b(?:at|from|until|to|by|and|between|after|before|on)\b|\d|\b[A-Z]{3})[ \t]{0,3})(?<![\w:.+-])(?<clock>(?:[01]\d|2[0-3])[0-5]\d)Z\b/g,
     ({ groups }) => `${colon(groups!.clock)} UTC`,
+  ],
+  [
+    /(?<![\w:.+-])(?<clock>(?:[01]\d|2[0-3]):[0-5]\d)Z\b/g,
+    ({ groups }) => `${groups!.clock} UTC`,
   ],
   // "7pmEST", "20:45CET".
   [
@@ -123,7 +152,7 @@ export const CLOCKS: Rule[] = [
     ({ groups }) => `${groups!.half}m`,
   ],
   // "20:00h CET" and "20:00 Uhr".
-  [/(?<keep>\b(?:[01]?\d|2[0-3]):[0-5]\d)[ \t]?(?:h|Uhr)\b/g, () => ""],
+  [/(?<keep>\b(?:[01]\d|2[0-3]):[0-5]\d)[ \t]?(?:h|Uhr)\b/g, () => ""],
   // "22:00pm" says the half of the day twice.
   [/(?<keep>\b(?:1[3-9]|2[0-3]):[0-5]\d)[ \t]?pm\b/gi, () => ""],
   // "8pm-late EST", "8pm+ EST": an open end leaves the start.
@@ -133,18 +162,20 @@ export const CLOCKS: Rule[] = [
     ),
     () => "",
   ],
-  // "8pm → 10pm", "9:00 AM — 10:30 AM", "15:00～16:00".
+  // "8pm → 10pm", "9:00 AM — 10:30 AM", "15:00～16:00". An arrow or dash can
+  // also convert ("3pm EST → 12pm PST") or move a time ("3pm → 2pm").
   [
     rule(
-      `(?<keep>${clockEnd}(?:${gap}(?:${abbreviations})\\b)?)[ \\t]{0,3}(?:[\\u2010-\\u2012\\u2015→⇒➔~〜]|->|=>)[ \\t]{0,3}(?=\\d{1,2}(?::\\d\\d|[ \\t]?[ap]\\.?m)|\\d{4}[-/.]\\d{1,2}[-/.]\\d)`,
+      `(?<keep>(?<from>\\d{1,2}(?:[ \\t]?[ap]\\.?m\\b\\.?|[:.]\\d\\d(?:[ \\t]?[ap]\\.?m\\b\\.?)?))(?:${gap}(?<zone>${abbreviations})\\b)?)[ \\t]{0,3}(?:[\\u2010-\\u2012\\u2014\\u2015→⇒➔~〜]|->|=>)[ \\t]{0,3}(?=(?<to>${wholeClock})(?:${gap}\\(?(?<next>${abbreviations})\\b)?|\\d{4}[-/.]\\d{1,2}[-/.]\\d)`,
     ),
-    () => " - ",
-  ],
-  [
-    rule(
-      `(?<keep>${clockEnd})[ \\t]{0,3}—[ \\t]{0,3}(?=${wholeClock}(?:${gap}\\(?(?:${abbreviations})\\b)?)`,
-    ),
-    () => " - ",
+    ({ groups }) => {
+      const { from, zone, to, next } = groups!;
+      if (zone && zone !== next) return;
+      const overnight = to && /p\.?m/i.test(from) && /a\.?m/i.test(to);
+      return !to || overnight || minutesOf(to) > minutesOf(from)
+        ? " - "
+        : undefined;
+    },
   ],
   // "April 27 (8 PM) to April 28 (11:59 PM) KST".
   [
@@ -244,7 +275,7 @@ export const LABELS: Rule[] = [
   // "UK: 5:01 am UTC", "US Pacific: 9:01 pm PDT".
   [
     rule(
-      `(?<keep>${labelStart})(?<label>[A-Z]{2,6}|US (?:Pacific|Eastern|Central|Mountain)):[ \\t]{0,3}(?=${wholeClock}${gap}\\(?(?<zone>${zoneToken})\\b)`,
+      `(?<keep>${labelStart})(?<label>[A-Z]{2,6}|US (?:Pacific|Eastern|Central|Mountain)):[ \\t]{0,3}(?=${wholeClock}(?:${gap}[-–]${gap}${wholeClock})?${gap}\\(?(?<zone>${zoneToken})\\b)`,
       "g",
     ),
     ({ groups }) => {
@@ -266,10 +297,11 @@ export const LABELS: Rule[] = [
         : undefined;
     },
   ],
-  // "London: 4pm".
+  // "London: 4pm", as an entry of its own. In "Austin: 4pm works for me" the
+  // label may be a person, and "London: 4pm - 5pm EST" writes its zone.
   [
     rule(
-      `(?<keep>${labelStart})(?<city>\\p{Lu}[\\p{L}.'-]*(?:[ \\t]\\p{Lu}[\\p{L}.'-]*){0,2}):[ \\t]{0,3}(?=${wholeClock}(?!${gap}\\(?${zoneToken}))`,
+      `(?<keep>${labelStart})(?<city>\\p{Lu}[\\p{L}.'-]*(?:[ \\t]\\p{Lu}[\\p{L}.'-]*){0,2}):[ \\t]{0,3}(?=${wholeClock}(?:${gap}(?:[-–]|to\\b)${gap}${wholeClock})?[ \\t]{0,3}(?:$|[\\n|;,.]|[-–—][ \\t]\\p{L}))`,
       "gu",
     ),
     ({ groups }) => {
