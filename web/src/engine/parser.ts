@@ -16,11 +16,20 @@ const dateOf = (c: ParsedComponents): TemporalTypes.PlainDate =>
     month: c.get("month")!,
     day: c.get("day")!,
   });
-/** The weekday written straight after a date, on its line or the next. */
-function weekdayAfter(after: string, own: string): number | undefined {
+/** The weekday written in or beside a date, on its line or the next. */
+function weekdayBeside(
+  before: string,
+  own: string,
+  after: string,
+): number | undefined {
   const name =
     own.match(WEEKDAY)?.[1] ??
-    after.match(new RegExp(`^[ \\t,(]*\\n?[ \\t]*${WEEKDAY.source}`, "i"))?.[1];
+    after.match(
+      new RegExp(`^[ \\t,(]*\\n?[ \\t]*${WEEKDAY.source}`, "i"),
+    )?.[1] ??
+    before.match(
+      new RegExp(`${WEEKDAY.source}[ \\t,]*(?:the[ \\t]*)?$`, "i"),
+    )?.[1];
   return name
     ? ["sun", "mon", "tue", "wed", "thu", "fri", "sat"].indexOf(
         name.toLowerCase(),
@@ -29,12 +38,12 @@ function weekdayAfter(after: string, own: string): number | undefined {
 }
 const WEEKDAY =
   /\b(mon|tue|wed|thu|fri|sat|sun)(?:day|s|sday|nesday|rs|rsday|urday)?\b/i;
-const weekdayShiftTag = "chronoshift/weekday-shift:";
-/** Days the rest of the message moved a weekday from the coming one. */
-export function weekdayShift(c: ParsedComponents): number {
-  const tag = [...c.tags()].find((tag) => tag.startsWith(weekdayShiftTag));
-  return tag ? +tag.slice(weekdayShiftTag.length) : 0;
-}
+/** How the rest of a message places a bare weekday that is not the coming one. */
+export type WeekdayPlace =
+  { after: number } | { date: TemporalTypes.PlainDate } | { nearest: true };
+const weekdayPlaces = new WeakMap<object, WeekdayPlace>();
+export const weekdayPlace = (c: ParsedComponents): WeekdayPlace | undefined =>
+  weekdayPlaces.get(c);
 const unrelatedDateBoundary = "result/unrelated-date-boundary";
 export function startsAfterUnrelatedDate(c: ParsedComponents): boolean {
   return c.tags().has(unrelatedDateBoundary);
@@ -877,19 +886,36 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
         // "Posted November 2025. Webinar Dec 15" is about that year.
         !new RegExp(`\\b${start.get("year")}\\b`).test(context.text) &&
         // "Jan 9 (Fri)", "January 5 / Monday 3pm": the weekday settles the year.
-        weekdayAfter(context.text.slice(index + text.length), text) !==
+        weekdayBeside(
+          context.text.slice(Math.max(0, index - 20), index),
+          text,
+          context.text.slice(index + text.length),
+        ) !==
           dateOf(start).dayOfWeek % 7;
       if (dated.some(({ start }) => start.isCertain("year") && age(start) > 0))
         return results;
-      const current = new Set(
-        dated
-          .filter((result) => !stale(result))
-          .map(({ start }) => start.get("year")),
-      );
-      for (const result of dated)
-        if (stale(result) && !current.has(result.start.get("year")))
-          for (const c of [result.start, result.end])
-            if (c) c.imply("year", c.get("year")! + 1);
+      const moving = new Set(dated.filter(stale));
+      // Dates of one year, or within a month of each other, stay together.
+      for (let settled = false; !settled;) {
+        settled = true;
+        const current = dated.filter((result) => !moving.has(result));
+        const years = new Set(current.map(({ start }) => start.get("year")));
+        const last = current.reduce(
+          (days, { start }) => Math.max(days, age(start)),
+          0,
+        );
+        for (const result of moving)
+          if (
+            years.has(result.start.get("year")) ||
+            (current.length && age(result.start) - last <= 31)
+          ) {
+            moving.delete(result);
+            settled = false;
+          }
+      }
+      for (const { start, end } of moving)
+        for (const c of [start, end])
+          if (c) c.imply("year", c.get("year")! + 1);
       return results;
     },
   });
@@ -902,28 +928,30 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
         start.isCertain("weekday") &&
         !start.isCertain("day") &&
         !end?.isCertain("day");
-      let previous: { end: number; date: TemporalTypes.PlainDate } | undefined;
+      let previous:
+        | { end: number; date: TemporalTypes.PlainDate; last: boolean }
+        | undefined;
       results.forEach((result, i) => {
         const { index, text, start, end } = result;
         const after = index + text.length;
         if (!bare(result)) return;
         const own = dateOf(start);
-        const lastWeek = /\b(?:last|past|previous)\b/i.test(text);
-        const coming = own.until(today).days > 0 && !lastWeek ? 7 : 0;
-        const move = (days: number) => {
-          for (const c of [start, end])
-            if (c && days !== coming)
-              c.addTag(`${weekdayShiftTag}${days - coming}`);
-          for (const c of [start, end])
-            if (days && c) {
-              const next = dateOf(c).add({ days });
-              for (const part of dateParts) c.imply(part, next[part]);
-            }
-        };
+        const named = text
+          .match(/\b(?:this|next|coming|last|past|previous)\b/i)?.[0]
+          .toLowerCase();
+        const last = /^(?:last|past|previous)$/.test(named ?? "");
+        if (named) {
+          previous = { end: after, date: own, last };
+          return;
+        }
+        const coming = own.until(today).days > 0 ? 7 : 0;
+        let days = coming;
+        let place: WeekdayPlace | undefined;
         // "Friday 3pm, April 3" is that Friday.
         const beside = [results[i + 1], results[i - 1]].find(
           (other) =>
             other?.start.isCertain("day") &&
+            !(other.start.isCertain("hour") && start.isCertain("hour")) &&
             dateOf(other.start).dayOfWeek === own.dayOfWeek &&
             /^[ \t,(–-]*$/.test(
               other.index > index
@@ -931,24 +959,40 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
                 : context.text.slice(other.index + other.text.length, index),
             ),
         );
-        const gap = previous && context.text.slice(previous.end, index);
-        let days = coming;
-        if (beside) days = own.until(dateOf(beside.start)).days;
+        const gap =
+          previous &&
+          context.text.slice(previous.end, index) + text.match(/^\W*/)![0];
+        if (beside) place = { date: dateOf(beside.start) };
         else if (
-          lastWeek ||
-          /^[ \t,(]*(?:yesterday|last week)\b/i.test(context.text.slice(after))
+          /^(?:[ \t]+in[ \t]+\p{Lu}[\p{L} ]{1,20})?[ \t,(]*(?:yesterday|last week)\b/iu.test(
+            context.text.slice(after),
+          )
         )
-          days = 0;
+          place = { nearest: true };
         else if (previous && !/[.!?]\s|\n[ \t]*\n/.test(gap!)) {
           const apart = (own.dayOfWeek - previous.date.dayOfWeek + 7) % 7;
+          const listed = /^[ \t]*(?:[,&/]|and\b|or\b|\n)[ \t]*$/i.test(gap!);
+          // After "last Friday", a Sunday is the nearest one.
+          if (previous.last) place = { nearest: true };
           // Two names for one moment may run backwards over midnight.
-          if (apart < 2 || (apart === 6 && /[/|=(~]/.test(gap!)))
-            days = own.until(
-              previous.date.add({ days: apart === 6 ? -1 : apart }),
-            ).days;
+          else if (apart === 6 && /[/|=(~]/.test(gap!)) place = { after: -1 };
+          else if (apart < (listed ? 4 : 2)) place = { after: apart };
         }
-        move(days);
-        previous = { end: after, date: dateOf(start) };
+        if (place && "date" in place) days = own.until(place.date).days;
+        else if (place && "after" in place)
+          days = own.until(previous!.date.add({ days: place.after })).days;
+        else if (place) days = 0;
+        for (const c of [start, end]) {
+          if (!c) continue;
+          const next = dateOf(c).add({ days });
+          for (const part of dateParts) c.imply(part, next[part]);
+          if (place) weekdayPlaces.set(c, place);
+        }
+        previous = {
+          end: after,
+          date: dateOf(start),
+          last: !!previous?.last && !!place,
+        };
       });
       return results;
     },
