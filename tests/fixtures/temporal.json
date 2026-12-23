@@ -23290,5 +23290,23 @@
     "text": "Tuesdays at 8pm ET, April 14 and 21 cancelled",
     "instants": ["2026-04-08T00:00:00Z"],
     "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Weekdays 9am-5pm ET (April 17–20: closed)",
+    "text": "Weekdays 9am-5pm ET (April 17–20: closed)",
+    "instants": ["2026-04-06T13:00:00Z", "2026-04-06T21:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Tuesdays at 8pm ET, April 14 - May 19, April 21 cancelled",
+    "text": "Tuesdays at 8pm ET, April 14 - May 19, April 21 cancelled",
+    "instants": ["2026-04-15T00:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Daily at 9am ET, April 13-17, May 4 closed",
+    "text": "Daily at 9am ET, April 13-17, May 4 closed",
+    "instants": ["2026-04-13T13:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
   }
 ]
