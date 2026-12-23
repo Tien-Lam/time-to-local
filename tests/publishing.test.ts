@@ -15,28 +15,31 @@ test("publication reuse requires a trusted complete PR verification and exact tr
     head_sha: "a".repeat(40),
     head_repository: { id: 3 },
   };
-  const job = {
-    name: "web",
+  const job = (name: string, steps: string[]) => ({
+    name,
     conclusion: "success",
-    steps: [
+    steps: steps.map((step) => ({ name: step, conclusion: "success" })),
+  });
+  const browserSteps = ["Extract the root build", "Run bun run test:browser"];
+  const jobs = [
+    job("build", [
       "Run bun run format:check",
       "Unit tests and production build",
       "Verify the standalone conversion corpus audit",
-      "Run bun run test:browser",
-      "Preserve the verified root build",
+      "Verify the browser suite is not empty",
+      "Upload the root build for browser verification",
       "Verify repository-subpath deployment",
-      "Restore the verified root build",
-      "Upload the verified static build",
-    ].map((name) => ({ name, conclusion: "success" })),
-  };
-  expect(trustedRun(run, 3, 2, [job])).toBe(true);
-  // A successful workflow record does not make deferred verification trusted.
-  expect(trustedRun(run, 3, 2, [{ ...job, name: "web-deferred" }])).toBe(false);
-  expect(
-    trustedRun(run, 3, 2, [
-      { name: "web-deferred", conclusion: "skipped", steps: [] },
     ]),
-  ).toBe(false);
+    job("browser (1/3)", browserSteps),
+    job("browser (2/3)", browserSteps),
+    job("browser (3/3)", browserSteps),
+    job("web", [
+      "Require the build and every browser shard",
+      "Download the verified root build",
+      "Upload the verified static build",
+    ]),
+  ];
+  expect(trustedRun(run, 3, 2, jobs)).toBe(true);
   for (const patch of [
     { head_repository: { id: 4 } },
     { workflow_id: 5 },
@@ -44,18 +47,54 @@ test("publication reuse requires a trusted complete PR verification and exact tr
     { conclusion: "failure" },
     { path: ".github/workflows/other.yml" },
   ])
-    expect(trustedRun({ ...run, ...patch }, 3, 2, [job])).toBe(false);
-  expect(
-    trustedRun(run, 3, 2, [{ ...job, steps: job.steps.slice(0, -1) }]),
-  ).toBe(false);
+    expect(trustedRun({ ...run, ...patch }, 3, 2, jobs)).toBe(false);
+  // A successful workflow record does not make deferred verification trusted.
   expect(
     trustedRun(run, 3, 2, [
-      {
-        ...job,
-        steps: job.steps.map((step) => ({ ...step, conclusion: "skipped" })),
-      },
+      { name: "web-deferred", conclusion: "skipped", steps: [] },
     ]),
   ).toBe(false);
+  // Every job and every one of its steps must have run and passed.
+  for (const [index, current] of jobs.entries()) {
+    const replaced = (patch: Partial<typeof current>) =>
+      jobs.map((item, i) => (i === index ? { ...item, ...patch } : item));
+    expect(
+      trustedRun(
+        run,
+        3,
+        2,
+        jobs.filter((_, i) => i !== index),
+      ),
+    ).toBe(false);
+    expect(trustedRun(run, 3, 2, replaced({ name: "web-deferred" }))).toBe(
+      false,
+    );
+    expect(trustedRun(run, 3, 2, replaced({ conclusion: "skipped" }))).toBe(
+      false,
+    );
+    for (const stepIndex of current.steps.keys()) {
+      expect(
+        trustedRun(
+          run,
+          3,
+          2,
+          replaced({ steps: current.steps.filter((_, i) => i !== stepIndex) }),
+        ),
+      ).toBe(false);
+      expect(
+        trustedRun(
+          run,
+          3,
+          2,
+          replaced({
+            steps: current.steps.map((step, i) =>
+              i === stepIndex ? { ...step, conclusion: "skipped" } : step,
+            ),
+          }),
+        ),
+      ).toBe(false);
+    }
+  }
   const release = { sourceCommit: "a".repeat(40), base: "/" };
   expect(releaseMatches(release, "b".repeat(40), "b".repeat(40))).toBe(true);
   expect(releaseMatches(release, "c".repeat(40), "b".repeat(40))).toBe(false);
