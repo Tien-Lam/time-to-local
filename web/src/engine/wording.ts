@@ -84,7 +84,7 @@ class Rewriter implements Wording {
 const alternatives = (words: string[]) =>
   words
     .sort((a, b) => b.length - a.length)
-    .map((word) => word.replace(/[.()]/g, "\\$&"))
+    .map((word) => word.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&"))
     .join("|");
 const names = alternatives(Object.keys(ZONE_NAMES));
 const countries = alternatives(Object.keys(COUNTRIES));
