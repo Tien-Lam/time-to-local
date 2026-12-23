@@ -476,3 +476,45 @@ test("day-before-month lists keep each day with its own month", () => {
     );
   }
 });
+test("month-before-day lists keep each day with its own month", () => {
+  for (const dateOrder of ["dmy", "mdy"] as const) {
+    const read = (text: string) =>
+      convert(text, { ...options, dateOrder }).results;
+    for (const text of [
+      "April 10\nApril 12\nMay 5",
+      "April 10, April 12, May 5",
+      "April 10 April 12 May 5",
+    ])
+      expect(read(text).map((r) => r.dateOnly)).toEqual([
+        "2026-04-10",
+        "2026-04-12",
+        "2026-05-05",
+      ]);
+    // A clock's minutes and words like "Marketing" are not list days or months.
+    for (const text of [
+      "Call at 15:00 April 12 Mark Smith",
+      "At 3pm April 12 Marketing call",
+    ])
+      expect(read(text).map((r) => r.instant)).toEqual([
+        "2026-04-12T15:00:00Z",
+      ]);
+  }
+});
+test("ranges with a partly stated date never lose an unrelated time", () => {
+  for (const dateOrder of ["dmy", "mdy"] as const)
+    for (const text of [
+      "Call April 8 at 3pm UTC. Sale runs April to May 31",
+      "Call April 8 at 3pm UTC. Sale runs April to 31 May",
+      "Call April 8 at 3pm UTC. Sale runs February 29 to February 2026",
+    ])
+      expect(
+        convert(text, { ...options, dateOrder }).results.map((r) => r.instant),
+      ).toEqual(["2026-04-08T15:00:00Z"]);
+  for (const dateOrder of ["dmy", "mdy"] as const)
+    expect(
+      convert("Closed February 29 until 1pm UTC", {
+        ...options,
+        dateOrder,
+      }).results.map((r) => r.instant),
+    ).toEqual(["2028-02-29T13:00:00Z"]);
+});

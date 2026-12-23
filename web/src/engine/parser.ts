@@ -51,8 +51,18 @@ type WrittenDateParser = Parser & {
     match: RegExpMatchArray,
   ) => ReturnType<Parser["extract"]>;
 };
-const monthNext =
-  /^\s*(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i;
+const monthName =
+  "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\b";
+// Days and months directly before a month on the same line. If that run starts
+// with a day ("10 April, 11 |April, 12 April"), each month already has its day;
+// if it starts with a month ("April 10, |April 12"), the day follows. Digits of
+// a clock or numeric date never start a run.
+const dayMonthRun = new RegExp(
+  `(?<![\\w:./-])(?:(\\d{1,2}(?:st|nd|rd|th)?\\b)|${monthName}\\.?)` +
+    `(?:[ \\t]*,?[ \\t]*(?:\\d{1,2}(?:st|nd|rd|th)?\\b|${monthName}\\.?))*[ \\t]*$`,
+  "i",
+);
+const monthAfter = new RegExp(`^[ \\t]*${monthName}`, "i");
 const isLeapYear = (year: number) =>
   Temporal.PlainDate.from({ year, month: 1, day: 1 }).inLeapYear;
 const isYearlessLeapDay = (c: ParsedComponents) =>
@@ -60,22 +70,27 @@ const isYearlessLeapDay = (c: ParsedComponents) =>
   c.isCertain("day") &&
   c.get("month") === 2 &&
   c.get("day") === 29;
-const isImpossibleLeapDay = (c: ParsedComponents) =>
-  isYearlessLeapDay(c) && !isLeapYear(c.get("year")!);
+const isRealDate = (c: ParsedComponents) =>
+  c.get("day")! <=
+  Temporal.PlainYearMonth.from({
+    year: c.get("year")!,
+    month: c.get("month")!,
+  }).daysInMonth;
 // When neither endpoint of a range states a year, 29 February decides it.
 function followLeapDay(from: ParsingResult, to: ParsingResult) {
   for (const [leap, other, before] of [
     [from.start, to.start, false],
     [to.start, from.start, true],
   ] as const) {
-    if (
-      !isYearlessLeapDay(leap) ||
-      other.isCertain("year") ||
-      !other.isCertain("day")
-    )
-      continue;
-    const monthDay = other.get("month")! * 100 + other.get("day")!;
+    if (!isYearlessLeapDay(leap) || other.isCertain("year")) continue;
     const year = leap.get("year")!;
+    if (!other.isCertain("day")) {
+      // An undated clock takes its whole date from the leap day.
+      if (!other.isCertain("month") && !other.isCertain("weekday"))
+        other.imply("year", year);
+      continue;
+    }
+    const monthDay = other.get("month")! * 100 + other.get("day")!;
     if (before) other.imply("year", monthDay > 229 ? year - 1 : year);
     else other.imply("year", monthDay < 229 ? year + 1 : year);
   }
@@ -98,11 +113,11 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
   }) as WrittenDateParser;
   writtenDate.innerExtract = (context, match) => {
     // In "10 April, 11 April" each month already has its day before it.
-    const before = context.text.slice(0, match.index);
-    const after = context.text.slice(match.index! + match[0].length);
+    const lineStart = context.text.lastIndexOf("\n", match.index! - 1) + 1;
+    const end = match.index! + match[0].trimEnd().length;
     if (
-      /\b\d{1,2}(?:st|nd|rd|th)?\s*$/i.test(before.slice(-12)) &&
-      monthNext.test(after)
+      monthAfter.test(context.text.slice(end, end + 12)) &&
+      context.text.slice(lineStart, match.index).match(dayMonthRun)?.[1]
     )
       return null;
     return writtenDates[0].innerExtract.call(writtenDate, context, match);
@@ -345,9 +360,15 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
   range.mergeResults = (between, from, to) => {
     followLeapDay(from, to);
     const result = mergeRange(between, from, to);
-    // Either merge can copy a year without 29 February onto that date. Keep the
-    // other endpoint, as when Chrono drops an impossible date before merging.
-    if ([result.start, result.end].some((c) => c && isImpossibleLeapDay(c)))
+    // Either merge can copy a day or year that does not exist beside what the
+    // other endpoint states, such as 31 April in "April to May 31".
+    const impossible = [result.start, result.end].filter(
+      (endpoint) => endpoint && !isRealDate(endpoint),
+    ) as (typeof result.start)[];
+    for (const endpoint of impossible)
+      if (!endpoint.isCertain("day")) endpoint.imply("day", 1);
+    // Keep only the other endpoint, as when Chrono drops an impossible date.
+    if (impossible.some((endpoint) => endpoint.isCertain("day")))
       return isYearlessLeapDay(from.start) ? to : from;
     return result;
   };
