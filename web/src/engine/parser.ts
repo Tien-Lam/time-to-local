@@ -122,7 +122,9 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
     adapter.mergeResults = (between, from, to) => {
       const result = mergeDateTime(between, from, to);
       const date = from.start.isOnlyDate() ? from : to;
-      if (result.end && !date.end) rollOvernightEnd(result.start, result.end);
+      // Leave impossible dates such as 0/5 for Chrono's later validity filter.
+      if (result.end && !date.end && result.start.isValidDate())
+        rollOvernightEnd(result.start, result.end);
       return result;
     };
     const forwardDates = new WeakMap<ParsingContext, Set<ParsingResult>>();

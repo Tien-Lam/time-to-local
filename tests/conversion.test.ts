@@ -369,3 +369,21 @@ describe("overnight ranges do not depend on the device timezone", () => {
       }
     });
 });
+test("an impossible date before a clock range leaves the message's other times intact", () => {
+  for (const impossible of [
+    "Progress 0/5 9am-10am UTC",
+    "Log 0000-00-00 09:00-10:00 UTC",
+    "2027-00-14 11pm-1am UTC",
+    "2027-05-00 9am-10am UTC",
+    "May 0, 2027 11pm-1am UTC",
+    "Feb 30, 2027 11pm-1am UTC",
+  ]) {
+    expect(convert(impossible, options).results).toEqual([]);
+    expect(
+      convert(
+        `Meeting May 14, 2027 3pm UTC\n${impossible}`,
+        options,
+      ).results.map((r) => r.instant),
+    ).toEqual(["2027-05-14T15:00:00Z"]);
+  }
+});
