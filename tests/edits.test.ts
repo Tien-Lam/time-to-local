@@ -261,6 +261,33 @@ describe("corrected readings", () => {
     );
   });
 
+  test("keep only the notes that are still true after an edit", () => {
+    const notes = (
+      text: string,
+      edit: Parameters<typeof applyEdits>[1][""],
+    ) => {
+      const results = read(text);
+      return applyEdits(results, { [results[0].group]: edit })[0].assumptions;
+    };
+    const summer = "New York is on EDT on this date, an hour ahead of EST";
+    const april = "April 9, 2026 3pm EST";
+    expect(read(april)[0].assumptions).toContain(summer);
+    expect(notes(april, { time: "16:00:00" })).toContain(summer);
+    expect(notes(april, { zone: "Asia/Tokyo" })).toEqual([
+      "Timezone edited: Tokyo",
+    ]);
+    expect(notes(april, { date: "2026-12-09" })).toEqual([
+      "Date edited: 2026-12-09",
+    ]);
+    expect(notes("December 9, 2026 3pm EST", { date: "2026-07-09" })).toEqual([
+      "Date edited: 2026-07-09",
+      summer,
+    ]);
+    expect(notes("April 9, 2026 AoE", { time: "17:00:00" })).toEqual([
+      "Time edited: 17:00:00",
+    ]);
+  });
+
   test("read typed offsets with their written sign", () => {
     expect(resolveZone("UTC+8", "")).toBe("+08:00");
     expect(resolveZone("gmt+8", "")).toBe("+08:00");

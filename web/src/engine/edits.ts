@@ -2,7 +2,7 @@ import type { Temporal as TemporalTypes } from "@js-temporal/polyfill";
 import { temporal as Temporal } from "./temporal";
 import { civilInstants } from "./time";
 import type { TimeResult } from "./types";
-import { zoneName } from "./zones";
+import { seasonNote, zoneName } from "./zones";
 
 /** The parts of a reading the user chose. */
 export interface Edit {
@@ -22,6 +22,10 @@ const DATE_PROVENANCE =
 // These describe how a timezone was found, so they end the same way.
 const ZONE_PROVENANCE =
   /^(?:Source timezone assumed|Timezone from message context): |^City interpreted as /;
+
+// This depends on the date and the timezone, so each edit works it out again.
+const SEASON_NOTE = / on this date, an hour /;
+const TIME_PROVENANCE = /^Time assumed: /;
 
 /** The date, or date and time, as read in the source timezone. */
 export function sourceCivil(result: TimeResult): string {
@@ -162,7 +166,10 @@ function editGroup(
       },
       assumptions: [
         ...entry.assumptions.filter(
-          (value) => !newDate || !DATE_PROVENANCE.test(value),
+          (value) =>
+            !(newDate && DATE_PROVENANCE.test(value)) &&
+            !(edit.time && TIME_PROVENANCE.test(value)) &&
+            !SEASON_NOTE.test(value),
         ),
         ...(note ? [note] : []),
       ],
@@ -174,8 +181,11 @@ function editGroup(
       entry.sourceZone,
     );
     if (nonexistent) return [{ ...base, id }];
+    const seasonal = (instant: string) =>
+      seasonNote({ zone: entry.sourceZone, label: entry.sourceLabel }, instant);
     return instants.map((instant, index) => ({
       ...base,
+      assumptions: [...base.assumptions, seasonal(instant) ?? []].flat(),
       id: `${id}-${index}`,
       instant,
       interpretation:
