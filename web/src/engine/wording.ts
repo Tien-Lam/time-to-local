@@ -240,7 +240,7 @@ const ZONES: Rule[] = [
   // "3pm server time UTC", "3pm local time, Paris", "Paris: 3pm local time".
   [
     rule(
-      `(?<keep>${clockEnd}${gap},?[ \\t]?)(?:local|server)[ \\t]time,?[ \\t]{1,3}(?=(?<zone>${offset}|(?:${abbreviations})\\b|\\p{L}[\\p{L}.'-]*(?:[ \\t]\\p{Lu}[\\p{L}.'-]*){0,2}(?![\\p{L}.'-]|[ \\t]{0,3}(?:[:–—-]|\\d))))`,
+      `(?<keep>${clockEnd}${gap},?[ \\t]?)(?:local|server)[ \\t]time,?[ \\t]{1,3}(?=(?<zone>${offset}|(?:${abbreviations})\\b|\\p{L}[\\p{L}.'-]*(?:[ \\t]\\p{Lu}[\\p{L}.'-]*){0,2}(?=[ \\t]{0,3}(?:$|[\\n.;!?)]|on[ \\t]))))`,
       "giu",
     ),
     ({ groups }) => {
