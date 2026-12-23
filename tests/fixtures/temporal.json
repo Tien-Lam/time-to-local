@@ -23098,5 +23098,65 @@
       "2026-04-18T09:00:00Z"
     ],
     "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Daily at 9am ET, April 13-17",
+    "text": "Daily at 9am ET, April 13-17",
+    "instants": ["2026-04-13T13:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Every Friday at 9am ET, April 17 - May 8",
+    "text": "Every Friday at 9am ET, April 17 - May 8",
+    "instants": ["2026-04-17T13:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Tuesdays at 8pm ET April 14 - May 5",
+    "text": "Tuesdays at 8pm ET April 14 - May 5",
+    "instants": ["2026-04-15T00:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Daily at 9am ET starting April 13",
+    "text": "Daily at 9am ET starting April 13",
+    "instants": ["2026-04-13T13:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Daily at 9am ET from April 13 to April 17",
+    "text": "Daily at 9am ET from April 13 to April 17",
+    "instants": ["2026-04-13T13:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Every Tuesday 3pm ET starting May 4",
+    "text": "Every Tuesday 3pm ET starting May 4",
+    "instants": ["2026-05-05T19:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Daily 9am ET. April 20 is a holiday",
+    "text": "Daily 9am ET. April 20 is a holiday",
+    "instants": ["2026-04-06T13:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Every Friday 9am ET / 6am PT, starting April 17",
+    "text": "Every Friday 9am ET / 6am PT, starting April 17",
+    "instants": ["2026-04-17T13:00:00Z", "2026-04-17T13:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Daily at 9 ET April 8-11",
+    "text": "Daily at 9 ET April 8-11",
+    "instants": ["2026-04-08T13:00:00Z", "2026-04-09T01:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Daily at 9am ET until April 20",
+    "text": "Daily at 9am ET until April 20",
+    "instants": ["2026-04-06T13:00:00Z", "2026-04-20T13:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
   }
 ]

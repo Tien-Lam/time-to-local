@@ -928,6 +928,8 @@ function convertWording(
   const quoted = new Map<TimeResult, Repeat>();
   /** The repeating days that each time falls under, if it names no day itself. */
   const repeatOf: (Repeat | undefined)[] = [];
+  /** The first day of "Daily at 9am ET, April 13-17". */
+  const repeatsFrom: (TemporalTypes.PlainDate | undefined)[] = [];
   /** Times whose repeating days are written after a later time. */
   const borrowed = new Set<number>();
   if (repeats.length) {
@@ -964,6 +966,27 @@ function convertWording(
         repeatOf[i] = repeatOf[i + 1];
         borrowed.add(i);
       }
+    }
+    for (let i = parsed.length - 2; i >= 0; i--) {
+      const repeat = repeatOf[i];
+      const next = parsed[i + 1];
+      if (!repeat) continue;
+      if (linked[i] && repeatOf[i + 1] === repeat) {
+        repeatsFrom[i] = repeatsFrom[i + 1];
+        continue;
+      }
+      const end = Math.max(
+        parsed[i].index + parsed[i].text.trimEnd().length,
+        repeat.end,
+      );
+      if (
+        next.start.isCertain("day") &&
+        !next.start.isCertain("hour") &&
+        /^[ \t)]*[,(–:-]?[ \t]*(?:(?:starting|starts|beginning|from|effective|commencing)[ \t]{1,2}(?:on[ \t])?)?$/i.test(
+          text.slice(end, next.index).replace(anyZone, ""),
+        )
+      )
+        repeatsFrom[i] = componentDate(next.start);
     }
   }
   /** The next of its days on which a repeating time has not passed. */
@@ -1578,6 +1601,7 @@ function convertWording(
     const firstOwn = results.length;
     const endDateOwners: DateOwner[] = [];
     const repeat = repeatOf[i];
+    const repeatStart = repeatsFrom[i] ?? contextDate;
     const halves = halvesOf(i);
     // Where each reading of an hour without am or pm starts.
     const halfStarts = new Map<string, TemporalTypes.PlainDateTime>();
@@ -1812,7 +1836,7 @@ function convertWording(
               repeat,
               r,
               choice.zone,
-              contextDate,
+              repeatStart,
               halves?.[0],
             );
             repeated = date;
@@ -1824,9 +1848,9 @@ function convertWording(
               ).until(selectedDate).days,
             });
             referenceUsed =
-              !contextDate ||
-              Temporal.PlainDate.compare(contextDate, date) > 0 ||
-              !contextDate.equals(date);
+              !repeatStart ||
+              Temporal.PlainDate.compare(repeatStart, date) > 0 ||
+              !repeatStart.equals(date);
             const label = written(repeat.start, repeat.end).text.replace(
               /\.$/,
               "",
@@ -2123,7 +2147,7 @@ function convertWording(
               } else {
                 civil = dated.with({ hour: hour + half });
                 if (repeat && repeated) {
-                  day = nextRepeat(repeat, r, choice.zone, contextDate, half);
+                  day = nextRepeat(repeat, r, choice.zone, repeatStart, half);
                   civil = civil.add({ days: repeated.until(day).days });
                   repeatDays.set(key, day);
                 }
