@@ -10000,7 +10000,7 @@
     "now": "2026-04-06T22:00:00.123456789Z",
     "sourceZone": "UTC",
     "dateOrder": "dmy",
-    "instants": ["2026-04-06T22:00:00Z", "2026-04-06T12:00:00Z"],
+    "instants": ["2026-04-10T22:00:00Z", "2026-04-10T12:00:00Z"],
     "originals": ["PDT 3pm", "UTC noon"],
     "endpoints": ["undefined", "undefined"],
     "rangeIds": [null, null],
@@ -10024,7 +10024,7 @@
     "now": "2026-04-06T22:00:00.123456789Z",
     "sourceZone": "UTC",
     "dateOrder": "dmy",
-    "instants": ["2026-04-06T22:00:00Z", "2026-04-06T12:00:00Z"],
+    "instants": ["2026-04-10T22:00:00Z", "2026-04-10T12:00:00Z"],
     "originals": ["PDT 3pm", "UTC noon"],
     "endpoints": ["undefined", "undefined"],
     "rangeIds": [null, null],
@@ -10048,7 +10048,7 @@
     "now": "2026-04-06T22:00:00.123456789Z",
     "sourceZone": "UTC",
     "dateOrder": "dmy",
-    "instants": ["2026-04-06T22:00:00Z", "2026-04-06T12:00:00Z"],
+    "instants": ["2026-04-10T22:00:00Z", "2026-04-10T12:00:00Z"],
     "originals": ["PDT 3pm", "UTC noon"],
     "endpoints": ["undefined", "undefined"],
     "rangeIds": [null, null],
@@ -10072,7 +10072,7 @@
     "now": "2026-04-06T22:00:00.123456789Z",
     "sourceZone": "UTC",
     "dateOrder": "dmy",
-    "instants": ["2026-04-06T22:00:00Z", "2026-04-06T12:00:00Z"],
+    "instants": ["2026-04-10T22:00:00Z", "2026-04-10T12:00:00Z"],
     "originals": ["PDT 3pm", "UTC noon"],
     "endpoints": ["undefined", "undefined"],
     "rangeIds": [null, null],
@@ -10820,7 +10820,7 @@
     "now": "2026-04-06T22:00:00.123456789Z",
     "sourceZone": "Asia/Tokyo",
     "dateOrder": "dmy",
-    "instants": ["2026-04-06T22:00:00Z", "2026-04-06T12:00:00Z"],
+    "instants": ["2026-04-10T22:00:00Z", "2026-04-10T12:00:00Z"],
     "originals": ["PDT 3pm", "UTC noon"],
     "endpoints": ["undefined", "undefined"],
     "rangeIds": [null, null],
@@ -10844,7 +10844,7 @@
     "now": "2026-04-06T22:00:00.123456789Z",
     "sourceZone": "Asia/Tokyo",
     "dateOrder": "dmy",
-    "instants": ["2026-04-06T22:00:00Z", "2026-04-06T12:00:00Z"],
+    "instants": ["2026-04-10T22:00:00Z", "2026-04-10T12:00:00Z"],
     "originals": ["PDT 3pm", "UTC noon"],
     "endpoints": ["undefined", "undefined"],
     "rangeIds": [null, null],
@@ -10868,7 +10868,7 @@
     "now": "2026-04-06T22:00:00.123456789Z",
     "sourceZone": "Asia/Tokyo",
     "dateOrder": "dmy",
-    "instants": ["2026-04-06T22:00:00Z", "2026-04-06T12:00:00Z"],
+    "instants": ["2026-04-10T22:00:00Z", "2026-04-10T12:00:00Z"],
     "originals": ["PDT 3pm", "UTC noon"],
     "endpoints": ["undefined", "undefined"],
     "rangeIds": [null, null],
@@ -10892,7 +10892,7 @@
     "now": "2026-04-06T22:00:00.123456789Z",
     "sourceZone": "Asia/Tokyo",
     "dateOrder": "dmy",
-    "instants": ["2026-04-06T22:00:00Z", "2026-04-06T12:00:00Z"],
+    "instants": ["2026-04-10T22:00:00Z", "2026-04-10T12:00:00Z"],
     "originals": ["PDT 3pm", "UTC noon"],
     "endpoints": ["undefined", "undefined"],
     "rangeIds": [null, null],
@@ -17813,5 +17813,65 @@
     "sourceIndices": [50],
     "sourceZones": ["+00:00"],
     "rangeIds": [null]
+  },
+  {
+    "name": "year boundary range inherits the later stated year 2024-01-01 dmy",
+    "text": "December 31 at 11pm UTC to January 1, 2028 1am UTC",
+    "referenceDate": "2024-01-01",
+    "dateOrder": "dmy",
+    "instants": ["2027-12-31T23:00:00Z", "2028-01-01T01:00:00Z"],
+    "endpoints": ["start", "end"],
+    "assumptions": [[], []]
+  },
+  {
+    "name": "year boundary range inherits the later stated year 2030-12-31 dmy",
+    "text": "December 31 at 11pm UTC to January 1, 2028 1am UTC",
+    "referenceDate": "2030-12-31",
+    "dateOrder": "dmy",
+    "instants": ["2027-12-31T23:00:00Z", "2028-01-01T01:00:00Z"],
+    "endpoints": ["start", "end"],
+    "assumptions": [[], []]
+  },
+  {
+    "name": "year boundary range without a stated year dmy",
+    "text": "December 31 at 11pm UTC to January 1 at 1am UTC",
+    "referenceDate": "2030-12-31",
+    "dateOrder": "dmy",
+    "instants": ["2030-12-31T23:00:00Z", "2031-01-01T01:00:00Z"],
+    "endpoints": ["start", "end"],
+    "assumptions": [
+      ["Year assumed: 2030", "Reference date used: 2030-12-31"],
+      ["Year assumed: 2031", "Reference date used: 2030-12-31"]
+    ]
+  },
+  {
+    "name": "year boundary range inherits the later stated year 2024-01-01 mdy",
+    "text": "December 31 at 11pm UTC to January 1, 2028 1am UTC",
+    "referenceDate": "2024-01-01",
+    "dateOrder": "mdy",
+    "instants": ["2027-12-31T23:00:00Z", "2028-01-01T01:00:00Z"],
+    "endpoints": ["start", "end"],
+    "assumptions": [[], []]
+  },
+  {
+    "name": "year boundary range inherits the later stated year 2030-12-31 mdy",
+    "text": "December 31 at 11pm UTC to January 1, 2028 1am UTC",
+    "referenceDate": "2030-12-31",
+    "dateOrder": "mdy",
+    "instants": ["2027-12-31T23:00:00Z", "2028-01-01T01:00:00Z"],
+    "endpoints": ["start", "end"],
+    "assumptions": [[], []]
+  },
+  {
+    "name": "year boundary range without a stated year mdy",
+    "text": "December 31 at 11pm UTC to January 1 at 1am UTC",
+    "referenceDate": "2030-12-31",
+    "dateOrder": "mdy",
+    "instants": ["2030-12-31T23:00:00Z", "2031-01-01T01:00:00Z"],
+    "endpoints": ["start", "end"],
+    "assumptions": [
+      ["Year assumed: 2030", "Reference date used: 2030-12-31"],
+      ["Year assumed: 2031", "Reference date used: 2030-12-31"]
+    ]
   }
 ]
