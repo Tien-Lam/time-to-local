@@ -2,6 +2,7 @@ import {
   abbreviations,
   clockEnd,
   countries,
+  gap,
   iana,
   names,
   offset,
@@ -61,8 +62,8 @@ const ALONE = rule(
 );
 // The Zoom list "Time: Apr 7, 2026 09:00 AM PT / Every week on Tue / ...".
 const hasClock = rule(clockEnd, "i");
-// A zone below "3:00 PM" belongs to that time, as in text copied from a page.
-const clockAbove = rule(`${clockEnd}[ \\t]{0,3}\\n$`, "i");
+// A clock on this line, not followed by a zone of its own.
+const bareClock = rule(`${clockEnd}(?!${gap}\\(?${token})`, "i");
 const RECURRING = rule(
   `^[ \\t]{0,3}Time:[^\\n]{0,60}${clockEnd}[ \\t]{0,3}(?<zone>${named})[^\\n]{0,40}\\n[ \\t]{0,8}Every\\b`,
   "gim",
@@ -74,50 +75,76 @@ export function zoneNotes(
   read: (phrase: string) => { token: string } | undefined,
 ): ZoneNote[] {
   const notes: ZoneNote[] = [];
-  const add = (index: number, everywhere: boolean, token: string) => {
+  const section = (index: number, extend: boolean) => {
     const { text } = message;
-    const breaks = [...text.matchAll(/\n[ \t]*(?=\n)/g)].map(
-      (match) => match.index!,
-    );
-    const later = [...breaks.filter((at) => at >= index), text.length];
+    const breaks = [...text.matchAll(/\n(?:[ \t·]*\n)+/g)];
+    const later = [
+      ...breaks.map((match) => match.index!).filter((at) => at >= index),
+      text.length,
+    ];
+    const start = breaks
+      .map((match) => match.index! + match[0].length)
+      .filter((at) => at <= index)
+      .at(-1);
     // A blank line under a heading does not end what it heads.
     const end =
-      everywhere || hasClock.test(text.slice(index, later[0]))
+      !extend || hasClock.test(text.slice(index, later[0]))
         ? later[0]
         : (later[1] ?? later[0]);
-    notes.push({
-      index,
-      start: breaks.filter((at) => at < index).at(-1) ?? 0,
-      end,
-      everywhere,
-      token,
-    });
+    return { start: start ?? 0, end };
   };
   const take = (
     pattern: RegExp,
-    everywhere: boolean,
-    belongs: (before: string, match: RegExpMatchArray) => boolean = () => true,
+    kind: "everywhere" | "heading" | "line",
+    accept: (match: RegExpMatchArray) => boolean = () => true,
   ) =>
     message.blank(pattern, (match, index) => {
       const { zone: written } = match.groups!;
-      if (!belongs(message.text.slice(0, match.index!), match)) return false;
       const zone = read(written) ?? read(written.split(/[ \t]and\b/i)[0]);
-      if (!zone) return false;
-      add(index, everywhere, zone.token);
+      if (!zone || !accept(match)) return false;
+      const scope = section(index, kind === "heading");
+      // A zone with no time below it belongs to the time above, if any.
+      if (
+        kind !== "everywhere" &&
+        !hasClock.test(message.text.slice(index, scope.end))
+      )
+        return false;
+      notes.push({
+        index,
+        ...scope,
+        everywhere: kind === "everywhere",
+        token: zone.token,
+      });
       return true;
     });
+  // In "3pm Friday / ET / 4pm Saturday / PT" each zone ends the line above.
+  const followsClock = ({ index }: RegExpMatchArray) => {
+    const above = message.text.slice(0, index).trimEnd();
+    return bareClock.test(above.slice(above.lastIndexOf("\n") + 1));
+  };
   for (const match of message.text.matchAll(RECURRING)) {
     const zone = read(match.groups!.zone);
-    if (zone) add(match.index! + match[0].length, false, zone.token);
+    const index = match.index! + match[0].length;
+    if (zone)
+      notes.push({
+        index,
+        ...section(index, false),
+        everywhere: false,
+        token: zone.token,
+      });
   }
-  const statement = (_: string, match: RegExpMatchArray) =>
-    message.text[match.index! + match[0].length] !== "?";
-  take(ALL_TIMES, true, statement);
-  take(ALL_EVENTS, true, statement);
+  // "Are all times in EST?" and "If all times are in ET, call me" state nothing.
+  const states = (match: RegExpMatchArray) =>
+    message.text[match.index! + match[0].length] !== "?" &&
+    !/\b(?:if|whether|unless)[ \t]+$/i.test(
+      message.text.slice(Math.max(0, match.index! - 10), match.index),
+    );
+  take(ALL_TIMES, "everywhere", states);
+  take(ALL_EVENTS, "everywhere", states);
   // In "3pm on April 9, 2026 (ET)" the zone belongs to the clock.
-  take(HEADING, false, (_, { groups }) => !hasClock.test(groups!.keep));
-  take(COLUMN, false);
-  take(ALONE, false, (before) => !clockAbove.test(before));
+  take(HEADING, "heading", ({ groups }) => !hasClock.test(groups!.keep));
+  take(COLUMN, "heading");
+  take(ALONE, "line", (match) => !followsClock(match));
   return notes;
 }
 
@@ -127,7 +154,7 @@ export function noteFor(
   index: number,
 ): ZoneNote | undefined {
   const inside = notes.filter(
-    (note) => note.start <= index && index <= note.end,
+    (note) => note.start < index && index <= note.end,
   );
   const above = inside.filter((note) => note.index <= index);
   const everywhere = notes.filter((note) => note.everywhere);

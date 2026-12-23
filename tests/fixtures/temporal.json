@@ -20969,5 +20969,81 @@
     "text": "All times Chicago. 3pm",
     "instants": ["2026-04-06T20:00:00Z"],
     "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 7pm / Saturday, April 11, 2026 (ET) / Main Hall",
+    "text": "7pm\nSaturday, April 11, 2026 (ET)\nMain Hall",
+    "instants": ["2026-04-11T23:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Kickoff 3pm April 11, 2026 / ET / Main Hall",
+    "text": "Kickoff 3pm April 11, 2026\nET\nMain Hall",
+    "instants": ["2026-04-11T19:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 11, 2026 (ET) /  /  / 7pm Main show",
+    "text": "April 11, 2026 (ET)\n\n\n7pm Main show",
+    "instants": ["2026-04-11T23:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 3pm April 9 2026 / EST / Room 4",
+    "text": "3pm April 9 2026\nEST\nRoom 4",
+    "instants": ["2026-04-09T20:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 3pm Friday / ET / 4pm Saturday / PT / ",
+    "text": "3pm Friday\nET\n4pm Saturday\nPT\n",
+    "instants": ["2026-04-03T19:00:00Z", "2026-04-04T23:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 3pm /  / EST /  / Room 4",
+    "text": "3pm\n\nEST\n\nRoom 4",
+    "instants": ["2026-04-06T20:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 9 2026 / ET / 3pm / 4pm",
+    "text": "April 9 2026\nET\n3pm\n4pm",
+    "instants": ["2026-04-09T19:00:00Z", "2026-04-09T20:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 9 2026 / All times ET / 3pm / 4pm",
+    "text": "April 9 2026\nAll times ET\n3pm\n4pm",
+    "instants": ["2026-04-09T19:00:00Z", "2026-04-09T20:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Thanks / PT /  / 3pm works",
+    "text": "Thanks\nPT\n\n3pm works",
+    "instants": ["2026-04-06T09:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: All times ET / 3pm /  / 4pm /  / All times PT / 5pm",
+    "text": "All times ET\n3pm\n\n4pm\n\nAll times PT\n5pm",
+    "instants": [
+      "2026-04-06T19:00:00Z",
+      "2026-04-06T20:00:00Z",
+      "2026-04-07T00:00:00Z"
+    ],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: If all times are in ET, call me 3pm",
+    "text": "If all times are in ET, call me 3pm",
+    "instants": ["2026-04-06T09:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Meeting at 3pm, / ET / Thanks",
+    "text": "Meeting at 3pm,\nET\nThanks",
+    "instants": ["2026-04-06T19:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
   }
 ]

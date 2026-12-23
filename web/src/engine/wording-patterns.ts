@@ -75,6 +75,11 @@ export class Rewriter implements Wording {
         this.text.slice(0, start) +
         this.text.slice(start, end).replace(/[^\n]/g, " ") +
         this.text.slice(end);
+      // An emptied line must not become a paragraph break.
+      const line = this.text.lastIndexOf("\n", end - 1) + 1;
+      const next = this.text.indexOf("\n", end);
+      if (!this.text.slice(line, next < 0 ? undefined : next).trim())
+        this.text = `${this.text.slice(0, line)}·${this.text.slice(line + 1)}`;
     }
   }
   written(start: number, end: number) {
