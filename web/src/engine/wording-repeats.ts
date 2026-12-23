@@ -23,7 +23,8 @@ const day =
 const every = "(?:(?:every|each)[ \\t])?";
 const days = `(?:${[
   `${every}${day}[ \\t]?(?:-|–|—|to|through|thru|till?)[ \\t]?${every}${day}`,
-  `${every}${day}(?:[ \\t]?(?:,[ \\t]?(?:and[ \\t]|&[ \\t]?)?|&[ \\t]?|/|\\+[ \\t]?|and[ \\t])${every}${day})+`,
+  `${every}${day}(?:,[ \\t]?${every}${day}){0,6},?[ \\t]?(?:and[ \\t]|&[ \\t]?)${every}${day}`,
+  `${every}${day}(?:[ \\t]?[,/+][ \\t]?${every}${day})+`,
   `(?:every|each)[ \\t]${day}`,
   "every[ \\t]?day|each[ \\t]day|daily|nightly|(?:7|seven)[ \\t]days[ \\t]a[ \\t]week",
   "(?:every[ \\t]|each[ \\t])week(?:day|end)|weekdays|weekends",
@@ -44,13 +45,14 @@ const BEFORE_CLOCK = rule(
 const EXPLICIT =
   /every|each|daily|nightly|weekdays|weekends|days a week|days\b.*days\b/i;
 const NOT_REPEATING =
-  /(?:\b(?:last|next|past)|(?:\b(?:closed|busy|away|off|unavailable|can't|cannot|can’t|not|don't|don’t|won't|won’t|except|no|moved|moving|changed|shifted|switched|rescheduled|postponed|pushed)\b[^\n.;,]{0,16}))[ \t]$/i;
+  /(?:\b(?:last|next|past)|(?:\b(?:closed|closes|shut|busy|away|unavailable|can't|cannot|can’t|not|don't|don’t|won't|won’t|except|no|moved|moving|changed|shifted|switched|rescheduled|postponed|pushed)\b[^\n.;,]{0,16}))[ \t]$/i;
 
 /** Whether the days are ones that a time repeats on, and on which side of it. */
 function placeOf(
   written: string,
   before: string,
   after: string,
+  columns: boolean,
 ): "leading" | "trailing" | undefined {
   const explicit = EXPLICIT.test(written);
   if (!explicit && NOT_REPEATING.test(before)) return;
@@ -58,9 +60,14 @@ function placeOf(
   const next = after.match(BEFORE_CLOCK)?.groups;
   const joined = /\b(?:to|through|thru|till?)\b|[-–—]/i.test(written);
   if (first && !(next && first.groups!.comma)) {
-    // "8pm ET Friday, Saturday 2pm ET" is two events.
-    if (next && !next.between.trim())
-      return explicit || joined ? "leading" : undefined;
+    if (next && /^[ \t]*$/.test(next.between)) {
+      // "Mon-Fri 9am Sat-Sun 10am" goes on as it began.
+      if (columns) return "leading";
+      // "8pm ET Friday, Saturday 2pm ET" is two events.
+      return explicit || joined || written.endsWith(".")
+        ? "trailing"
+        : undefined;
+    }
     return /^[ \t]?(?:[-–&\d]|\/(?![ \t]?\d))/.test(after)
       ? undefined
       : "trailing";
@@ -105,10 +112,12 @@ export function repeatingDays(message: Rewriter): Repeat[] {
   const { text } = message;
   message.blank(DAYS, (match, end) => {
     const start = match.index!;
+    const last = repeats.at(-1);
     const place = placeOf(
       match[0],
       text.slice(Math.max(0, start - 50), start),
       text.slice(end, end + 60),
+      !!last && !last.trailing && !/\n/.test(text.slice(last.end, start)),
     );
     if (!place) return false;
     const trailing = place === "trailing";

@@ -1021,8 +1021,9 @@ function convertWording(
     let following = index + 1;
     while (parsed[following] && !/\d/.test(parsed[following].text)) following++;
     const last = at + clocks.at(-1)!.index! + clocks.at(-1)![0].length;
+    const line = text.lastIndexOf("\n", at) + 1;
     const from = Math.max(
-      text.lastIndexOf("\n", at) + 1,
+      line,
       previous < 0
         ? 0
         : parsed[previous].index + parsed[previous].text.trimEnd().length,
@@ -1035,11 +1036,20 @@ function convertWording(
             /\b(?:(morning|breakfast)|afternoon|evening|tonight|night|dinner)\b/gi,
           ),
       ].map((match): 0 | 12 => (match[1] ? 0 : 12));
+    const before = text.slice(from, last);
     const half =
-      said(text.slice(from, last)).at(-1) ??
+      said(before.slice(before.lastIndexOf(",") + 1)).at(-1) ??
       said(
-        text.slice(last, parsed[following]?.index).match(/^[^\n.,;!?]*/)![0],
-      )[0];
+        text
+          .slice(
+            last,
+            parsed[following] &&
+              parsed[following].index + parsed[following].text.search(/\d/),
+          )
+          .match(/^[^\n.,;!?]*/)![0],
+      )[0] ??
+      // "Tonight, 8 ET", unless an earlier time on the line took the word.
+      (/\d/.test(text.slice(line, at)) ? undefined : said(before).at(-1));
     return half === undefined ? [0, 12] : [half];
   };
   // The dates of the last weekday named, by timezone.

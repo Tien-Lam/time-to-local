@@ -23,7 +23,7 @@ const NOT_CLOCKS = rule(
   "i",
 );
 const SCORE = rule(
-  "\\b(?:(?:up|down|over)[ \\t]|(?:won|win|lead|leads|led|leading|trail|trails|trailing|lost|lose|beat|beats|defeated|finished|score|scored|final)\\b[^\\n.;]{0,30})$",
+  "\\b(?:(?<!sign[ \\t]|open[ \\t])(?:up|down|over)[ \\t]|final(?:[ \\t]score)?[ \\t:]{1,3}|(?:won|win|lead|leads|led|leading|trail|trails|trailing|lost|lose|beat|beats|defeated|finished|score|scored)\\b[^\\n.;]{0,30})$",
   "i",
 );
 const shortMonth = "(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)";
@@ -59,7 +59,7 @@ const bareRange = (clocks: string[]) =>
   ).join(" - ");
 /** "after 5 CT scans", "a 2-1 ET win": the letters are not a timezone. */
 const COUNTED =
-  /^[ \t]{0,2}(?:(?:win|loss|victory|defeat|draw|scan|session|patient|score)\b|(?!(?:is|was|this|as|us|thanks|always|unless|across|perhaps|sometimes|plus|works|starts|begins|ends|opens|closes|kicks|goes|runs|airs|lasts|means|hours|days|guys|folks|weekdays|weekends|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|tues|thurs|sundays)\b)[a-z]+s\b)/;
+  /^[ \t]{0,2}(?:(?:win|loss|victory|defeat|draw|scan|patient|score)\b|(?!(?:is|was|this|as|us|thanks|always|unless|across|perhaps|sometimes|plus|works|starts|begins|ends|opens|closes|kicks|goes|runs|airs|lasts|means|hours|days|doors|gates|guys|folks|weekdays|weekends|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|tues|thurs|sundays)\b)[a-z]+s\b)/;
 /** Whether numbers before a timezone are a date, a score or a count of things. */
 function notHours(match: RegExpMatchArray): boolean {
   const { from, to } = match.groups!;
@@ -79,6 +79,22 @@ function notHours(match: RegExpMatchArray): boolean {
 export const CHARACTERS: Rule[] = [
   [/[\u200B-\u200F\u2060\uFEFF]/g, () => ""],
   [/[\u00A0\u2009\u202F\u3000]/g, () => " "],
+  // The dash of a list item is not the dash of a range.
+  [
+    /(?<keep>^[ \t]{0,6})[-–—](?=[ \t])/gm,
+    ({ index, input }) => {
+      const next = input!.indexOf("\n", index);
+      const last = input!.lastIndexOf("\n", index! - 2) + 1;
+      return [last, next + 1].some(
+        (line) =>
+          line !== index &&
+          (line || last < index!) &&
+          /^[ \t]{0,6}[-–—][ \t]/.test(input!.slice(line, line + 8)),
+      )
+        ? "•"
+        : undefined;
+    },
+  ],
   // Full-width "１５：００（JST）".
   [
     /[\uFF01-\uFF5E]/g,
