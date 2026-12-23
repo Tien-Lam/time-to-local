@@ -115,6 +115,7 @@ test("days follow the month and a skipped hour is explained", async ({
   await expect(page.locator(".result .warning")).toContainText(
     "02:00 doesn’t exist in Sydney",
   );
+  await expect(page.locator(".live-indicator")).toHaveText("Check time");
   await expect(page.locator(".hero-time")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Copy / })).toHaveCount(0);
   await wheel(page, "Hour").press("ArrowDown");
@@ -175,6 +176,97 @@ test("a range can be corrected end by end", async ({ page }) => {
   await expect(page.getByText("This range ends before it starts")).toHaveCount(
     0,
   );
+});
+
+/** Leave a wheel moving, as a flick does. */
+const flick = (page: Page, name: string, rows: number) =>
+  wheel(page, name).evaluate((element, rows) => {
+    const row = parseFloat(getComputedStyle(element.children[0]).height);
+    element.scrollBy({ top: row * rows, behavior: "instant" });
+  }, rows);
+
+test("acting before a wheel settles uses the row under the band", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async (value: string) => {
+          (window as any).__copied = value;
+        },
+      },
+    }),
+  );
+  await open(page, "April 9, 2026 3pm UTC", "24");
+  await flick(page, "Hour", 3);
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.locator(".hero-time")).toHaveText("18:00");
+  await page.getByRole("button", { name: /^Edit date/ }).click();
+  await flick(page, "Hour", 1);
+  await page.getByRole("button", { name: /^Copy / }).click();
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__copied))
+    .toMatch(/^19:00 /);
+  await flick(page, "Hour", 1);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".hero-time")).toHaveText("20:00");
+});
+
+test("leaving for About never invents a time, and the wheels return in step", async ({
+  page,
+}) => {
+  await open(page, "April 9, 2026 3pm UTC", "24");
+  const about = async (hidden: boolean) => {
+    await page.evaluate(
+      (hash) => (location.hash = hash),
+      hidden ? "about" : "converter",
+    );
+    await expect(page.locator("main[data-app-ready]")).toBeVisible({
+      visible: !hidden,
+    });
+  };
+  await flick(page, "Hour", 2);
+  await about(true);
+  // Longer than the settle delay, so a late commit would already be visible.
+  await page.waitForTimeout(400);
+  await about(false);
+  const shown = await wheel(page, "Hour").getAttribute("aria-valuetext");
+  expect(["15", "17"]).toContain(shown);
+  await expect(page.locator(".hero-time")).toHaveText(`${shown}:00`);
+  await expect.poll(() => centred(page, "Hour")).toBe(shown);
+  await wheel(page, "Hour").press("PageDown");
+  await about(true);
+  await about(false);
+  const stepped = String(Number(shown) + 5);
+  await expect(page.locator(".hero-time")).toHaveText(`${stepped}:00`);
+  await expect.poll(() => centred(page, "Hour")).toBe(stepped);
+});
+
+test("undo returns to a year outside the usual list after reopening", async ({
+  page,
+}) => {
+  await open(page, "April 9, 1950 3pm UTC", "24");
+  await wheel(page, "Year").focus();
+  await page.keyboard.type("1980");
+  await expect(page.locator(".result-date")).toContainText("1980");
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: /^Edit date/ }).click();
+  await page.getByRole("button", { name: "Undo edit" }).click();
+  await expect(page.locator(".result-date")).toContainText("1950");
+  await expect.poll(() => centred(page, "Year")).toBe("1950");
+});
+
+test.describe("other calendars", () => {
+  test.use({ locale: "fa-IR" });
+  test("the reading and its wheels both use Gregorian dates", async ({
+    page,
+  }) => {
+    await open(page, "April 9, 2026 3pm UTC", "24");
+    const month = await wheel(page, "Month").getAttribute("aria-valuetext");
+    expect(month).toBe("آوریل");
+    await expect(page.locator(".detected-trigger")).toContainText("آوریل");
+    await expect(wheel(page, "Year")).toHaveAttribute("aria-valuenow", "2026");
+  });
 });
 
 for (const design of [undefined, "aqua"])

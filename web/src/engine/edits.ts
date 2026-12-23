@@ -3,11 +3,17 @@ import { temporal as Temporal } from "./temporal";
 import { civilInstants } from "./time";
 import type { TimeResult } from "./types";
 
-/** Corrected source readings, keyed by result group (one detected mention). */
-export type Edits = Readonly<Record<string, string>>;
+/** The parts of a reading the user chose, in its source timezone. */
+export interface Edit {
+  date?: string;
+  time?: string;
+}
 
-// These describe how the replaced reading was found, so they end with it.
-const READING =
+/** Corrections keyed by result group (one detected mention). */
+export type Edits = Readonly<Record<string, Edit>>;
+
+// These describe how a date was found, so they end when another is chosen.
+const DATE_PROVENANCE =
   /^(?:Date assumed|Year assumed|Reference date used|Date from message context|Date context timezone): /;
 
 /** The date, or date and time, as read in the source timezone. */
@@ -26,47 +32,64 @@ function sourceDate(civil: string): TemporalTypes.PlainDate {
   return Temporal.PlainDate.from(civil);
 }
 
-function addDays(civil: string, days: number): string {
-  return civil.includes("T")
-    ? Temporal.PlainDateTime.from(civil).add({ days }).toString()
-    : Temporal.PlainDate.from(civil).add({ days }).toString();
-}
-
-/** A label without the parts that depend on the reading being replaced. */
-function lastingInterpretation(result: TimeResult): string | undefined {
+/** A label without the parts that depend on what is being replaced. */
+function lastingInterpretation(
+  result: TimeResult,
+  newDate: boolean,
+): string | undefined {
   return (
     result.interpretation
       ?.split(" · ")
       .filter(
         (part) =>
           !part.endsWith("occurrence (clocks move back)") &&
-          !part.startsWith("Date context: "),
+          !(newDate && part.startsWith("Date context: ")),
       )
       .join(" · ") || undefined
   );
 }
 
-function editGroup(entries: TimeResult[], civil: string): TimeResult[] {
-  // One reading per source timezone: choosing a date settles date alternatives,
-  // while the timezone stays ambiguous.
-  const zones = entries.filter(
-    (entry, index) =>
-      entries.findIndex((other) => other.sourceZone === entry.sourceZone) ===
-      index,
-  );
-  return zones.flatMap((entry) => {
-    const { numericDate: _, instant: __, dateOnly, ...rest } = entry;
-    const interpretation = lastingInterpretation(entry);
+function corrected(entry: TimeResult, edit: Edit, shift: number): string {
+  const civil = sourceCivil(entry);
+  const date = edit.date ?? sourceDate(civil).add({ days: shift }).toString();
+  return entry.dateOnly ? date : `${date}T${edit.time ?? civil.slice(11)}`;
+}
+
+function editGroup(
+  entries: TimeResult[],
+  edit: Edit,
+  shift: number,
+): TimeResult[] {
+  const newDate = !!edit.date || !!shift;
+  const readings = new Map<string, TimeResult>();
+  // Only the chosen parts are shared. Changing the time keeps alternative
+  // dates, and changing either keeps alternative timezones.
+  for (const entry of entries) {
+    const key = `${entry.sourceZone}-${corrected(entry, edit, shift)}`;
+    if (!readings.has(key)) readings.set(key, entry);
+  }
+  return [...readings].flatMap(([key, entry]) => {
+    const { numericDate, instant: _, dateOnly, ...rest } = entry;
+    const civil = corrected(entry, edit, shift);
+    const interpretation = lastingInterpretation(entry, newDate);
+    const [what, value] = !newDate
+      ? ["Time", civil.slice(11)]
+      : edit.time
+        ? ["Date and time", civil.replace("T", " ")]
+        : ["Date", civil.slice(0, civil.indexOf("T") + 1 || undefined)];
     const base = {
       ...rest,
+      ...(newDate || !numericDate ? {} : { numericDate }),
       interpretation,
       edited: { civil, from: sourceCivil(entry) },
       assumptions: [
-        ...entry.assumptions.filter((value) => !READING.test(value)),
-        `${dateOnly ? "Date" : "Date and time"} edited: ${civil.replace("T", " ")}`,
+        ...entry.assumptions.filter(
+          (value) => !newDate || !DATE_PROVENANCE.test(value),
+        ),
+        `${what} edited: ${value.replace(/T$/, "")}`,
       ],
     };
-    const id = `${entry.group}-edited-${entry.sourceZone}`;
+    const id = `${entry.group}-edited-${key}`;
     if (dateOnly) return [{ ...base, id, dateOnly: civil }];
     const { instants, nonexistent } = civilInstants(
       Temporal.PlainDateTime.from(civil),
@@ -88,7 +111,7 @@ function editGroup(entries: TimeResult[], civil: string): TimeResult[] {
 /**
  * Replace detected readings with the user's corrections. The parser's results
  * stay intact, so removing an edit restores them. Moving a range's start to
- * another day moves its end too, until the end has its own correction.
+ * another day moves its end too, until the end has a date of its own.
  */
 export function applyEdits(results: TimeResult[], edits: Edits): TimeResult[] {
   if (!Object.keys(edits).length) return results;
@@ -96,25 +119,26 @@ export function applyEdits(results: TimeResult[], edits: Edits): TimeResult[] {
   for (const result of results)
     groups.set(result.group, [...(groups.get(result.group) ?? []), result]);
   const shifts = new Map<string, number>();
-  for (const [group, [first]] of groups)
-    if (first.rangeId && first.endpoint === "start" && edits[group])
+  for (const [group, [first]] of groups) {
+    const date = edits[group]?.date;
+    if (first.rangeId && first.endpoint === "start" && date)
       shifts.set(
         first.rangeId,
-        sourceDate(sourceCivil(first)).until(sourceDate(edits[group])).days,
+        sourceDate(sourceCivil(first)).until(sourceDate(date)).days,
       );
+  }
   return [...groups].flatMap(([group, entries]) => {
     const [first] = entries;
+    const edit = edits[group] ?? {};
     const shift =
-      first.endpoint === "end" ? (shifts.get(first.rangeId ?? "") ?? 0) : 0;
-    const civil =
-      edits[group] ??
-      (shift ? addDays(sourceCivil(first), shift) : sourceCivil(first));
-    // An untouched reading keeps its alternatives and explanations.
-    if (
-      (!edits[group] && !shift) ||
-      entries.every((entry) => sourceCivil(entry) === civil)
+      first.endpoint === "end" && !edit.date
+        ? (shifts.get(first.rangeId ?? "") ?? 0)
+        : 0;
+    // A reading put back as it was keeps its explanations.
+    return entries.every(
+      (entry) => corrected(entry, edit, shift) === sourceCivil(entry),
     )
-      return entries;
-    return editGroup(entries, civil);
+      ? entries
+      : editGroup(entries, edit, shift);
   });
 }

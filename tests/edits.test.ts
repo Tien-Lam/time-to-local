@@ -1,7 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { convert } from "../web/src/engine/convert";
 import { applyEdits, sourceCivil } from "../web/src/engine/edits";
-import { rangePair, resultGroups } from "../web/src/engine/presentation";
+import {
+  endsBeforeStart,
+  rangePair,
+  resultGroups,
+} from "../web/src/engine/presentation";
 import { copyText } from "../web/src/engine/time";
 import type { ConversionOptions } from "../web/src/engine/types";
 
@@ -20,7 +24,7 @@ describe("corrected readings", () => {
     const results = read("April 9, 2026 3pm in Tokyo");
     const before = structuredClone(results);
     const [edited] = applyEdits(results, {
-      [results[0].group]: "2026-04-10T16:30:00",
+      [results[0].group]: { date: "2026-04-10", time: "16:30:00" },
     });
     expect(edited.instant).toBe("2026-04-10T07:30:00Z");
     expect(edited.sourceLabel).toBe(results[0].sourceLabel);
@@ -39,7 +43,7 @@ describe("corrected readings", () => {
     const results = read("tomorrow 3pm");
     expect(results[0].assumptions.join()).toContain("Reference date used");
     const [edited] = applyEdits(results, {
-      [results[0].group]: "2026-05-02T15:00:00",
+      [results[0].group]: { date: "2026-05-02", time: "15:00:00" },
     });
     expect(edited.instant).toBe("2026-05-02T09:15:00Z");
     expect(edited.assumptions.join()).not.toContain("Reference date used");
@@ -50,7 +54,7 @@ describe("corrected readings", () => {
     const results = read("04/09/2026 3pm UTC");
     expect(results[0].numericDate?.order).toBe("mdy");
     const [edited] = applyEdits(results, {
-      [results[0].group]: "2026-09-04T15:00:00",
+      [results[0].group]: { date: "2026-09-04", time: "15:00:00" },
     });
     expect(edited.instant).toBe("2026-09-04T15:00:00Z");
     expect(edited.numericDate).toBeUndefined();
@@ -59,7 +63,7 @@ describe("corrected readings", () => {
   test("keep an ambiguous timezone ambiguous", () => {
     const results = read("April 9, 2026 3pm CST");
     const edited = applyEdits(results, {
-      [results[0].group]: "2026-04-09T16:00:00",
+      [results[0].group]: { date: "2026-04-09", time: "16:00:00" },
     });
     expect(instants(edited)).toEqual([
       "2026-04-09T22:00:00Z",
@@ -68,10 +72,37 @@ describe("corrected readings", () => {
     expect(resultGroups(edited)[0].ambiguous).toBe(true);
   });
 
+  test("changing only the time keeps every date alternative and its source", () => {
+    const late = { ...options, now: "2026-04-08T18:00:00Z" };
+    const results = convert("CST today 3pm", late).results;
+    expect(instants(results)).toEqual([
+      "2026-04-08T21:00:00Z",
+      "2026-04-09T07:00:00Z",
+    ]);
+    const group = results[0].group;
+    const later = applyEdits(results, { [group]: { time: "15:01:00" } });
+    expect(instants(later)).toEqual([
+      "2026-04-08T21:01:00Z",
+      "2026-04-09T07:01:00Z",
+    ]);
+    expect(later[0].assumptions.join()).toContain("Reference date used");
+    expect(later[0].assumptions).toContain("Time edited: 15:01:00");
+    const dated = applyEdits(results, { [group]: { date: "2026-04-10" } });
+    expect(instants(dated)).toEqual([
+      "2026-04-10T21:00:00Z",
+      "2026-04-10T07:00:00Z",
+    ]);
+    const numeric = read("04/09/2026 3pm UTC");
+    expect(
+      applyEdits(numeric, { [numeric[0].group]: { time: "16:00:00" } })[0]
+        .numericDate,
+    ).toEqual({ date: "2026-04-09", order: "mdy" });
+  });
+
   test("offer both occurrences of a repeated hour, and settle them again", () => {
     const single = read("April 5, 2026 5am Australia/Sydney");
     const repeated = applyEdits(single, {
-      [single[0].group]: "2026-04-05T02:30:00",
+      [single[0].group]: { date: "2026-04-05", time: "02:30:00" },
     });
     expect(instants(repeated)).toEqual([
       "2026-04-04T15:30:00Z",
@@ -84,7 +115,7 @@ describe("corrected readings", () => {
     const fold = read("April 5, 2026 2:30am Australia/Sydney");
     expect(fold).toHaveLength(2);
     const settled = applyEdits(fold, {
-      [fold[0].group]: "2026-04-05T05:00:00",
+      [fold[0].group]: { date: "2026-04-05", time: "05:00:00" },
     });
     expect(instants(settled)).toEqual(["2026-04-04T19:00:00Z"]);
     expect(settled[0].interpretation).toBeUndefined();
@@ -93,7 +124,7 @@ describe("corrected readings", () => {
   test("give a skipped hour no converted time", () => {
     const results = read("October 4, 2026 5am Australia/Sydney");
     const [edited] = applyEdits(results, {
-      [results[0].group]: "2026-10-04T02:30:00",
+      [results[0].group]: { date: "2026-10-04", time: "02:30:00" },
     });
     expect(edited.instant).toBeUndefined();
     expect(edited.dateOnly).toBeUndefined();
@@ -103,7 +134,9 @@ describe("corrected readings", () => {
   test("move a range's end with its start date until the end is corrected", () => {
     const results = read("April 9, 2026 11pm-1am UTC");
     const [start, end] = results;
-    const moved = applyEdits(results, { [start.group]: "2026-04-11T22:00:00" });
+    const moved = applyEdits(results, {
+      [start.group]: { date: "2026-04-11", time: "22:00:00" },
+    });
     expect(instants(moved)).toEqual([
       "2026-04-11T22:00:00Z",
       "2026-04-12T01:00:00Z",
@@ -111,8 +144,8 @@ describe("corrected readings", () => {
     expect(rangePair(resultGroups(moved)[0])).toBeDefined();
     // Choosing the originally detected end is still the user's choice.
     const both = applyEdits(results, {
-      [start.group]: "2026-04-11T22:00:00",
-      [end.group]: "2026-04-10T01:00:00",
+      [start.group]: { date: "2026-04-11", time: "22:00:00" },
+      [end.group]: { date: "2026-04-10", time: "01:00:00" },
     });
     expect(instants(both)).toEqual([
       "2026-04-11T22:00:00Z",
@@ -120,13 +153,33 @@ describe("corrected readings", () => {
     ]);
     // A new start time alone leaves the end where it was read.
     expect(
-      instants(applyEdits(results, { [start.group]: "2026-04-09T21:00:00" })),
+      instants(
+        applyEdits(results, {
+          [start.group]: { date: "2026-04-09", time: "21:00:00" },
+        }),
+      ),
     ).toEqual(["2026-04-09T21:00:00Z", "2026-04-10T01:00:00Z"]);
+  });
+
+  test("notice a range that ends before it starts, even when ambiguous", () => {
+    for (const zone of ["UTC", "CST"]) {
+      const results = read(`April 9, 2026 9am-11am ${zone}`);
+      const edited = (time: string) =>
+        endsBeforeStart(
+          resultGroups(
+            applyEdits(results, { [results[0].group]: { time } }),
+          )[0],
+        );
+      expect(edited("13:00:00")).toBe(true);
+      expect(edited("10:00:00")).toBe(false);
+    }
   });
 
   test("correct a date without inventing a time", () => {
     const results = read("April 9, 2026");
-    const [edited] = applyEdits(results, { [results[0].group]: "2027-01-02" });
+    const [edited] = applyEdits(results, {
+      [results[0].group]: { date: "2027-01-02" },
+    });
     expect(edited.dateOnly).toBe("2027-01-02");
     expect(edited.instant).toBeUndefined();
   });

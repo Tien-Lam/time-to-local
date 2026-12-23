@@ -1,5 +1,5 @@
 import { useMemo, useRef, type ReactNode } from "react";
-import { sourceCivil } from "../engine/edits";
+import { sourceCivil, type Edit } from "../engine/edits";
 import { temporal as Temporal } from "../engine/temporal";
 import { formatResult } from "../engine/time";
 import type { ConversionOptions, TimeResult } from "../engine/types";
@@ -8,8 +8,15 @@ import { ControlIcon } from "./ui/ControlIcon";
 import { Wheel, type WheelItem } from "./Wheel";
 import "./DetectedTime.css";
 
+/** Wheels and their label count Gregorian days, whatever the locale prefers. */
+function gregorian(options: ConversionOptions): string {
+  return new Intl.Locale(options.locale || "en-AU", {
+    calendar: "gregory",
+  }).toString();
+}
+
 /** The source reading in the same format as the converted time. */
-function describe(
+export function describeReading(
   civil: string,
   options: ConversionOptions,
 ): { time: string; date: string } {
@@ -26,7 +33,7 @@ function describe(
       assumptions: [],
       occurrences: 1,
     },
-    { ...options, targetZone: "UTC" },
+    { ...options, locale: gregorian(options), targetZone: "UTC" },
   );
 }
 
@@ -48,16 +55,19 @@ function wheelOrder(locale: string) {
 
 function DateTimeWheels({
   civil,
-  seconds,
+  detected,
   options,
   onChange,
 }: {
   civil: string;
-  seconds: boolean;
+  /** The reading Undo edit returns to. */
+  detected: string;
   options: ConversionOptions;
-  onChange: (civil: string) => void;
+  onChange: (edit: Edit) => void;
 }) {
-  const locale = options.locale || "en-AU";
+  const locale = gregorian(options);
+  const original = Temporal.PlainDateTime.from(detected);
+  const seconds = !!(original.second || original.millisecond);
   const dateOnly = !civil.includes("T");
   const date = Temporal.PlainDate.from(civil);
   const time = dateOnly ? undefined : Temporal.PlainTime.from(civil);
@@ -73,6 +83,8 @@ function DateTimeWheels({
     [locale, options.hourCycle],
   );
   const twelveHour = !!clock.resolvedOptions().hour12;
+  // Japanese counts 0 to 11 where most languages count 12, 1 to 11.
+  const zeroHour = clock.resolvedOptions().hourCycle === "h11";
   const lists = useMemo(() => {
     const number = (value: number, digits = 1) =>
       value.toLocaleString(locale, {
@@ -97,24 +109,28 @@ function DateTimeWheels({
         value: month + 1,
       })),
       // All 24 hours turn together, so passing noon changes am to pm.
-      hours: Array.from({ length: 24 }, (_, hour) => ({
-        text: twelveHour ? number(hour % 12 || 12) : number(hour, 2),
-        value: twelveHour ? hour % 12 || 12 : hour,
-        period: twelveHour ? Math.floor(hour / 12) : 0,
-      })),
+      hours: Array.from({ length: 24 }, (_, hour) => {
+        const value = twelveHour ? hour % 12 || (zeroHour ? 0 : 12) : hour;
+        return {
+          text: number(value, twelveHour ? 1 : 2),
+          value,
+          period: twelveHour ? Math.floor(hour / 12) : 0,
+        };
+      }),
       periods: [
         { text: part(9, "dayPeriod") || "AM", value: 0 },
         { text: part(21, "dayPeriod") || "PM", value: 1 },
       ],
       sixty,
     };
-  }, [locale, clock, twelveHour]);
+  }, [locale, clock, twelveHour, zeroHour]);
   const days: WheelItem[] = Array.from(
     { length: date.daysInMonth },
     (_, day) => ({ text: lists.number(day + 1), value: day + 1 }),
   );
-  const firstYear = useRef(Math.min(1970, date.year)).current;
-  const lastYear = Math.max(2100, date.year);
+  // Undo must land on a row too, so the detected year is always listed.
+  const firstYear = Math.min(1970, date.year, original.year);
+  const lastYear = Math.max(2100, date.year, original.year);
   const years: WheelItem[] = Array.from(
     { length: lastYear - firstYear + 1 },
     (_, year) => ({
@@ -127,16 +143,12 @@ function DateTimeWheels({
   // reading so the second does not undo the first.
   const newest = useRef(civil);
   newest.current = civil;
-  function change(value: string) {
-    newest.current = value;
-    onChange(value);
-  }
   function changeDate(fields: { day?: number; month?: number; year?: number }) {
-    change(
-      dateOnly
-        ? Temporal.PlainDate.from(newest.current).with(fields).toString()
-        : Temporal.PlainDateTime.from(newest.current).with(fields).toString(),
-    );
+    const next = Temporal.PlainDate.from(newest.current)
+      .with(fields)
+      .toString();
+    newest.current = next + newest.current.slice(next.length);
+    onChange({ date: next });
   }
   function changeTime(fields: {
     hour?: number;
@@ -144,11 +156,10 @@ function DateTimeWheels({
     second?: number;
   }) {
     // Hidden milliseconds belong to the detected time, not the chosen one.
-    change(
-      Temporal.PlainDateTime.from(newest.current)
-        .with({ millisecond: 0, ...fields })
-        .toString(),
-    );
+    newest.current = Temporal.PlainDateTime.from(newest.current)
+      .with({ millisecond: 0, ...fields })
+      .toString();
+    onChange({ time: newest.current.slice(11) });
   }
 
   const dateWheels = {
@@ -250,16 +261,15 @@ export function DetectedTime({
   open: boolean;
   resettable: boolean;
   onOpenChange: (open: boolean) => void;
-  onEdit: (civil: string | undefined) => void;
+  onEdit: (edit: Edit | undefined) => void;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [first] = entries;
   const civil = sourceCivil(first);
   const panel = `edit-${first.group}`;
-  const { time, date } = describe(civil, options);
+  const { time, date } = describeReading(civil, options);
   const reading = `${time ? time + " · " : ""}${date}`;
   const settled = entries.every((entry) => sourceCivil(entry) === civil);
-  const detected = Temporal.PlainDateTime.from(first.edited?.from ?? civil);
   const what = first.dateOnly ? "date" : "date and time";
   return (
     <div
@@ -302,7 +312,7 @@ export function DetectedTime({
         >
           <DateTimeWheels
             civil={civil}
-            seconds={!!(detected.second || detected.millisecond)}
+            detected={first.edited?.from ?? civil}
             options={options}
             onChange={onEdit}
           />

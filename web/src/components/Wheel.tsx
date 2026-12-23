@@ -37,15 +37,18 @@ export function Wheel({
   /** Row the component itself is scrolling to; its events are not choices. */
   const target = useRef<number>(undefined);
   const animate = useRef(false);
+  const touching = useRef(false);
   const drag = useRef<{ y: number; top: number; moved: boolean }>(undefined);
   const typed = useRef({ text: "", at: 0 });
   const latest = useRef({ index, count, onChange });
   latest.current = { index, count, onChange };
 
-  // The used height, unlike a bounding box, ignores the tilt of distant rows.
+  /** Zero while the page is hidden, when offsets read as the first row. */
   const rowHeight = () => {
-    const row = element.current?.firstElementChild;
-    return (row && parseFloat(getComputedStyle(row).height)) || 0;
+    const wheel = element.current;
+    if (!wheel?.clientHeight) return 0;
+    // The used height, unlike a bounding box, ignores the tilt of far rows.
+    return parseFloat(getComputedStyle(wheel.firstElementChild!).height) || 0;
   };
   const middle = Math.floor(turns / 2) * count;
 
@@ -68,11 +71,17 @@ export function Wheel({
     });
   }
 
+  function commit(next: number) {
+    if (next === latest.current.index) return;
+    latest.current.index = next;
+    latest.current.onChange(next);
+  }
+
   /** Read the row under the band once movement stops. */
   function settled() {
+    settle.current = undefined;
     const wheel = element.current;
     const height = rowHeight();
-    // A hidden page has no geometry; its reset offset is not a choice.
     if (!wheel || !height || drag.current?.moved) return;
     if (target.current !== undefined) {
       const row = target.current;
@@ -84,8 +93,28 @@ export function Wheel({
     }
     const row = Math.round(wheel.scrollTop / height);
     const next = modulo(row, count);
-    if (cyclic && row !== middle + next) scrollToRow(middle + next, false);
-    if (next !== latest.current.index) latest.current.onChange(next);
+    // Moving the rows under a resting finger would interrupt its gesture.
+    if (cyclic && row !== middle + next && !touching.current)
+      scrollToRow(middle + next, false);
+    commit(next);
+  }
+
+  function awaitRest() {
+    clearTimeout(settle.current);
+    settle.current = setTimeout(settled, SETTLE_MS);
+  }
+
+  /** Stop a wheel that is still turning on the row the user can see. */
+  function finish() {
+    const height = rowHeight();
+    if (settle.current === undefined || !height) return;
+    clearTimeout(settle.current);
+    settle.current = undefined;
+    // Keys, taps and recentering committed their value when they started.
+    if (target.current !== undefined) return;
+    const row = Math.round(element.current!.scrollTop / height);
+    scrollToRow(row, false);
+    commit(modulo(row, count));
   }
 
   function interrupt() {
@@ -93,12 +122,13 @@ export function Wheel({
   }
 
   function choose(next: number) {
-    if (next === index) return;
+    if (next === latest.current.index) return;
     animate.current = true;
-    onChange(next);
+    commit(next);
   }
 
   function step(amount: number) {
+    const { index } = latest.current;
     choose(
       cyclic
         ? modulo(index + amount, count)
@@ -133,6 +163,8 @@ export function Wheel({
       if (next === height) return;
       height = next;
       clearTimeout(settle.current);
+      settle.current = undefined;
+      target.current = undefined;
       scrollToRow(
         Math.floor(turns / 2) * latest.current.count + latest.current.index,
         false,
@@ -143,6 +175,28 @@ export function Wheel({
     return () => {
       observer.disconnect();
       clearTimeout(settle.current);
+    };
+  }, []);
+
+  // Done, Copy, Undo edit or a link must act on the row the user sees, even
+  // before a flick comes to rest. Other wheels may keep turning together.
+  const finishRef = useRef(finish);
+  finishRef.current = finish;
+  useEffect(() => {
+    const act = (event: Event) => {
+      if (
+        event.type === "pointerdown" &&
+        event.target instanceof Element &&
+        event.target.closest(".wheel")
+      )
+        return;
+      finishRef.current();
+    };
+    document.addEventListener("pointerdown", act, true);
+    document.addEventListener("keydown", act, true);
+    return () => {
+      document.removeEventListener("pointerdown", act, true);
+      document.removeEventListener("keydown", act, true);
     };
   }, []);
 
@@ -205,10 +259,7 @@ export function Wheel({
       aria-valuemax={Math.max(...items.map((item) => item.value))}
       aria-valuenow={items[index].value}
       aria-valuetext={items[index].text}
-      onScroll={() => {
-        clearTimeout(settle.current);
-        settle.current = setTimeout(settled, SETTLE_MS);
-      }}
+      onScroll={awaitRest}
       onKeyDown={(event) => {
         if (event.ctrlKey || event.metaKey || event.altKey) return;
         const steps: Record<string, number> = {
@@ -224,7 +275,18 @@ export function Wheel({
         else return;
         event.preventDefault();
       }}
-      onTouchStart={interrupt}
+      onTouchStart={() => {
+        touching.current = true;
+        interrupt();
+      }}
+      onTouchEnd={(event) => {
+        touching.current = event.targetTouches.length > 0;
+        awaitRest();
+      }}
+      onTouchCancel={() => {
+        touching.current = false;
+        awaitRest();
+      }}
       onPointerDown={(event) => {
         if (event.pointerType !== "mouse" || event.button !== 0) return;
         interrupt();
@@ -253,8 +315,7 @@ export function Wheel({
         delete wheel.dataset.dragging;
         const row = Math.round(wheel.scrollTop / rowHeight());
         scrollToRow(row, true);
-        const next = modulo(row, count);
-        if (next !== latest.current.index) latest.current.onChange(next);
+        commit(modulo(row, count));
       }}
       onClick={(event) => {
         const height = rowHeight();

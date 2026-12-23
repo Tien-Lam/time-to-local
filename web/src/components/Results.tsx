@@ -1,16 +1,17 @@
 import { ActionButton } from "./ui/ActionButton";
 import { ControlIcon } from "./ui/ControlIcon";
-import { DetectedTime } from "./DetectedTime";
+import { DetectedTime, describeReading } from "./DetectedTime";
 import { formatResult, rangeLabel } from "../engine/time";
 import {
   assumptionSummary,
+  endsBeforeStart,
   humanDate,
   rangePair,
   referenceSummary,
   sourceDescription,
 } from "../engine/presentation";
 import type { ResultGroup } from "../engine/presentation";
-import type { Edits } from "../engine/edits";
+import type { Edit, Edits } from "../engine/edits";
 import { sourceCivil } from "../engine/edits";
 import type { ConversionOptions, TimeResult } from "../engine/types";
 
@@ -57,13 +58,10 @@ export function ResultCard({
   edits: Edits;
   editing: string | undefined;
   onEditingChange: (group: string | undefined) => void;
-  onEdit: (group: string, civil: string | undefined) => void;
+  onEdit: (group: string, edit: Edit | undefined) => void;
 }) {
   const pair = rangePair(group);
-  const reversed =
-    pair &&
-    pair.some((entry) => entry.edited) &&
-    Date.parse(pair[1].instant!) < Date.parse(pair[0].instant!);
+  const reversed = endsBeforeStart(group);
   const rangeId = `copy-${group.id}`;
   const originals = [...new Set(group.entries.map((entry) => entry.original))];
   const alternatives = Math.max(
@@ -130,7 +128,7 @@ export function ResultCard({
             <div className="result-context">
               <p>
                 From <span className="source-label">{result.sourceLabel}</span>
-                {result.interpretation && (
+                {result.interpretation && result.instant && (
                   <span className="occurrence-label">
                     {" "}
                     ·{" "}
@@ -152,7 +150,7 @@ export function ResultCard({
                 onOpenChange={(open) =>
                   onEditingChange(open ? result.group : undefined)
                 }
-                onEdit={(civil) => onEdit(result.group, civil)}
+                onEdit={(edit) => onEdit(result.group, edit)}
               >
                 {source}
               </DetectedTime>
@@ -164,9 +162,9 @@ export function ResultCard({
               <div className="result" key={key}>
                 {context}
                 <p className="message warning" role="status">
-                  {sourceCivil(result).slice(11, 16)} doesn’t exist in{" "}
-                  {result.sourceLabel} on this date because the clocks move
-                  forward. Choose another time.
+                  {describeReading(sourceCivil(result), options).time} doesn’t
+                  exist in {result.sourceLabel} on this date because the clocks
+                  move forward. Choose another time.
                 </p>
               </div>
             );

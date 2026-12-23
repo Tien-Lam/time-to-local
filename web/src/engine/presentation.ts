@@ -49,6 +49,27 @@ export function rangePair(
   if (start?.instant && end?.instant) return [start, end];
 }
 
+/** Whether an edit left a range ending before it starts. */
+export function endsBeforeStart(group: ResultGroup): boolean {
+  if (!group.range || !group.entries.some((entry) => entry.edited))
+    return false;
+  const instants = (endpoint: "start" | "end", zone?: string) =>
+    group.entries.flatMap((entry) =>
+      entry.endpoint === endpoint &&
+      entry.instant &&
+      (!zone || entry.sourceZone === zone)
+        ? [Date.parse(entry.instant)]
+        : [],
+    );
+  return group.entries.some((entry) => {
+    if (entry.endpoint !== "start" || !entry.instant) return false;
+    // Alternatives pair up by timezone; a range across zones has only one end.
+    const same = instants("end", entry.sourceZone);
+    const ends = same.length ? same : instants("end");
+    return ends.length > 0 && Math.max(...ends) < Date.parse(entry.instant);
+  });
+}
+
 export function copyRangeText(
   pair: [TimeResult, TimeResult],
   options: ConversionOptions,

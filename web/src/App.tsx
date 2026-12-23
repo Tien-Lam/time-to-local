@@ -10,7 +10,7 @@ import { flushSync } from "react-dom";
 import type { Conversion, ConversionOptions, TimeResult } from "./engine/types";
 import { MAX_INPUT } from "./engine/limits";
 import { copyText } from "./engine/time";
-import { applyEdits, type Edits } from "./engine/edits";
+import { applyEdits, type Edit, type Edits } from "./engine/edits";
 import {
   copyRangeText,
   resultGroups,
@@ -454,11 +454,11 @@ export default function App({
     setConversion({ results: [], warnings: [] });
     setError("");
   }
-  function editReading(group: string, civil: string | undefined) {
+  function editReading(group: string, edit: Edit | undefined) {
     // The converted time changes, so earlier copies and imports are superseded.
     invalidateDisplay();
-    setEdits(({ [group]: _, ...others }) =>
-      civil ? { ...others, [group]: civil } : others,
+    setEdits(({ [group]: previous, ...others }) =>
+      edit ? { ...others, [group]: { ...previous, ...edit } } : others,
     );
   }
   const referenceValidityChanged = useCallback((valid: boolean) => {
@@ -721,7 +721,12 @@ export default function App({
     [conversion.results, edits],
   );
   const groups = targetZone ? resultGroups(results) : [];
-  const summary = resultSummary(groups);
+  const skipped = groups.some((group) =>
+    group.entries.some((entry) => !entry.instant && !entry.dateOnly),
+  );
+  const summary = skipped
+    ? "A chosen time doesn’t exist"
+    : resultSummary(groups);
   const targetError =
     !targetZone && text.trim()
       ? "Choose a timezone from the list, or enter a city with one known timezone."
@@ -733,7 +738,7 @@ export default function App({
       ? "pending"
       : visibleError
         ? "error"
-        : conversion.warnings.length
+        : conversion.warnings.length || skipped
           ? "warning"
           : groups.some((group) => group.ambiguous)
             ? "ambiguous"
