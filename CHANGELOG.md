@@ -13,7 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Desktop, phone, tablet and foldable layouts with safe-area and hinge-aware enhancements.
 
 - Detected dates, times and timezones can be corrected in the result, with spinning wheels for the date and time, before they are converted.
-- Time format (Auto, 12-hour or 24-hour) is a switch above the results, and date order (month/day or day/month) is a switch under the message, each showing every choice. The Display preferences section is gone.
+- Time format (Auto, 12-hour or 24-hour) is a switch beside the results, and date order (month/day or day/month) is a switch under the message, each showing every choice. The Display preferences section is gone.
 
 ### Removed
 

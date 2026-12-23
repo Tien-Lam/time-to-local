@@ -919,7 +919,7 @@ export default function App({
               </div>
               <SegmentedChoice
                 id="date-order"
-                label="Date order in messages"
+                label="Date order"
                 value={prefs.dateOrder}
                 onChange={(dateOrder) => {
                   setPrefs({ ...prefs, dateOrder });

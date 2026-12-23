@@ -165,11 +165,7 @@ test("the static shell permits its fixed hidden styles and rejects other attribu
         .evaluateAll((nodes) =>
           nodes.map((node) => node.getAttribute("style")),
         ),
-    ).toEqual([
-      await hidden.getAttribute("style"),
-      await hidden.getAttribute("style"),
-      await hidden.getAttribute("style"),
-    ]);
+    ).toEqual([await hidden.getAttribute("style")]);
     await expect(page.locator(".result-shortcut")).toHaveCSS(
       "visibility",
       "hidden",

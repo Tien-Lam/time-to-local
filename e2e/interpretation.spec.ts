@@ -95,11 +95,11 @@ test("numeric interpretation has a working contextual correction without changin
   await page
     .getByRole("button", { name: "Change date order", exact: true })
     .click();
-  await expect(segment(page, "Date order in messages", "mdy")).toBeFocused();
+  await expect(segment(page, "Date order", "mdy")).toBeFocused();
   await expect(
     page.getByRole("button", { name: /More options/ }),
   ).toHaveAttribute("aria-expanded", "false");
-  await choose(page, "Date order in messages", "dmy");
+  await choose(page, "Date order", "dmy");
   await expect(page.locator(".numeric-interpretation")).toContainText(
     "Read as 4 September 2026 · Day/month",
   );
@@ -107,7 +107,7 @@ test("numeric interpretation has a working contextual correction without changin
   await expect(page.locator(".result-date")).toContainText(/4 Sep(?:t)? 2026/);
 
   // An equivalent spelled-out mention must not hide a numeric assumption.
-  await choose(page, "Date order in messages", "mdy");
+  await choose(page, "Date order", "mdy");
   await input.fill("April 9, 2026 3pm UTC\n04/09/2026 3pm UTC");
   await expect(page.locator(".numeric-interpretation")).toContainText(
     "Read as 9 April 2026 · Month/day",
@@ -116,7 +116,7 @@ test("numeric interpretation has a working contextual correction without changin
   await page
     .getByRole("button", { name: "Change date order", exact: true })
     .click();
-  await choose(page, "Date order in messages", "dmy");
+  await choose(page, "Date order", "dmy");
   await expect(page.locator(".result")).toHaveCount(2);
   await expect(page.locator(".numeric-interpretation")).toContainText(
     "Read as 4 September 2026 · Day/month",

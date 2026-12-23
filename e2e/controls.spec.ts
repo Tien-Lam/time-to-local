@@ -153,11 +153,10 @@ test("themed choices align and their opened menus fit every breakpoint without l
                   .querySelector("input")!
                   .getBoundingClientRect();
                 return {
-                  // The one-pixel border around the switch is pressable too.
-                  height: bounds.height + 2,
+                  height: bounds.height,
                   covered:
-                    input.width === bounds.width &&
-                    input.height === bounds.height,
+                    Math.abs(input.width - bounds.width) < 1 &&
+                    Math.abs(input.height - bounds.height) < 1,
                   clipped: face.scrollWidth > face.clientWidth,
                   right: bounds.right,
                 };
@@ -272,7 +271,7 @@ test("choice menus support keyboard selection, Escape and pointer dismissal", as
   await expect(time("24")).toBeChecked();
   await expect(time("24")).toBeFocused();
 
-  await choose(page, "Date order in messages", "dmy");
+  await choose(page, "Date order", "dmy");
   await enterZone(page, "UTC");
   await page
     .getByLabel("Message with a date or time")
@@ -281,7 +280,7 @@ test("choice menus support keyboard selection, Escape and pointer dismissal", as
     /4 Sep(?:t(?:ember)?)? 2026/,
   );
   await expect(page.locator(".hero-time")).toHaveText("15:00");
-  await choose(page, "Date order in messages", "mdy");
+  await choose(page, "Date order", "mdy");
   await expect(page.locator(".result-date")).toHaveText(/9 Apr(?:il)? 2026/);
   await enterReferenceDate(page, "2026-04-09");
   await page

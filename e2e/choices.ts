@@ -16,7 +16,7 @@ export function segment(page: Page, label: string, value: string) {
 }
 
 export async function choose(page: Page, label: string, value: string) {
-  if (label === "Time format" || label === "Date order in messages") {
+  if (label === "Time format" || label === "Date order") {
     const choice = segment(page, label, value);
     await choice.click();
     await expect(choice).toBeChecked();
