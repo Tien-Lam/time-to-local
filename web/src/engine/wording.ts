@@ -10,6 +10,8 @@ import {
 } from "./zones";
 import { CHARACTERS, CLOCKS, LABELS, OFFSETS } from "./wording-clocks";
 import { DATES, NEXT_DAY } from "./wording-dates";
+import { zoneNotes } from "./wording-notes";
+import type { ZoneNote } from "./wording-notes";
 import {
   Rewriter,
   abbreviations,
@@ -283,7 +285,7 @@ const ZONES: Rule[] = [
   ],
 ];
 
-export function reword(text: string): Wording {
+export function reword(text: string): Wording & { notes: ZoneNote[] } {
   const message = new Rewriter(text);
   for (const [pattern, change] of [
     ...CHARACTERS,
@@ -295,5 +297,11 @@ export function reword(text: string): Wording {
   ])
     message.replace(pattern, change);
   message.mark(NEXT_DAY);
-  return message;
+  const notes = zoneNotes(message, phraseZone);
+  return {
+    text: message.text,
+    nextDays: message.nextDays,
+    notes,
+    written: (start, end) => message.written(start, end),
+  };
 }

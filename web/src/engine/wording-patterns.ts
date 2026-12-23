@@ -62,6 +62,21 @@ export class Rewriter implements Wording {
       return keep + " ".repeat(whole.length - keep.length);
     });
   }
+  /** Blank out each match that `accept` takes, keeping every position. */
+  blank(
+    pattern: RegExp,
+    accept: (match: RegExpMatchArray, end: number) => boolean,
+  ): void {
+    for (const match of this.text.matchAll(pattern)) {
+      const end = match.index! + match[0].length;
+      if (!accept(match, end)) continue;
+      const start = match.index! + (match.groups?.keep?.length ?? 0);
+      this.text =
+        this.text.slice(0, start) +
+        this.text.slice(start, end).replace(/[^\n]/g, " ") +
+        this.text.slice(end);
+    }
+  }
   written(start: number, end: number) {
     const index = this.spans[start]?.[0] ?? this.source.length;
     return {

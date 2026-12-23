@@ -27,7 +27,8 @@ import {
 import type { ZoneChoice } from "./zones";
 import { civilInstants } from "./time";
 import { reword } from "./wording";
-import { calendarWord, clockEnd, rule } from "./wording-patterns";
+import { noteFor } from "./wording-notes";
+import { calendarWord, clockEnd, rule, weekday } from "./wording-patterns";
 import { zoneIdentity } from "./zone-aliases";
 import type { Conversion, ConversionOptions, TimeResult } from "./types";
 
@@ -128,6 +129,7 @@ function cityAfterClock(phrase: string): string | undefined {
 const OWN_ZONE_WORDS =
   /^[ \t]{0,3}\(?(?:(?:my|our|your|their|his|her|local)\b|here\b|where[ \t](?:I|we|you)\b|for[ \t](?:me|us|you)\b)/i;
 
+const hasWeekday = rule(`\\b${weekday}`, "i");
 const NEXT_CLOCK = rule(`^,[^\\n,;]{0,30}?${clockEnd}`, "i");
 
 /** The given weekday from `back` days before a date to the week after it. */
@@ -364,7 +366,7 @@ export function convert(
     throw new Error("Choose a valid timezone and try again.");
   if (!message.trim()) return { results: [], warnings: [] };
   const wording = reword(message);
-  const conversion = convertWording(wording.text, wording.nextDays, options);
+  const conversion = convertWording(wording, options);
   if (wording.text === message) return conversion;
   // Quote the message as it was written, not the wording that was parsed.
   return {
@@ -380,8 +382,7 @@ export function convert(
 }
 
 function convertWording(
-  text: string,
-  nextDays: number[],
+  { text, nextDays, notes }: ReturnType<typeof reword>,
   options: ConversionOptions,
 ): Conversion {
   let now = options.now || Temporal.Now.instant().toString();
@@ -992,7 +993,7 @@ function convertWording(
       reject();
       continue;
     }
-    const weekdayStartText =
+    const ownStartText =
       prefix && r.start.isCertain("weekday") && !r.start.isCertain("day")
         ? text
             .slice(
@@ -1015,6 +1016,9 @@ function convertWording(
             .replace(/(?:\s+(?:to|until|through|till)|[ \t]*[-–])\s*$/i, "")
             .trim()
         : undefined;
+    // In "EST: 4pm to 5pm Friday" the weekday after the end dates both.
+    const weekdayStartText =
+      ownStartText && hasWeekday.test(ownStartText) ? ownStartText : undefined;
     const dateOwners: DateOwner[] = (
       dateChoices ??
       (prefix && explicitDate ? explicitZones(prefix.text) : undefined) ?? [
@@ -1272,15 +1276,17 @@ function convertWording(
       if (choices[0]?.assumption?.startsWith("Source timezone assumed:")) {
         // "3pm in London - 5pm" and "8pm and 10pm EST" write one zone for both.
         const shared = laterZones[i];
+        const ownZone = OWN_ZONE_WORDS.test(
+          text.slice(r.index + r.text.length, r.index + r.text.length + 20),
+        );
+        const note = noteFor(notes, r.index + r.text.length)?.token;
         if (shared)
           choices = explicitZones(shared)!.map((choice) => ({
             ...choice,
             assumption: `Timezone from message context: ${choice.label}`,
           }));
         else if (
-          !OWN_ZONE_WORDS.test(
-            text.slice(r.index + r.text.length, r.index + r.text.length + 20),
-          ) &&
+          !ownZone &&
           priorResults.length === 1 &&
           !priorResults[0].assumptions.some((assumption) =>
             assumption.startsWith("Source timezone assumed:"),
@@ -1292,6 +1298,11 @@ function convertWording(
               label: priorResults[0].sourceLabel,
             },
           ];
+        else if (!ownZone && note)
+          choices = explicitZones(note)!.map((choice) => ({
+            ...choice,
+            assumption: `Timezone from message context: ${choice.label}`,
+          }));
       }
       if (
         endpointPrefix &&

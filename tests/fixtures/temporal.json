@@ -20678,5 +20678,296 @@
     "text": "3:15:30pm EST → 12:15:30pm PST",
     "instants": ["2026-04-06T20:15:30Z", "2026-04-06T20:15:30Z"],
     "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: All times Eastern /  / Thursday, December 24, 2026 / 8:15 pm Hawks v Foxes /  / Friday, De",
+    "text": "All times Eastern\n\nThursday, December 24, 2026\n8:15 pm Hawks v Foxes\n\nFriday, December 25, 2026\n1:00 pm Bears v Wolves\n4:30 pm Otters v Crows",
+    "instants": [
+      "2026-12-25T01:15:00Z",
+      "2026-12-25T18:00:00Z",
+      "2026-12-25T21:30:00Z"
+    ],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: All launches are listed in Eastern Standard Time. /  / Tuesday, December 8, 2026: Comsat 6",
+    "text": "All launches are listed in Eastern Standard Time.\n\nTuesday, December 8, 2026: Comsat 6\nLaunch window: 3:16 p.m. to 7:16 p.m.",
+    "instants": ["2026-12-08T20:16:00Z", "2026-12-09T00:16:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Thursday, December 24, 2026 (all times ET) / 1 p.m. Bears v Wolves / 4:30 p.m. Otters v Cr",
+    "text": "Thursday, December 24, 2026 (all times ET)\n1 p.m. Bears v Wolves\n4:30 p.m. Otters v Crows",
+    "instants": ["2026-12-24T18:00:00Z", "2026-12-24T21:30:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: December 24, 2026 / 1:00 pm Bears v Wolves /  / All times Eastern",
+    "text": "December 24, 2026\n1:00 pm Bears v Wolves\n\nAll times Eastern",
+    "instants": ["2026-12-24T18:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Central time / Friday October 23, 2026 / Practice 1: 12.30pm / Practice 2: 4pm",
+    "text": "Central time\nFriday October 23, 2026\nPractice 1: 12.30pm\nPractice 2: 4pm",
+    "instants": ["2026-10-23T17:30:00Z", "2026-10-23T21:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Times shown in (GMT+02:00) Amsterdam, Berlin, Rome / Mon 5 Oct 2026 / 09:00 - 09:30 Openin",
+    "text": "Times shown in (GMT+02:00) Amsterdam, Berlin, Rome\nMon 5 Oct 2026\n09:00 - 09:30 Opening",
+    "instants": ["2026-10-05T07:00:00Z", "2026-10-05T07:30:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Order of play (all times UK and Ireland) / Sunday 7 June 2026 / 8:30am Final",
+    "text": "Order of play (all times UK and Ireland)\nSunday 7 June 2026\n8:30am Final",
+    "instants": ["2026-06-07T07:30:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Monday December 14, 2026 / Liftoff Time (EST) / 02:10:58",
+    "text": "Monday December 14, 2026\nLiftoff Time (EST)\n02:10:58",
+    "instants": ["2026-12-14T07:10:58Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Sun 14 Jun 2026 (ET) / 13:00 Reds v Blues / 16:00 Greens v Golds",
+    "text": "Sun 14 Jun 2026 (ET)\n13:00 Reds v Blues\n16:00 Greens v Golds",
+    "instants": ["2026-06-14T17:00:00Z", "2026-06-14T20:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Monday, 13 April 2026 - CET / 07:30 - 08:30 Registration / 08:45 - 09:45 Opening",
+    "text": "Monday, 13 April 2026 - CET\n07:30 - 08:30 Registration\n08:45 - 09:45 Opening",
+    "instants": [
+      "2026-04-13T06:30:00Z",
+      "2026-04-13T07:30:00Z",
+      "2026-04-13T07:45:00Z",
+      "2026-04-13T08:45:00Z"
+    ],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: All times are in ET. / April 9, 2026 / 10:00 AM - 10:45 AM Keynote",
+    "text": "All times are in ET.\nApril 9, 2026\n10:00 AM - 10:45 AM Keynote",
+    "instants": ["2026-04-09T14:00:00Z", "2026-04-09T14:45:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Date: 2026-04-24 / Time (PDT): 1:01 - 1:06 PM",
+    "text": "Date: 2026-04-24\nTime (PDT): 1:01 - 1:06 PM",
+    "instants": ["2026-04-24T20:01:00Z", "2026-04-24T20:06:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: All timestamps are UTC / 18:06 Alert fired",
+    "text": "All timestamps are UTC\n18:06 Alert fired",
+    "instants": ["2026-04-06T18:06:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Time: Apr 7, 2026 09:00 AM Pacific Time (US and Canada) / Every week on Tue, 2 occurrence(",
+    "text": "Time: Apr 7, 2026 09:00 AM Pacific Time (US and Canada)\nEvery week on Tue, 2 occurrence(s)\nApr 7, 2026 09:00 AM\nApr 14, 2026 09:00 AM",
+    "instants": ["2026-04-07T16:00:00Z", "2026-04-14T16:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: EST: 4pm to 5pm Friday",
+    "text": "EST: 4pm to 5pm Friday",
+    "instants": ["2026-04-03T21:00:00Z", "2026-04-03T22:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: London: 4pm - 5pm / Friday",
+    "text": "London: 4pm - 5pm\nFriday",
+    "instants": ["2026-04-03T15:00:00Z", "2026-04-03T16:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: All times CST / 3pm call",
+    "text": "All times CST\n3pm call",
+    "instants": ["2026-04-06T21:00:00Z", "2026-04-06T07:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: All times are approximate / 3pm call",
+    "text": "All times are approximate\n3pm call",
+    "instants": ["2026-04-06T09:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 9, 2026 (ET) / 1pm call /  / Lunch 2pm",
+    "text": "April 9, 2026 (ET)\n1pm call\n\nLunch 2pm",
+    "instants": ["2026-04-09T17:00:00Z", "2026-04-06T08:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: ET / 3pm / 4pm PT",
+    "text": "ET\n3pm\n4pm PT",
+    "instants": ["2026-04-06T19:00:00Z", "2026-04-06T23:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 3pm call / All times ET /  / 4pm",
+    "text": "3pm call\nAll times ET\n\n4pm",
+    "instants": ["2026-04-06T19:00:00Z", "2026-04-06T20:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: All events in Paris / 3pm",
+    "text": "All events in Paris\n3pm",
+    "instants": ["2026-04-06T09:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: The New York Times in London / 3pm",
+    "text": "The New York Times in London\n3pm",
+    "instants": ["2026-04-06T09:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: All sessions are in Room 4 / 3pm",
+    "text": "All sessions are in Room 4\n3pm",
+    "instants": ["2026-04-06T09:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Time (PDT): 1pm / Time (JST): 5am",
+    "text": "Time (PDT): 1pm\nTime (JST): 5am",
+    "instants": ["2026-04-06T20:00:00Z", "2026-04-05T20:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Hours (ET): Mon 9am-5pm",
+    "text": "Hours (ET): Mon 9am-5pm",
+    "instants": ["2026-04-06T13:00:00Z", "2026-04-06T21:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Friday 3pm my time. All times ET",
+    "text": "Friday 3pm my time. All times ET",
+    "instants": ["2026-04-03T09:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: All times ET. Tomorrow 11pm",
+    "text": "All times ET. Tomorrow 11pm",
+    "instants": ["2026-04-08T03:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Our times are in ET / 3pm",
+    "text": "Our times are in ET\n3pm",
+    "instants": ["2026-04-06T19:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: All Time High in London 3pm",
+    "text": "All Time High in London 3pm",
+    "instants": ["2026-04-06T09:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 3pm on April 9, 2026 (ET) / See you",
+    "text": "3pm on April 9, 2026 (ET)\nSee you",
+    "instants": ["2026-04-09T19:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Meet 3pm - 4pm, May 5, 2026, EST / Bring food",
+    "text": "Meet 3pm - 4pm, May 5, 2026, EST\nBring food",
+    "instants": ["2026-05-05T20:00:00Z", "2026-05-05T21:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: From 3pm to 4pm on April 9, 2026 (ET) / Room 4",
+    "text": "From 3pm to 4pm on April 9, 2026 (ET)\nRoom 4",
+    "instants": ["2026-04-09T19:00:00Z", "2026-04-09T20:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 9, 2026 / 3pm / EST / Thanks",
+    "text": "April 9, 2026\n3pm\nEST\nThanks",
+    "instants": ["2026-04-09T20:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 9am - 5pm / EST / Mon-Fri",
+    "text": "9am - 5pm\nEST\nMon-Fri",
+    "instants": ["2026-04-06T14:00:00Z", "2026-04-06T22:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 3pm / ET / 12pm / PT / ",
+    "text": "3pm\nET\n12pm\nPT\n",
+    "instants": ["2026-04-06T19:00:00Z", "2026-04-06T19:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 9, 2026 (ET) /  / 3pm",
+    "text": "April 9, 2026 (ET)\n\n3pm",
+    "instants": ["2026-04-09T19:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: At all times Paris is busy. Dinner 7pm",
+    "text": "At all times Paris is busy. Dinner 7pm",
+    "instants": ["2026-04-06T13:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Available at all times India team 3pm",
+    "text": "Available at all times India team 3pm",
+    "instants": ["2026-04-06T09:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: All times in Boston were booked, so 7pm",
+    "text": "All times in Boston were booked, so 7pm",
+    "instants": ["2026-04-06T13:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Not all times are in ET / 3pm",
+    "text": "Not all times are in ET\n3pm",
+    "instants": ["2026-04-06T09:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Are all times in EST? I am free 3pm",
+    "text": "Are all times in EST? I am free 3pm",
+    "instants": ["2026-04-06T09:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Menu / EAT / 7pm dinner",
+    "text": "Menu\nEAT\n7pm dinner",
+    "instants": ["2026-04-06T13:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: ART / 3pm gallery",
+    "text": "ART\n3pm gallery",
+    "instants": ["2026-04-06T09:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Mountain / 9am hike",
+    "text": "Mountain\n9am hike",
+    "instants": ["2026-04-06T03:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: April 9 2026 3pm / All times ET /  / April 10 2026 3pm / All times PT",
+    "text": "April 9 2026 3pm\nAll times ET\n\nApril 10 2026 3pm\nAll times PT",
+    "instants": ["2026-04-09T19:00:00Z", "2026-04-10T22:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: All times Chicago. 3pm",
+    "text": "All times Chicago. 3pm",
+    "instants": ["2026-04-06T20:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
   }
 ]
