@@ -141,7 +141,7 @@ export const CLOCKS: Rule[] = [
   // "7pmEST", "20:45CET".
   [
     rule(
-      `(?<keep>\\b\\d{1,2}(?:(?::\\d\\d)?[ \\t]?[AaPp][Mm]|:\\d\\d))(?<zone>${abbreviations})\\b`,
+      `(?<keep>\\b\\d{1,2}(?:(?::\\d\\d)?[ \\t]?(?:[AaPp][Mm]|[AaPp]\\.[Mm]\\.)|:\\d\\d))(?<zone>${abbreviations})\\b`,
       "g",
     ),
     ({ groups }) => (groups!.zone === "Z" ? undefined : ` ${groups!.zone}`),
@@ -166,7 +166,7 @@ export const CLOCKS: Rule[] = [
   // also convert ("3pm EST → 12pm PST") or move a time ("3pm → 2pm").
   [
     rule(
-      `(?<keep>(?<from>\\d{1,2}(?:[ \\t]?[ap]\\.?m\\b\\.?|[:.]\\d\\d(?:[ \\t]?[ap]\\.?m\\b\\.?)?))(?:${gap}(?<zone>${abbreviations})\\b)?)[ \\t]{0,3}(?:[\\u2010-\\u2012\\u2014\\u2015→⇒➔~〜]|->|=>)[ \\t]{0,3}(?=(?<to>${wholeClock})(?:${gap}\\(?(?<next>${abbreviations})\\b)?|\\d{4}[-/.]\\d{1,2}[-/.]\\d)`,
+      `(?<keep>(?<![\\d:.+\\-−])(?<from>\\d{1,2}(?:[ \\t]?[ap]\\.?m\\b\\.?|[:.]\\d\\d(?:[ \\t]?[ap]\\.?m\\b\\.?)?))(?:${gap}(?<zone>${abbreviations})\\b)?)[ \\t]{0,3}(?:[\\u2010-\\u2012\\u2014\\u2015→⇒➔~〜]|->|=>)[ \\t]{0,3}(?=(?<to>${wholeClock})(?:${gap}\\(?(?<next>${abbreviations})\\b)?|\\d{4}[-/.]\\d{1,2}[-/.]\\d)`,
     ),
     ({ groups }) => {
       const { from, zone, to, next } = groups!;
@@ -188,7 +188,7 @@ export const CLOCKS: Rule[] = [
   // "9pm EST/6 PST": the bare hour names the same moment.
   [
     rule(
-      `(?<keep>\\b(?<hour>\\d{1,2})(?::(?<minute>\\d\\d))?[ \\t]?(?<half>[ap])m[ \\t]?(?<zone>${abbreviations})[ \\t]?/[ \\t]?)(?<other>\\d{1,2})(?=[ \\t]?(?<next>${abbreviations})\\b)`,
+      `(?<keep>(?<![\\d:.])(?<hour>\\d{1,2})(?::(?<minute>\\d\\d))?[ \\t]?(?<half>[ap])m[ \\t]?(?<zone>${abbreviations})[ \\t]?/[ \\t]?)(?<other>\\d{1,2})(?=[ \\t]?(?<next>${abbreviations})\\b)`,
     ),
     ({ groups }) => {
       const { hour, minute, half, zone, other, next } = groups!;

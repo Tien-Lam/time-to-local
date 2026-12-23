@@ -419,6 +419,8 @@ function convertWording(
     ZONE_BEFORE_DATE,
     (whole, clock: string, zone, index: number, line: string) =>
       validZone(zone) &&
+      // In "15:00 +02:00 Europe/Paris Friday" the clock ends in its offset.
+      !/[+\-−]\d?$/.test(line.slice(Math.max(0, index - 2), index)) &&
       // "3pm in London, Friday 4pm in Paris" gives Friday to the second clock.
       !NEXT_CLOCK.test(line.slice(index + whole.length))
         ? clock.padEnd(whole.length)
