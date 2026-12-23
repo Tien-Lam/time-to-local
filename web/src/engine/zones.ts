@@ -402,6 +402,24 @@ export function resolveCity(query: string): {
   if (scored.length !== 1) return { zones: [] };
   return { zones: [...cities.get(scored[0].name)!], corrected: scored[0].name };
 }
+/** One zone for text in a timezone field, or the fallback when it is empty. */
+export function resolveZone(
+  value: string,
+  fallback: string,
+): string | undefined {
+  if (!value.trim()) return fallback;
+  // Read first: as a timezone ID, "GMT+8" has the opposite sign.
+  if (/^\s*(?:UTC|GMT)\s*[+\-−]/i.test(value)) {
+    const offset = value.replace("−", "-").trim();
+    // More text could name another timezone, so it must be the offset alone.
+    return /^(?:UTC|GMT)\s*[+-]\d{1,2}(?::?\d{2})?$/i.test(offset)
+      ? explicitZones(offset)?.[0]?.zone
+      : undefined;
+  }
+  if (validZone(value.trim())) return value.trim();
+  const { zones } = resolveCity(value);
+  return zones.length === 1 ? zones[0] : undefined;
+}
 
 export interface ZoneChoice {
   zone: string;

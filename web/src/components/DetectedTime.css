@@ -113,6 +113,13 @@
 .wheel:focus-visible .wheel-row {
   color: var(--accent);
 }
+.detected-zone {
+  margin-top: 12px;
+  padding-inline: 4px;
+}
+.detected-zone > label {
+  margin: 0 0 6px;
+}
 .detected-actions {
   display: flex;
   justify-content: flex-end;

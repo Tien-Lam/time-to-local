@@ -1,8 +1,16 @@
-import { useMemo, useRef, type ReactNode } from "react";
+import {
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { sourceCivil, type Edit } from "../engine/edits";
 import { temporal as Temporal } from "../engine/temporal";
 import { formatResult } from "../engine/time";
 import type { ConversionOptions, TimeResult } from "../engine/types";
+import { resolveZone } from "../engine/zones";
+import { ZoneChoice } from "./Choices";
 import { ActionButton } from "./ui/ActionButton";
 import { ControlIcon } from "./ui/ControlIcon";
 import { Wheel, type WheelItem } from "./Wheel";
@@ -243,6 +251,65 @@ function DateTimeWheels({
   );
 }
 
+/** Replaces the detected timezone. Empty means as detected. */
+function DetectedZone({
+  id,
+  followsStart,
+  current,
+  zone,
+  onChange,
+}: {
+  id: string;
+  /** This range end uses the timezone chosen for its start. */
+  followsStart: boolean;
+  /** Every source label in use. */
+  current: string;
+  zone: string | undefined;
+  onChange: (zone: string | undefined) => void;
+}) {
+  const [text, setText] = useState(zone ?? "");
+  const resolved = resolveZone(text, "");
+  /** In use before typing began. Unfinished text must not leave its own. */
+  const before = useRef(zone);
+  // Each new timezone can change the lines above this field while its list is
+  // open. The list follows its field on resize, but not when the field moves.
+  useLayoutEffect(() => {
+    window.dispatchEvent(new Event("resize"));
+  }, [current]);
+  return (
+    <div
+      className="detected-zone"
+      onFocus={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget))
+          before.current = zone;
+      }}
+    >
+      <label htmlFor={id}>Timezone</label>
+      <ZoneChoice
+        id={id}
+        label="Timezone of this time"
+        value={text}
+        onChange={(next) => {
+          setText(next);
+          // "Lahore" passes through "la", so text that names no timezone goes
+          // back to the one in use before it.
+          const choice = resolveZone(next, "") ?? before.current;
+          if ((choice || undefined) !== zone) onChange(choice || undefined);
+        }}
+        placeholder={followsStart ? "Same as start" : "As detected"}
+        describedBy={resolved === undefined ? `${id}-help` : undefined}
+        invalid={resolved === undefined}
+        triggerLabel="Show timezones for this time"
+      />
+      {resolved === undefined && (
+        <span className="field-note" id={`${id}-help`}>
+          Still using {current}. Choose a timezone or city from the list.
+        </span>
+      )}
+    </div>
+  );
+}
+
 /** Shows how one mention was read and lets the user correct it in place. */
 export function DetectedTime({
   children,
@@ -250,6 +317,7 @@ export function DetectedTime({
   options,
   open,
   resettable,
+  zone,
   onOpenChange,
   onEdit,
 }: {
@@ -260,22 +328,36 @@ export function DetectedTime({
   options: ConversionOptions;
   open: boolean;
   resettable: boolean;
+  /** The timezone chosen for this mention, if any. */
+  zone: string | undefined;
   onOpenChange: (open: boolean) => void;
   onEdit: (edit: Edit | undefined) => void;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
+  const [resets, setResets] = useState(0);
   const [first] = entries;
   const civil = sourceCivil(first);
   const panel = `edit-${first.group}`;
   const { time, date } = describeReading(civil, options);
   const reading = `${time ? time + " · " : ""}${date}`;
   const settled = entries.every((entry) => sourceCivil(entry) === civil);
-  const what = first.dateOnly ? "date" : "date and time";
+  const what = first.dateOnly
+    ? "date"
+    : first.exact
+      ? "date and time"
+      : "date, time and timezone";
   return (
     <div
       className="detected-time"
       onKeyDown={(event) => {
         if (event.key !== "Escape" || !open) return;
+        // The first Escape belongs to an open timezone list.
+        if (
+          event.target instanceof Element &&
+          event.target.getAttribute("aria-expanded") === "true" &&
+          event.target !== trigger.current
+        )
+          return;
         event.stopPropagation();
         onOpenChange(false);
         trigger.current?.focus();
@@ -316,6 +398,19 @@ export function DetectedTime({
             options={options}
             onChange={onEdit}
           />
+          {!first.dateOnly && !first.exact && (
+            <DetectedZone
+              // Undo edit also clears unfinished text.
+              key={resets}
+              id={`zone-${first.group}`}
+              followsStart={!!first.edited?.followsStart}
+              current={[
+                ...new Set(entries.map((entry) => entry.sourceLabel)),
+              ].join(" or ")}
+              zone={zone}
+              onChange={(zone) => onEdit({ zone })}
+            />
+          )}
           <div className="detected-actions">
             {resettable && (
               <ActionButton
@@ -323,6 +418,7 @@ export function DetectedTime({
                 className="muted"
                 onPress={() => {
                   onEdit(undefined);
+                  setResets((count) => count + 1);
                   trigger.current?.focus();
                 }}
               >

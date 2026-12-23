@@ -36,6 +36,8 @@ export function Wheel({
   const settle = useRef<ReturnType<typeof setTimeout>>(undefined);
   /** Row the component itself is scrolling to; its events are not choices. */
   const target = useRef<number>(undefined);
+  /** Row a press stopped the user's own movement on, not committed yet. */
+  const stopped = useRef<number>(undefined);
   const animate = useRef(false);
   const touching = useRef(false);
   /** A pointer is down somewhere on the page. */
@@ -92,8 +94,17 @@ export function Wheel({
     const height = rowHeight();
     if (!wheel || !height || drag.current?.moved) return;
     if (target.current !== undefined) {
-      if (Math.abs(wheel.scrollTop - target.current * height) >= 1)
+      commitStopped();
+      const top = target.current * height;
+      if (Math.abs(wheel.scrollTop - top) >= 1) {
         scrollToRow(target.current, false);
+        // On a busy page the browser's animation can still move the wheel after
+        // this. Keep the target until it rests there, so that is not a choice.
+        if (Math.abs(wheel.scrollTop - top) < 1) {
+          awaitRest();
+          return;
+        }
+      }
       target.current = undefined;
     }
     const row = Math.round(wheel.scrollTop / height);
@@ -110,11 +121,30 @@ export function Wheel({
     settle.current = setTimeout(settled, SETTLE_MS);
   }
 
+  function commitStopped() {
+    const row = stopped.current;
+    stopped.current = undefined;
+    if (row !== undefined && row === target.current) commit(modulo(row, count));
+  }
+
+  /** Commit the user's own movement now. A chosen row is already committed. */
+  function finishTurn() {
+    if (!pending.current) return;
+    if (target.current === undefined) settled();
+    else {
+      commitStopped();
+      awaitRest();
+    }
+  }
+
   /** Stop a turning wheel on the row the user can see. */
   function stop() {
     const height = rowHeight();
     if (!pending.current || !height || target.current !== undefined) return;
-    scrollToRow(Math.round(element.current!.scrollTop / height), false);
+    const row = Math.round(element.current!.scrollTop / height);
+    scrollToRow(row, false);
+    target.current = row;
+    stopped.current = row;
   }
 
   function interrupt() {
@@ -181,14 +211,14 @@ export function Wheel({
   // Done, Copy, Undo edit or a link must act on the row the user sees, even
   // before a flick comes to rest. The value is committed on release, ahead of
   // the control's own click, so nothing moves out from under the press.
-  const turning = useRef({ stop, settled, awaitRest });
-  turning.current = { stop, settled, awaitRest };
+  const turning = useRef({ stop, finishTurn, awaitRest });
+  turning.current = { stop, finishTurn, awaitRest };
   useEffect(() => {
     let release: ReturnType<typeof setTimeout> | undefined;
     const finish = () => {
       clearTimeout(release);
       pressing.current = false;
-      if (pending.current) turning.current.settled();
+      turning.current.finishTurn();
     };
     const press = (event: PointerEvent) => {
       // A context menu can swallow the release of any other button.

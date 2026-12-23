@@ -17,7 +17,7 @@ import {
   resultSummary,
 } from "./engine/presentation";
 import { ResultCard } from "./components/Results";
-import { resolveCity, validZone, zoneName } from "./engine/zones";
+import { resolveZone, zoneName } from "./engine/zones";
 import {
   DEFAULTS,
   type Preferences,
@@ -63,12 +63,6 @@ const examples = [
 ];
 const UPDATE_STORAGE_WARNING =
   "Copy your message somewhere safe, then clear it before updating. This browser cannot preserve it during a reload.";
-function resolveZone(value: string, fallback: string): string | undefined {
-  if (!value.trim()) return fallback;
-  if (validZone(value.trim())) return value.trim();
-  const cities = resolveCity(value).zones;
-  return cities.length === 1 ? cities[0] : undefined;
-}
 
 export interface AppProps {
   booting?: boolean;

@@ -152,6 +152,104 @@ test("a new message discards edits, and a new source timezone keeps them", async
   await expect(page.locator(".wheel")).toHaveCount(0);
 });
 
+/** Scrolling closes an open list, and reaching a field below the fold scrolls. */
+const fitEditor = (page: Page) =>
+  page.setViewportSize({ width: page.viewportSize()!.width, height: 1800 });
+const zoneField = (page: Page) =>
+  page.getByRole("combobox", { name: "Timezone of this time" });
+
+test("the detected timezone can be replaced by typing or choosing", async ({
+  page,
+}) => {
+  await fitEditor(page);
+  await open(page, "April 9, 2026 3pm CST", "24");
+  await expect(page.locator(".hero-time")).toHaveText(["21:00", "07:00"]);
+  await zoneField(page).fill("shang");
+  await expect(page.locator(".detected-zone .field-note")).toContainText(
+    "Still using CST",
+  );
+  await expect(page.locator(".hero-time")).toHaveCount(2);
+  await page.getByRole("option", { name: /Shanghai/ }).click();
+  await expect(page.locator(".hero-time")).toHaveText(["07:00"]);
+  await expect(page.locator(".ambiguity")).toHaveCount(0);
+  await expect(page.locator(".source-label")).toHaveText("Shanghai");
+  await wheel(page, "Hour").press("ArrowDown");
+  await expect(page.locator(".hero-time")).toHaveText(["08:00"]);
+  // Escape closes an open list before the editor.
+  await zoneField(page).fill("Tokyo");
+  await expect(page.locator(".hero-time")).toHaveText(["07:00"]);
+  await expect(page.getByRole("option", { name: /Tokyo/ })).toBeVisible();
+  await zoneField(page).press("Escape");
+  await expect(page.getByRole("option")).toHaveCount(0);
+  await expect(zoneField(page)).toBeVisible();
+  await page.getByRole("button", { name: "Undo edit" }).click();
+  await expect(zoneField(page)).toHaveValue("");
+  await expect(page.locator(".hero-time")).toHaveText(["21:00", "07:00"]);
+  await zoneField(page).fill("Tokyo");
+  await zoneField(page).fill("");
+  await expect(page.locator(".hero-time")).toHaveText(["21:00", "07:00"]);
+  // "la" is Los Angeles, but the finished word names no listed timezone.
+  await zoneField(page).pressSequentially("Lahore");
+  await expect(page.locator(".detected-zone .field-note")).toContainText(
+    "Still using CST · US Central Standard or CST · China Standard",
+  );
+  await expect(page.locator(".hero-time")).toHaveText(["21:00", "07:00"]);
+  // Undo edit clears unfinished text after another change too.
+  await zoneField(page).press("Escape");
+  await wheel(page, "Hour").press("ArrowDown");
+  await page.getByRole("button", { name: "Undo edit" }).click();
+  await expect(zoneField(page)).toHaveValue("");
+  await zoneField(page).pressSequentially("UTC+8");
+  await expect(page.locator(".hero-time")).toHaveText(["07:00"]);
+});
+
+test("a range's end says that it follows its start's timezone", async ({
+  page,
+}) => {
+  await fitEditor(page);
+  await open(page, "April 9, 2026 9am-11am UTC", "24");
+  await zoneField(page).fill("Tokyo");
+  await expect(page.locator(".source-label")).toHaveText(["Tokyo", "Tokyo"]);
+  await zoneField(page).press("Escape");
+  await page
+    .getByRole("button", { name: /^Edit date/ })
+    .last()
+    .click();
+  await expect(zoneField(page)).toHaveCount(1);
+  await expect(zoneField(page)).toHaveAttribute("placeholder", "Same as start");
+});
+
+test("the timezone list stays beside its field as the lines above change", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, "April 9, 2026 3pm CST");
+  await zoneField(page).scrollIntoViewIfNeeded();
+  await zoneField(page).pressSequentially("Los Angeles");
+  await expect(page.locator(".source-label")).toHaveText("Los Angeles");
+  await expect
+    .poll(async () => {
+      const list = (await page.locator(".choice-popover").boundingBox())!;
+      const field = (await page
+        .locator(".detected-zone .choice-control")
+        .boundingBox())!;
+      return (
+        list.y + list.height <= field.y || list.y >= field.y + field.height
+      );
+    })
+    .toBe(true);
+});
+
+test("moments and plain dates offer no timezone", async ({ page }) => {
+  await open(page, "now in Tokyo");
+  await expect(wheel(page, "Hour")).toBeVisible();
+  await expect(zoneField(page)).toHaveCount(0);
+  await page.getByLabel("Message with a date or time").fill("April 9, 2026");
+  await page.getByRole("button", { name: /^Edit date:/ }).click();
+  await expect(wheel(page, "Day")).toBeVisible();
+  await expect(zoneField(page)).toHaveCount(0);
+});
+
 test("a range can be corrected end by end", async ({ page }) => {
   await open(page, "April 9, 2026 9am-11am UTC", "24");
   await wheel(page, "Day").press("ArrowDown");
@@ -178,14 +276,61 @@ test("a range can be corrected end by end", async ({ page }) => {
   );
 });
 
-/** Leave a wheel moving, as a flick does. */
-const flick = (page: Page, name: string, rows: number) =>
-  wheel(page, name).evaluate((element, rows) => {
-    const row = parseFloat(getComputedStyle(element.children[0]).height);
-    // Real input arrives first and takes over from the opening position.
-    element.dispatchEvent(new WheelEvent("wheel", { deltaY: 1 }));
-    element.scrollBy({ top: row * rows, behavior: "instant" });
-  }, rows);
+/**
+ * Leave a wheel moving, as a flick does. A slow machine could let it come to
+ * rest before the next step, so `held` keeps it turning until a press.
+ */
+const flick = (page: Page, name: string, rows: number, held = false) =>
+  wheel(page, name).evaluate(
+    (element, { rows, held }) => {
+      const row = parseFloat(getComputedStyle(element.children[0]).height);
+      // Real input arrives first and takes over from the opening position.
+      element.dispatchEvent(new WheelEvent("wheel", { deltaY: 1 }));
+      // Between rows, as while turning, instead of snapped to one.
+      if (rows % 1) (element as HTMLElement).style.scrollSnapType = "none";
+      element.scrollBy({ top: row * rows, behavior: "instant" });
+      if (!held) return;
+      const turning = setInterval(
+        () => element.dispatchEvent(new Event("scroll")),
+        20,
+      );
+      document.addEventListener("pointerdown", () => clearInterval(turning), {
+        capture: true,
+        once: true,
+      });
+    },
+    { rows, held },
+  );
+
+test("a chosen row survives a browser that keeps moving the wheel", async ({
+  page,
+}) => {
+  await open(page, "April 9, 2026 3pm UTC", "24");
+  // A busy page can finish its smooth scroll after the wheel was put in place.
+  await wheel(page, "Hour").evaluate((element) => {
+    const scrollTo = element.scrollTo.bind(element);
+    // Allow the positions in between that a real animation passes.
+    (element as HTMLElement).style.scrollSnapType = "none";
+    let late = 0;
+    element.scrollTo = ((options: ScrollToOptions) => {
+      const height = parseFloat(getComputedStyle(element.children[0]).height);
+      if (options.behavior === "smooth") {
+        scrollTo({ top: options.top! - height / 2, behavior: "instant" });
+        late = 1;
+      } else {
+        scrollTo(options);
+        if (late-- > 0)
+          setTimeout(() => (element.scrollTop = options.top! + height), 20);
+      }
+    }) as typeof element.scrollTo;
+  });
+  await wheel(page, "Hour").press("ArrowDown");
+  await expect(page.locator(".hero-time")).toHaveText("16:00");
+  // Longer than several settle delays.
+  await page.waitForTimeout(700);
+  await expect(page.locator(".hero-time")).toHaveText("16:00");
+  await expect.poll(() => centred(page, "Hour")).toBe("16");
+});
 
 test("acting before a wheel settles uses the row under the band", async ({
   page,
@@ -200,11 +345,11 @@ test("acting before a wheel settles uses the row under the band", async ({
     }),
   );
   await open(page, "April 9, 2026 3pm UTC", "24");
-  await flick(page, "Hour", 3);
+  await flick(page, "Hour", 2.7, true);
   await page.getByRole("button", { name: "Done" }).click();
   await expect(page.locator(".hero-time")).toHaveText("18:00");
   await page.getByRole("button", { name: /^Edit date/ }).click();
-  await flick(page, "Hour", 1);
+  await flick(page, "Hour", 0.7, true);
   await page.getByRole("button", { name: /^Copy / }).click();
   await expect
     .poll(() => page.evaluate(() => (window as any).__copied))
@@ -291,7 +436,7 @@ test("a press lands on its control while the turning wheel commits", async ({
       .getByRole(name === "About" ? "link" : "button", { name })
       .first()
       .boundingBox())!;
-    await flick(page, "Hour", 1);
+    await flick(page, "Hour", 1, true);
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
     // Longer than the settle delay: resting on a control must not commit.

@@ -150,6 +150,7 @@ export function ResultCard({
                 entries={mention}
                 options={options}
                 open={editing === result.group}
+                zone={edits[result.group]?.zone}
                 resettable={!!result.edited && !!edits[result.group]}
                 onOpenChange={(open) =>
                   onEditingChange(open ? result.group : undefined)
