@@ -279,3 +279,83 @@ test("omitted and relative range years retain their reference disclosures", () =
     expect(results.map((r) => r.assumptions)).toEqual(assumptions);
   }
 });
+test("ranges across a year boundary agree in day-first and month-first settings", () => {
+  const overnight = ["2027-12-31T23:00:00Z", "2028-01-01T01:00:00Z"];
+  const cases = [
+    {
+      text: "December 31 at 11pm UTC to January 1, 2028 1am UTC",
+      instants: overnight,
+    },
+    {
+      text: "December 31, 11pm UTC to January 1, 2028, 1am UTC",
+      instants: overnight,
+    },
+    {
+      text: "December 31 UTC 11pm to January 1, 2028 1am UTC",
+      instants: overnight,
+    },
+    {
+      text: "31 December at 11pm UTC to 1 January 2028 1am UTC",
+      instants: overnight,
+    },
+    {
+      text: "December 31, 2027 at 11pm UTC to January 1 at 1am UTC",
+      instants: overnight,
+    },
+    {
+      text: "December 31 at midnight UTC to January 1, 2028 1am UTC",
+      instants: ["2027-12-31T00:00:00Z", "2028-01-01T01:00:00Z"],
+    },
+    {
+      text: "December 28 at 11pm UTC to January 12, 2028 1am UTC",
+      instants: ["2027-12-28T23:00:00Z", "2028-01-12T01:00:00Z"],
+    },
+    // Neither endpoint crosses here; the stated year applies to both.
+    {
+      text: "December 30 at 11pm UTC to December 31, 2028 1am UTC",
+      instants: ["2028-12-30T23:00:00Z", "2028-12-31T01:00:00Z"],
+    },
+    {
+      text: "January 1, 2028 1am UTC to December 31 at 11pm UTC",
+      instants: ["2028-01-01T01:00:00Z", "2028-12-31T23:00:00Z"],
+    },
+  ];
+  for (const dateOrder of ["dmy", "mdy"] as const)
+    for (const referenceDate of ["2024-01-01", "2030-12-31"])
+      for (const { text, instants } of cases) {
+        const { results, warnings } = convert(text, {
+          ...options,
+          dateOrder,
+          referenceDate,
+        });
+        expect(results.map((r) => r.instant)).toEqual(instants);
+        expect(results.map((r) => r.endpoint)).toEqual(["start", "end"]);
+        expect(warnings).toEqual([]);
+      }
+});
+test("day-first leap day ranges inherit the later stated year", () => {
+  for (const dateOrder of ["dmy", "mdy"] as const)
+    expect(
+      convert("February 29 at 11pm UTC to March 1, 2028 1am UTC", {
+        ...options,
+        dateOrder,
+        referenceDate: "2024-01-01",
+      }).results.map((r) => r.instant),
+    ).toEqual(["2028-02-29T23:00:00Z", "2028-03-01T01:00:00Z"]);
+});
+test("day-first two-digit dates are days only beside a clock or complete range end", () => {
+  const dayFirst: ConversionOptions = {
+    ...options,
+    dateOrder: "dmy",
+    referenceDate: "2026-04-06",
+  };
+  expect(convert("April 12 at 3pm UTC", dayFirst).results[0].instant).toBe(
+    "2026-04-12T15:00:00Z",
+  );
+  expect(
+    convert("December 28 to January 12, 2028", dayFirst).results[0].dateOnly,
+  ).toBe("2027-12-28");
+  expect(convert("December 2031", dayFirst).results[0].dateOnly).toBe(
+    "2031-12-01",
+  );
+});

@@ -1,7 +1,7 @@
 import { en, ParsingContext } from "chrono-node";
 import type { Chrono } from "chrono-node";
 import type { ParsingResult } from "chrono-node";
-import type { Refiner } from "chrono-node";
+import type { Parser, Refiner } from "chrono-node";
 import type { ParsedComponents } from "chrono-node";
 import type { Temporal as TemporalTypes } from "@js-temporal/polyfill";
 import { temporal as Temporal } from "./temporal";
@@ -513,5 +513,65 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
   });
   return parser;
 }
+// Chrono's day-first configuration declines a two-digit "December 31", so its
+// month/year parser claims December 2031 with a certain year. That year then
+// overrides the one a range should inherit. A following clock, or a range to a
+// complete date, shows the digits are a day; otherwise keep Chrono's reading.
+const clockLead = new RegExp(
+  `^(?:[\\s,:]|(?:at|from|${abbreviations})\\b)+`,
+  "i",
+);
+const rangeLead = /^\s*(?:(?:to|until|through|till)\s+|[-–]\s*)/i;
+function readClockedDays(parser: Chrono, clocks: Chrono): Chrono {
+  type WrittenDateParser = Parser & {
+    shouldSkipYearLikeDate: boolean;
+    innerExtract: (
+      context: ParsingContext,
+      match: RegExpMatchArray,
+    ) => ReturnType<Parser["extract"]>;
+  };
+  const writtenDates = parser.parsers.filter(
+    (candidate) =>
+      (candidate as Partial<WrittenDateParser>).shouldSkipYearLikeDate,
+  ) as WrittenDateParser[];
+  if (writtenDates.length !== 1 || !writtenDates[0].innerExtract)
+    throw new Error(
+      "Chrono written date adapter requires review after dependency upgrade",
+    );
+  // Chrono.clone() shares parser instances with the English singleton, so
+  // override copies rather than the original.
+  const native = writtenDates[0];
+  const dayReader = Object.create(native, {
+    shouldSkipYearLikeDate: { value: false },
+  }) as WrittenDateParser;
+  const adapter = Object.create(native) as WrittenDateParser;
+  adapter.innerExtract = (context, match) => {
+    const date = native.innerExtract(context, match);
+    if (date) return date;
+    const end = match.index! + match[0].length;
+    const following = context.text.slice(end, end + 60);
+    const parseAfter = (lead: RegExp) => {
+      const prefix = following.match(lead)?.[0];
+      if (!prefix) return;
+      const next = clocks.parse(
+        following.slice(prefix.length),
+        context.reference.instant,
+      )[0];
+      return next?.index === 0 ? next.start : undefined;
+    };
+    const clock = parseAfter(clockLead);
+    const rangeEnd = parseAfter(rangeLead);
+    const hasClock =
+      clock &&
+      !clock.isCertain("day") &&
+      (clock.isCertain("hour") || clock.tags().has("casualReference/midnight"));
+    const endsOnDate = dateParts.every((part) => rangeEnd?.isCertain(part));
+    return hasClock || endsOnDate
+      ? dayReader.innerExtract(context, match)
+      : null;
+  };
+  parser.parsers[parser.parsers.indexOf(native)] = adapter;
+  return parser;
+}
 export const monthFirst = extend(en.casual.clone(), "mdy"),
-  dayFirst = extend(en.GB.clone(), "dmy");
+  dayFirst = readClockedDays(extend(en.GB.clone(), "dmy"), monthFirst);
