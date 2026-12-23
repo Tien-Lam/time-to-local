@@ -183,6 +183,11 @@ function componentDate(c: ParsedComponents): TemporalTypes.PlainDate {
     { overflow: "reject" },
   );
 }
+/** Whole years between two readings of one date, around a new year or not. */
+function yearsBetween(from: ParsedComponents, to: ParsedComponents): number {
+  const months = (c: ParsedComponents) => c.get("year")! * 12 + c.get("month")!;
+  return Math.round((months(to) - months(from)) / 12);
+}
 function referenceAssumption(now: string, zone: string): string {
   const date = Temporal.Instant.from(now)
     .toZonedDateTimeISO(zone)
@@ -1454,8 +1459,13 @@ function convertWording(
         for (const dateOwner of !exactNow && calendarOwners
           ? calendarOwners
           : [undefined]) {
-          let selectedDate = componentDate(components),
-            assumptions = [
+          let selectedDate = componentDate(components);
+          // "Posted Nov 2025. Webinar Dec 15": the message settled the year.
+          if (c.isCertain("month") && !c.isCertain("year") && components !== c)
+            selectedDate = selectedDate.add({
+              years: yearsBetween(components, c),
+            });
+          let assumptions = [
               ...(choice.assumption ? [choice.assumption] : []),
               ...(qualifier?.flatMap((city) =>
                 city.assumption ? [city.assumption] : [],
@@ -1623,6 +1633,30 @@ function convertWording(
               if (Temporal.PlainDate.compare(civil.toPlainDate(), next) < 0)
                 civil = next.toPlainDateTime(civil.toPlainTime());
             }
+          }
+          // "10pm, 11pm, 1am" under one date keeps it, but says so.
+          const earlier = results
+            .slice(0, firstOwn)
+            .reverse()
+            .find((result) => result.instant);
+          if (
+            endpoint !== "end" &&
+            earlier &&
+            !explicitEndpointDate &&
+            !nextDay &&
+            civil.hour < 6
+          ) {
+            const before = Temporal.Instant.from(earlier.instant!)
+              .toZonedDateTimeISO(earlier.sourceZone)
+              .toPlainDateTime();
+            if (
+              earlier.sourceZone === choice.zone &&
+              before.hour >= 18 &&
+              before.toPlainDate().equals(civil.toPlainDate())
+            )
+              assumptions.push(
+                `Listed after ${before.toPlainTime().toString({ smallestUnit: "minute" })}, so it may mean the next day`,
+              );
           }
           if (priorResults.length)
             priorResults.forEach((result) => {

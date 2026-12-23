@@ -124,9 +124,16 @@ export function assumptionSummary(result: TimeResult, locale: string): string {
   const season = result.assumptions
     .find((value) => value.includes(" on this date, an hour "))
     ?.split(",")[0];
+  // "Listed after 23:00, so it may mean the next day".
+  const late = result.assumptions.some((value) =>
+    value.endsWith("so it may mean the next day"),
+  )
+    ? "May mean the next day"
+    : undefined;
   const assumed = assumedSummary(result, locale);
   return (
-    [assumed, season].filter(Boolean).join(" · ") || "Interpretation details"
+    [assumed, season, late].filter(Boolean).join(" · ") ||
+    "Interpretation details"
   );
 }
 

@@ -10,6 +10,12 @@ const abbreviations = Object.keys({ ...FIXED, ...AMBIGUOUS, ...REGIONAL }).join(
   "|",
 );
 export const dateParts = ["year", "month", "day"] as const;
+const dateOf = (c: ParsedComponents): TemporalTypes.PlainDate =>
+  Temporal.PlainDate.from({
+    year: c.get("year")!,
+    month: c.get("month")!,
+    day: c.get("day")!,
+  });
 const unrelatedDateBoundary = "result/unrelated-date-boundary";
 export function startsAfterUnrelatedDate(c: ParsedComponents): boolean {
   return c.tags().has(unrelatedDateBoundary);
@@ -604,12 +610,26 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
       /\bbetween\s+(1[0-2]|[1-9])(?::([0-5]\d))?\s+and\s+(1[0-2]|[1-9])(?::([0-5]\d))?\s*([ap])m\b/i,
     extract: (context, m) => {
       const pm = m[5].toLowerCase() === "p" ? 12 : 0;
-      return context.createParsingResult(
+      const minutes = (hour: string, minute = "0") =>
+        (+hour % 12) * 60 + +minute;
+      // "Between 10 and 2pm" starts in the other half of the day.
+      const crosses = minutes(m[1], m[2]) > minutes(m[3], m[4]);
+      const start = crosses ? 12 - pm : pm;
+      const result = context.createParsingResult(
         m.index!,
         m[0],
-        { hour: (+m[1] % 12) + pm, minute: +(m[2] || 0), meridiem: pm ? 1 : 0 },
+        {
+          hour: (+m[1] % 12) + start,
+          minute: +(m[2] || 0),
+          meridiem: start ? 1 : 0,
+        },
         { hour: (+m[3] % 12) + pm, minute: +(m[4] || 0), meridiem: pm ? 1 : 0 },
       );
+      if (crosses && !pm) {
+        const next = dateOf(result.start).add({ days: 1 });
+        for (const part of dateParts) result.end!.imply(part, next[part]);
+      }
+      return result;
     },
   });
   parser.refiners.push({
@@ -820,6 +840,44 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
       return results;
     },
   });
+  // A date with no year, or a weekday on its own, is the coming one. A date
+  // within the last month may be news, and a weekday that fits is evidence.
+  parser.refiners.push({
+    refine: (context, results) => {
+      const today = dateOf(context.createParsingComponents({}));
+      const past = (c: ParsedComponents, days: number) =>
+        dateOf(c).until(today).days > days;
+      for (const { text, start, end } of results) {
+        const month = start.isCertain("month") && start.isCertain("day");
+        if (month) {
+          if (
+            start.isCertain("year") ||
+            end?.isCertain("year") ||
+            start.isCertain("weekday") ||
+            isYearlessLeapDay(start) ||
+            !past(start, 31) ||
+            // "Posted November 2025. Webinar Dec 15" is about that year.
+            new RegExp(`\\b${start.get("year")}\\b`).test(context.text)
+          )
+            continue;
+          for (const c of [start, end])
+            if (c) c.imply("year", c.get("year")! + 1);
+        } else if (
+          start.isCertain("weekday") &&
+          !start.isCertain("day") &&
+          !end?.isCertain("day") &&
+          !/\b(?:last|past|previous)\b/i.test(text) &&
+          past(start, 0)
+        )
+          for (const c of [start, end])
+            if (c && !c.isCertain("day")) {
+              const next = dateOf(c).add({ days: 7 });
+              for (const part of dateParts) c.imply(part, next[part]);
+            }
+      }
+      return results;
+    },
+  });
   // A bare "2 – 1" is a score. A range of hours needs a word, a date or a zone.
   parser.refiners.push({
     refine: (context, results) =>
@@ -837,6 +895,33 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
           ) ||
           SCORE_CUE.test(context.text.slice(0, result.index)),
       ),
+  });
+  // "9:00 - 5:00 pm" starts in the morning: Chrono copies the pm to its start,
+  // which would make it twenty hours long.
+  parser.refiners.push({
+    refine: (_context, results) => {
+      for (const { text, start, end } of results) {
+        const hour = start.get("hour")!;
+        if (
+          !end?.isCertain("meridiem") ||
+          start.isCertain("meridiem") ||
+          !/(?<![\d:.])(?:0?[1-9]|1[0-2])(?:[:.][0-5]\d)?[ \t]*(?:-|–|—|to|until|till|through|and)[ \t]*\d{1,2}(?:[:.][0-5]\d)?[ \t]*[ap]\.?m/i.test(
+            text,
+          )
+        )
+          continue;
+        const minutes = (c: ParsedComponents) =>
+          c.get("hour")! * 60 + (c.get("minute") ?? 0);
+        if (minutes(start) <= minutes(end)) continue;
+        start.assign("hour", (hour + 12) % 24);
+        // An evening start keeps the end on the next morning.
+        const date = dateOf(start).add({ days: hour < 12 ? 1 : 0 });
+        for (const part of dateParts)
+          if (end.isCertain(part)) end.assign(part, date[part]);
+          else end.imply(part, date[part]);
+      }
+      return results;
+    },
   });
   // Chrono reads "12:05–12:55am" as noon first, and keeps its overnight end.
   parser.refiners.push({
