@@ -20582,5 +20582,35 @@
     "text": "SAT: 3pm EST",
     "instants": ["2026-04-04T20:00:00Z"],
     "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: London: 4pm - 5pm, Friday",
+    "text": "London: 4pm - 5pm, Friday",
+    "instants": ["2026-04-03T10:15:00Z", "2026-04-03T11:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: London: 4pm on May 5, 2027 EST",
+    "text": "London: 4pm on May 5, 2027 EST",
+    "instants": ["2027-05-05T21:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: London: 4pm, May 5, 2027 EST",
+    "text": "London: 4pm, May 5, 2027 EST",
+    "instants": ["2027-05-05T21:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: London: 4pm, Friday EST",
+    "text": "London: 4pm, Friday EST",
+    "instants": ["2026-04-03T21:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: London: 4pm, Friday",
+    "text": "London: 4pm, Friday",
+    "instants": ["2026-04-03T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
   }
 ]

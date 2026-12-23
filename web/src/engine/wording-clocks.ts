@@ -314,7 +314,7 @@ export const LABELS: Rule[] = [
   // label may be a person, and "London: 4pm - 5pm EST" writes its zone.
   [
     rule(
-      `(?<keep>${labelStart})(?<city>\\p{Lu}[\\p{L}.'-]*(?:[ \\t]\\p{Lu}[\\p{L}.'-]*){0,2}):[ \\t]{0,3}(?=${wholeClock}(?:${gap}(?:[-–]|to\\b)${gap}${wholeClock}|${gap}(?:on[ \\t])?(?:${weekday}|today\\b|tomorrow\\b|${writtenDate}))?[ \\t]{0,3}(?:$|[\\n|;.]|,(?!${gap}\\(?(?:(?:and|or|&)[ \\t])?(?:${wholeClock}|${zoneToken}|(?:Pacific|Eastern|Central|Mountain|my|your|our|local)\\b))|[-–—][ \\t]\\p{L}))`,
+      `(?<keep>${labelStart})(?<city>\\p{Lu}[\\p{L}.'-]*(?:[ \\t]\\p{Lu}[\\p{L}.'-]*){0,2}):[ \\t]{0,3}(?=${wholeClock}(?:${gap}(?:[-–]|to\\b)${gap}${wholeClock}(?!${gap},${gap}(?:on[ \\t])?(?:${weekday}|today\\b|tomorrow\\b|${writtenDate}))|${gap}(?:on[ \\t])?(?:${weekday}|today\\b|tomorrow\\b|${writtenDate}))?[ \\t]{0,3}(?:$|[\\n|;.]|,(?!${gap}\\d{4}\\b|${gap}(?:on[ \\t])?(?:${weekday}|today\\b|tomorrow\\b|${writtenDate})${gap},?${gap}\\(?(?:${zoneToken}|(?:Pacific|Eastern|Central|Mountain|my|your|our|local)\\b)|${gap}\\(?(?:(?:and|or|&)[ \\t])?(?:${wholeClock}|${zoneToken}|(?:Pacific|Eastern|Central|Mountain|my|your|our|local)\\b))|[-–—][ \\t]\\p{L}))`,
       "giu",
     ),
     ({ groups }) => {
