@@ -24,16 +24,20 @@ on:
       - "docs/planning/*performance*.json"
 permissions:
   contents: read
+# Keep one active verification per ref. Deferred events get their own group so
+# they cannot cancel it. This is workflow-wide because the jobs run in parallel.
+concurrency:
+  group: >-
+    web-verify-${{ github.event_name }}-${{
+    (github.event_name != 'pull_request' ||
+    (github.event.action != 'labeled' && !github.event.pull_request.draft) ||
+    (github.event.action == 'labeled' &&
+    (github.event.label.name == 'ci-run' || github.event.label.name == 'ci-timing')))
+    && (github.event.pull_request.number || github.ref) || github.run_id }}
+  cancel-in-progress: true
 jobs:
-  web:
+  build:
     # Draft iteration stays local unless a full hosted check is requested.
-    # A deferred job must not satisfy the real `web` verification check.
-    name: >-
-      ${{ (github.event_name != 'pull_request' ||
-      (github.event.action != 'labeled' && !github.event.pull_request.draft) ||
-      (github.event.action == 'labeled' &&
-      (github.event.label.name == 'ci-run' || github.event.label.name == 'ci-timing')))
-      && 'web' || 'web-deferred' }}
     if: >-
       github.event_name != 'pull_request' ||
       (github.event.action != 'labeled' && !github.event.pull_request.draft) ||
@@ -53,14 +57,7 @@ jobs:
       BASE_PATH: /
       PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
       PLAYWRIGHT_IMAGE_VERSION: "1.63.0"
-      CHRONOSHIFT_CI_TIMING: ${{ (inputs.ci-timing || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'ci-timing')) && '1' || '0' }}
-      PUBLISH_SITE: ${{ inputs.publish-site || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    concurrency:
-      group: web-verify-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
-      cancel-in-progress: true
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -91,10 +88,84 @@ jobs:
         run: |
           bun run corpus:audit
           diff -u "$RUNNER_TEMP/chronoshift-corpus-audit.json" docs/planning/corpus-audit.json
+      # Every browser shard and the publication use these exact files.
+      - name: Upload the root build for browser verification
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: dist
+          name: root-build
+          retention-days: 1
+      - name: Verify repository-subpath deployment
+        run: |
+          bun run build
+          bunx --bun playwright test --config=playwright.subpath.config.ts
+        env:
+          BASE_PATH: /ChronoShift/
+      - name: Publish failed-attempt diagnostics
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: chronoshift-web-build-failure-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            docs/planning/corpus-audit.json
+            test-results/
+          retention-days: 3
+  browser:
+    name: browser (${{ matrix.shard }}/${{ strategy.job-total }})
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      # Report every shard's failures, as the unsplit suite did.
+      fail-fast: false
+      matrix:
+        # Update browserShards in scripts/reuse-site-artifact.ts with this list.
+        shard: [1, 2, 3]
+    container:
+      # Playwright 1.63.0 / Ubuntu 24.04, pinned official multi-platform image.
+      # Update this digest and the version guard with @playwright/test.
+      image: mcr.microsoft.com/playwright@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
+      # Match GitHub's mounted workspace/home owner; Firefox requires this.
+      options: --user 1001:1001 --ipc=host --init
+    defaults:
+      run:
+        shell: bash
+    env:
+      BASE_PATH: /
+      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
+      PLAYWRIGHT_IMAGE_VERSION: "1.63.0"
+      CHRONOSHIFT_CI_TIMING: ${{ (inputs.ci-timing || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'ci-timing')) && '1' || '0' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Keep the complete Git tree identity without downloading QA blobs.
+          sparse-checkout: |
+            /*
+            !/docs/qa/
+          sparse-checkout-cone-mode: false
+      - uses: jdx/mise-action@7a4e45a543138629540c9a1616d08632b893e492 # v5.0.1
+      - run: bun install --frozen-lockfile
+      - name: Verify the pinned browser image matches the dependency
+        run: >-
+          bun -e 'const pkg = await Bun.file("node_modules/playwright/package.json").json();
+          if (pkg.version !== process.env.PLAYWRIGHT_IMAGE_VERSION)
+          throw new Error("Update the pinned Playwright image and version guard with the dependency");
+          const { chromium, firefox, webkit } = await import("@playwright/test");
+          for (const browser of [chromium, firefox, webkit])
+          if (!(await Bun.file(browser.executablePath()).exists()))
+          throw new Error("The pinned image is missing " + browser.name());'
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: root-build
+          path: root-build
+      - name: Extract the root build
+        run: |
+          mkdir -p dist
+          tar -xf root-build/artifact.tar -C dist
       - name: Run bun run test:browser
         run: |
           bun scripts/ci-environment.ts before
-          bun run test:browser
+          bun run test:browser --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - name: Record browser resource usage
         if: ${{ !cancelled() }}
         run: bun scripts/ci-environment.ts after
@@ -102,39 +173,51 @@ jobs:
         if: ${{ !cancelled() && env.CHRONOSHIFT_CI_TIMING == '1' && hashFiles('test-results/ci-timing.json') != '' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: chronoshift-ci-timing-${{ github.run_id }}-${{ github.run_attempt }}
+          name: chronoshift-ci-timing-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.shard }}
           path: test-results/ci-timing.json
           retention-days: 1
-      - name: Preserve the verified root build
-        if: env.PUBLISH_SITE == 'true'
-        run: cp -rf dist "$RUNNER_TEMP/chronoshift-root"
-      - name: Verify repository-subpath deployment
-        run: |
-          bun run build
-          # Keep browser first-attempt evidence when the separate subpath
-          # runner clears its own output before starting.
-          bunx --bun playwright test --config=playwright.subpath.config.ts --output=test-results/subpath
-        env:
-          BASE_PATH: /ChronoShift/
-      - name: Restore the verified root build
-        if: env.PUBLISH_SITE == 'true'
-        run: |
-          rm -rf dist
-          cp -rf "$RUNNER_TEMP/chronoshift-root" dist
-      - name: Upload the verified static build
-        if: env.PUBLISH_SITE == 'true'
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
-        with:
-          path: dist
-          name: verified-site
-          retention-days: ${{ inputs.publish-site && 14 || 1 }}
       - name: Publish failed-attempt diagnostics
         if: ${{ !cancelled() && (failure() || hashFiles('test-results/attempt-failures.json') != '') }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: chronoshift-web-failure-${{ github.run_id }}-${{ github.run_attempt }}
+          name: chronoshift-web-failure-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.shard }}
           path: |
-            docs/planning/corpus-audit.json
             playwright-report/
             test-results/
           retention-days: 3
+  web:
+    # A deferred job must not satisfy the real `web` verification check.
+    name: >-
+      ${{ (github.event_name != 'pull_request' ||
+      (github.event.action != 'labeled' && !github.event.pull_request.draft) ||
+      (github.event.action == 'labeled' &&
+      (github.event.label.name == 'ci-run' || github.event.label.name == 'ci-timing')))
+      && 'web' || 'web-deferred' }}
+    needs: [build, browser]
+    # A skipped job counts as passing, so run and fail when a dependency fails
+    # or is cancelled. Only a deferred event skips the build.
+    if: always() && needs.build.result != 'skipped'
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    env:
+      PUBLISH_SITE: ${{ inputs.publish-site || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
+    steps:
+      - name: Require the build and every browser shard
+        run: test "$BUILD_RESULT" = success && test "$BROWSER_RESULT" = success
+        env:
+          BUILD_RESULT: ${{ needs.build.result }}
+          BROWSER_RESULT: ${{ needs.browser.result }}
+      - name: Download the verified root build
+        if: env.PUBLISH_SITE == 'true'
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: root-build
+          path: root-build
+      - name: Upload the verified static build
+        if: env.PUBLISH_SITE == 'true'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: verified-site
+          path: root-build/artifact.tar
+          if-no-files-found: error
+          retention-days: ${{ inputs.publish-site && 14 || 1 }}
