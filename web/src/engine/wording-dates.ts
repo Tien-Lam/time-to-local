@@ -111,7 +111,7 @@ export const DATES: Rule[] = [
   ],
   [
     rule(
-      `(?<keep>${clockEnd}${gap})(?:your[ \\t])?local(?:[ \\t]time)?(?=[ \\t]on[ \\t]${writtenDate})`,
+      `(?<keep>${clockEnd}${gap})your[ \\t]local(?:[ \\t]time)?(?=[ \\t]on[ \\t]${writtenDate})`,
     ),
     () => "",
   ],

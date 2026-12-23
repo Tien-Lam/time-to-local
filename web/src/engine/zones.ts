@@ -86,6 +86,30 @@ export const REGIONAL: Record<string, string> = {
   AET: "Australia/Sydney",
   NZT: "Pacific/Auckland",
 };
+const SEASONAL: Record<string, [region: string, other: string]> = {
+  EST: ["America/New_York", "EDT"],
+  EDT: ["America/New_York", "EST"],
+  CST: ["America/Chicago", "CDT"],
+  CDT: ["America/Chicago", "CST"],
+  MST: ["America/Denver", "MDT"],
+  MDT: ["America/Denver", "MST"],
+  PST: ["America/Los_Angeles", "PDT"],
+  PDT: ["America/Los_Angeles", "PST"],
+};
+/** "3pm EST" in July is read as written, though New York is on EDT then. */
+export function seasonNote(
+  choice: { zone: string; label: string },
+  instant: string,
+): string | undefined {
+  const abbreviation = choice.label.split(" ")[0];
+  const [region, other] = SEASONAL[abbreviation] ?? [];
+  if (!region || /^CST .*China/.test(choice.label)) return;
+  const difference =
+    offsetMinutes(region, instant) - offsetMinutes(choice.zone, instant);
+  return Math.abs(difference) === 60
+    ? `${zoneName(region)} is on ${other} on this date, an hour ${difference > 0 ? "ahead of" : "behind"} ${abbreviation}`
+    : undefined;
+}
 /**
  * Full names of fixed zones, as the token that means the same. A name settles
  * what a shared abbreviation cannot, so India Standard Time is not "IST".

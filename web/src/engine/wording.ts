@@ -10,6 +10,7 @@ import {
 } from "./zones";
 import { CHARACTERS, CLOCKS, LABELS, OFFSETS } from "./wording-clocks";
 import { DATES, NEXT_DAY } from "./wording-dates";
+import { DEADLINES, PAIRS } from "./wording-pairs";
 import { zoneNotes } from "./wording-notes";
 import type { ZoneNote } from "./wording-notes";
 import {
@@ -226,7 +227,7 @@ const ZONES: Rule[] = [
   // "4:00 AM (UTC+8)", "2:30 p.m. (Eastern)", "18:00 local time (CST)".
   [
     rule(
-      `(?<keep>${clockOrDateEnd})(?<local>${gap},?[ \\t]?(?:(?:your[ \\t])?local(?:[ \\t]time)?[ \\t]?)?)(?:\\((?<round>[^()\\n]{1,60})\\)|\\[(?<square>[^\\[\\]\\n]{1,60})\\])`,
+      `(?<keep>${clockOrDateEnd})(?<local>${gap},?[ \\t]?(?:(?:your[ \\t])?(?:local(?:[ \\t]time)?|server[ \\t]time)[ \\t]?)?)(?:\\((?<round>[^()\\n]{1,60})\\)|\\[(?<square>[^\\[\\]\\n]{1,60})\\])`,
     ),
     ({ groups }) => {
       const { local, round, square } = groups!;
@@ -235,6 +236,25 @@ const ZONES: Rule[] = [
       const zone = bracketZone(round ?? square);
       return zone && ` ${zone.token}`;
     },
+  ],
+  // "3pm server time UTC", "3pm local time, Paris", "Paris: 3pm local time".
+  [
+    rule(
+      `(?<keep>${clockEnd}${gap},?[ \\t]?)(?:local|server)[ \\t]time,?[ \\t]{1,3}(?=(?<zone>${offset}|(?:${abbreviations})\\b|\\p{L}[\\p{L}.'-]*(?:[ \\t]\\p{Lu}[\\p{L}.'-]*){0,2}(?=[ \\t]{0,3}(?:$|[\\n.;!?)]|on[ \\t]))))`,
+      "giu",
+    ),
+    ({ groups }) => {
+      const { zone } = groups!;
+      if (!/^\p{Lu}/u.test(zone) || !phraseZone(zone)) return;
+      return isAbbreviation.test(zone) || /\d/.test(zone) ? "" : "in ";
+    },
+  ],
+  [
+    rule(
+      `(?<keep>(?:^|[\\n,;|])[ \\t]{0,3}(?<city>\\p{Lu}[\\p{L}.' -]{1,30}):[ \\t]{0,3}\\d[^\\n]{0,20}?(?<=${clockEnd}))[ \\t]{0,3}local[ \\t]time\\b`,
+      "gu",
+    ),
+    ({ groups }) => (phraseZone(groups!.city) ? "" : undefined),
   ],
   // "3pm CST (UTC+8)": the bracket says which meaning of CST it is.
   [
@@ -290,10 +310,12 @@ export function reword(text: string): Wording & { notes: ZoneNote[] } {
   for (const [pattern, change] of [
     ...CHARACTERS,
     ...CLOCKS,
+    ...PAIRS,
     ...OFFSETS,
     ...ZONES,
     ...LABELS,
     ...DATES,
+    ...DEADLINES,
   ])
     message.replace(pattern, change);
   message.mark(NEXT_DAY);
