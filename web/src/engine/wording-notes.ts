@@ -20,6 +20,8 @@ export interface ZoneNote {
   end: number;
   /** "All times ET" reaches beyond its paragraph; a heading's zone does not. */
   everywhere: boolean;
+  /** The zone stands on a line of its own. */
+  line: boolean;
   token: string;
 }
 
@@ -91,8 +93,12 @@ export function zoneNotes(
       !extend || hasClock.test(text.slice(index, later[0]))
         ? later[0]
         : (later[1] ?? later[0]);
-    return { start: start ?? 0, end };
+    return { start: start ?? -1, end };
   };
+  const notesAbove = (index: number, start: number) =>
+    notes.filter(
+      (note) => !note.everywhere && note.index > start && note.index < index,
+    );
   const take = (
     pattern: RegExp,
     kind: "everywhere" | "heading" | "line",
@@ -109,18 +115,30 @@ export function zoneNotes(
         !hasClock.test(message.text.slice(index, scope.end))
       )
         return false;
+      // In "7pm / April 11, 2026 (ET) / Doors 6pm" it covers the time above too.
+      const covers =
+        kind === "heading" &&
+        !notesAbove(index, scope.start).length &&
+        bareClock.test(
+          message.text.slice(Math.max(0, scope.start), match.index),
+        );
       notes.push({
-        index,
+        index: covers ? scope.start : index,
         ...scope,
         everywhere: kind === "everywhere",
+        line: kind === "line",
         token: zone.token,
       });
       return true;
     });
-  // In "3pm Friday / ET / 4pm Saturday / PT" each zone ends the line above.
+  // In "3pm Friday / ET / 4pm Saturday / PT" and "3pm / JFK / ET / 6pm" each
+  // zone ends the time above. In "ET / 3pm / PT / noon" each one starts a list.
   const followsClock = ({ index }: RegExpMatchArray) => {
+    const { start } = section(index!, false);
+    if (notesAbove(index!, start).some((note) => note.line)) return false;
     const above = message.text.slice(0, index).trimEnd();
-    return bareClock.test(above.slice(above.lastIndexOf("\n") + 1));
+    const nearest = above.lastIndexOf("\n") + 1;
+    return bareClock.test(above.slice(Math.min(nearest, Math.max(0, start))));
   };
   for (const match of message.text.matchAll(RECURRING)) {
     const zone = read(match.groups!.zone);
@@ -130,14 +148,15 @@ export function zoneNotes(
         index,
         ...section(index, false),
         everywhere: false,
+        line: false,
         token: zone.token,
       });
   }
   // "Are all times in EST?" and "If all times are in ET, call me" state nothing.
   const states = (match: RegExpMatchArray) =>
     message.text[match.index! + match[0].length] !== "?" &&
-    !/\b(?:if|whether|unless)[ \t]+$/i.test(
-      message.text.slice(Math.max(0, match.index! - 10), match.index),
+    !/\b(?:if|whether|when|unless|not|used[ \t]to[ \t]\p{L}{1,10})[ \t]+$/iu.test(
+      message.text.slice(Math.max(0, match.index! - 25), match.index),
     );
   take(ALL_TIMES, "everywhere", states);
   take(ALL_EVENTS, "everywhere", states);
