@@ -45,6 +45,26 @@ export function numericDateOrder(
       ? "mdy"
       : fallback;
 }
+// Chrono reads the day after an overnight range's start through the device's
+// timezone, so the end can land a day early or late. Recompute it from the
+// written calendar date, keeping which parts Chrono marked certain or implied.
+function rollOvernightEnd(
+  start: ParsingResult["start"],
+  end: ParsingResult["start"],
+) {
+  const setDate = (date: TemporalTypes.PlainDate) => {
+    for (const part of dateParts)
+      if (end.isCertain(part)) end.assign(part, date[part]);
+      else end.imply(part, date[part]);
+  };
+  const date = Temporal.PlainDate.from({
+    year: start.get("year")!,
+    month: start.get("month")!,
+    day: start.get("day")!,
+  });
+  setDate(date);
+  if (end.date() < start.date()) setDate(date.add({ days: 1 }));
+}
 function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
   // Annotate each parser-owned date before date/time and range merging. Chrono
   // swaps an impossible month; the saved preference is then not the used order.
@@ -70,6 +90,11 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
       to: ParsingResult,
       context: ParsingContext,
     ) => boolean;
+    mergeResults: (
+      between: string,
+      from: ParsingResult,
+      to: ParsingResult,
+    ) => ParsingResult;
   };
   const dateTime = parser.refiners.filter((refiner) => {
     const candidate = refiner as unknown as Partial<DateTimeMerger>;
@@ -80,7 +105,10 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
       !candidate.patternBetween().test(" to ")
     );
   }) as unknown as DateTimeMerger[];
-  if (dateTime.length !== 2 || dateTime.some((r) => !r.shouldMergeResults))
+  if (
+    dateTime.length !== 2 ||
+    dateTime.some((r) => !r.shouldMergeResults || !r.mergeResults)
+  )
     throw new Error(
       "Chrono date/time boundary adapter requires review after dependency upgrade",
     );
@@ -90,6 +118,15 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
     const adapter = Object.create(refiner) as DateTimeMerger;
     parser.refiners[parser.refiners.indexOf(refiner)] = adapter;
     const shouldMerge = refiner.shouldMergeResults.bind(refiner);
+    const mergeDateTime = refiner.mergeResults.bind(refiner);
+    adapter.mergeResults = (between, from, to) => {
+      const result = mergeDateTime(between, from, to);
+      const date = from.start.isOnlyDate() ? from : to;
+      // Leave impossible dates such as 0/5 for Chrono's later validity filter.
+      if (result.end && !date.end && result.start.isValidDate())
+        rollOvernightEnd(result.start, result.end);
+      return result;
+    };
     const forwardDates = new WeakMap<ParsingContext, Set<ParsingResult>>();
     adapter.shouldMergeResults = (between, from, to, context) => {
       if (!shouldMerge(between, from, to, context)) return false;
