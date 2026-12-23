@@ -748,6 +748,7 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
   // "May 10, 2026: 3pm, ends on the 12th" stays in the month already written.
   parser.refiners.push({
     refine: (context, results) => {
+      const reference = context.createParsingComponents({}).date().getTime();
       let written: { end: number; date: TemporalTypes.PlainDate } | undefined;
       for (const { index, text, start } of results) {
         if (
@@ -770,7 +771,12 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
             for (const part of ["month", "year"] as const)
               start.imply(part, date[part]);
         }
-        if (start.isCertain("day") && start.isCertain("month"))
+        // "Born May 1, 1990. Meet on the 10th" is about the coming 10th.
+        if (
+          start.isCertain("day") &&
+          start.isCertain("month") &&
+          start.date().getTime() > reference - 31 * 864e5
+        )
           written = {
             end: index + text.length,
             date: Temporal.PlainDate.from({

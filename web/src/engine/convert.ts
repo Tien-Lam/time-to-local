@@ -126,7 +126,7 @@ function cityAfterClock(phrase: string): string | undefined {
 
 // "3pm in London - 5pm my time" names a different zone for its end.
 const OWN_ZONE_WORDS =
-  /^[ \t]{0,3}\(?(?:(?:my|our|your|their|his|her|local)\b|here\b)/i;
+  /^[ \t]{0,3}\(?(?:(?:my|our|your|their|his|her|local)\b|here\b|where[ \t](?:I|we|you)\b|for[ \t](?:me|us|you)\b)/i;
 
 const NEXT_CLOCK = rule(`^,[^\\n,;]{0,30}?${clockEnd}`, "i");
 
@@ -676,10 +676,15 @@ function convertWording(
       parsed[index + 1].start.isCertain("hour") &&
       sameList(text.slice(r.index + r.text.length, startOf(index + 1))),
   );
+  const relativeDay = (c: ParsedComponents) =>
+    [...c.tags()].some((tag) =>
+      /^casualReference\/(?!now|noon|midnight|morning|afternoon|evening)/.test(
+        tag,
+      ),
+    );
   const statesDay = (c: ParsedComponents) =>
-    c.isCertain("day") ||
-    c.isCertain("weekday") ||
-    [...c.tags()].some((tag) => tag.startsWith("casualReference/"));
+    !c.tags().has("casualReference/now") &&
+    (c.isCertain("day") || c.isCertain("weekday") || relativeDay(c));
   const clockFirst =
     /^(?:at[ \t]|from[ \t])?(?:\d{1,2}[:.\d]*[ \t]?(?:[ap]\.?m\b|(?=[ \t]|$|[-–]))|noon|midnight)/i;
   // The zone in "8pm and 10pm EST", which the first time leaves out.
@@ -773,6 +778,8 @@ function convertWording(
         index: after,
         ahead: readAhead(after),
         strict: !(
+          (parsed[after].start.isCertain("day") &&
+            !relativeDay(parsed[after].start)) ||
           (laterZones[index] && !anyZone.test(parsed[index].text)) ||
           /[/|=~\t]/.test(separator)
         ),
@@ -782,9 +789,7 @@ function convertWording(
   };
   /** The date an undated time takes from its neighbour in the list. */
   const listedDate = (
-    neighbour: { index: number; ahead?: string[]; strict?: boolean },
-    clock: ParsedComponents,
-    zone: string,
+    neighbour: { index: number },
     reference: { instant: Date; timezone: number },
   ) => {
     const { start, text: own } = parsed[neighbour.index];
@@ -809,25 +814,28 @@ function convertWording(
         referenceUsed = usesReferenceDate(again[0].start);
       }
     }
-    const { ahead = [], strict } = neighbour;
+    return { date, referenceUsed };
+  };
+  /** Whether a clock names the same moment as the dated one it stands beside. */
+  const sameMoment = (
+    neighbour: { index: number; ahead?: string[] },
+    clock: ParsedComponents,
+    zones: string[],
+  ) => {
+    const { start } = parsed[neighbour.index];
+    const hour = clock.get("hour") || 0,
+      minute = clock.get("minute") || 0;
     // "3pm UTC and 3pm UTC tomorrow" is two moments, not one said twice.
-    const sameClock =
-      start.get("hour") === clock.get("hour") &&
-      start.get("minute") === clock.get("minute");
-    const time = {
-      hour: clock.get("hour") || 0,
-      minute: clock.get("minute") || 0,
-    };
-    return !strict ||
-      (!sameClock &&
-        [0, 1, -1].some((days) =>
-          civilInstants(
-            date.add({ days }).toPlainDateTime(time),
-            zone,
-          ).instants.some((instant) => ahead.includes(instant)),
-        ))
-      ? { date, referenceUsed }
-      : undefined;
+    if (start.get("hour") === hour && (start.get("minute") || 0) === minute)
+      return false;
+    return zones.some((zone) =>
+      [0, 1, -1].some((days) =>
+        civilInstants(
+          componentDate(start).add({ days }).toPlainDateTime({ hour, minute }),
+          zone,
+        ).instants.some((instant) => neighbour.ahead?.includes(instant)),
+      ),
+    );
   };
   // Instants of the linked times before this one, to spot a day boundary.
   let listInstants: string[] = [],
@@ -1212,6 +1220,8 @@ function convertWording(
     );
     // Days added so that this time matches the ones listed beside it.
     let listShift: number | undefined;
+    // Decided once, so both ends and every reading of a time share one date.
+    let sharesDate: boolean | undefined;
     let invalidEndpoint = false;
     const endDateOwners: DateOwner[] = [];
     for (const [c, endpoint] of endpoints) {
@@ -1369,9 +1379,17 @@ function convertWording(
               ) ?? []),
             ],
             referenceUsed = usesReferenceDate(components);
+          if (neighbour)
+            sharesDate ??=
+              !neighbour.strict ||
+              sameMoment(
+                neighbour,
+                components,
+                choices.map(({ zone }) => zone),
+              );
           const sharedDate =
-            neighbour && !explicitEndpointDate
-              ? listedDate(neighbour, components, choice.zone, zoneRef)
+            neighbour && sharesDate && !explicitEndpointDate
+              ? listedDate(neighbour, zoneRef)
               : undefined;
           if (exactNow) {
             selectedDate = Temporal.Instant.from(now)

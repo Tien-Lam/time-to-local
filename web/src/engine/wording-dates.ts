@@ -70,6 +70,13 @@ export const DATES: Rule[] = [
     ),
     ({ groups }) => `${groups!.half}m`,
   ],
+  // In "April 27 12 p.m. EST" the parser would take the hour for a year.
+  [
+    rule(
+      `(?<keep>${writtenDate}(?:[ \\t]?\\(${weekday}\\))?,?[ \\t](?:at[ \\t])?\\d{1,2}(?::\\d\\d)?[ \\t]?)(?<half>[ap])\\.m\\.(?=[ \\t]?(?:$|[\\n,;)/|]|\\(?${zone}))`,
+    ),
+    ({ groups }) => `${groups!.half}m`,
+  ],
   // "between approximately 4:39 PM and 5:19 PM PDT".
   [
     rule(
@@ -125,7 +132,7 @@ export const DATES: Rule[] = [
   // "April 9 (Thu) 15:00 - April 16 (Thu) 14:59": the weekday notes split it.
   [
     rule(
-      `(?<keep>\\b(?:${month}[ \\t]\\d{1,2}|\\d{1,2}[ \\t]${month}|\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2})(?:st|nd|rd|th)?)[ \\t]?\\(${weekday}\\)(?<year>,[ \\t]\\d{4}\\b)?(?=[^\\n]{0,40}?\\d{1,2}(?::\\d\\d|[ \\t]?[ap]m))`,
+      `(?<keep>\\b(?:${month}[ \\t]\\d{1,2}|\\d{1,2}[ \\t]${month}|\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2})(?:st|nd|rd|th)?)[ \\t]?\\(${weekday}\\)(?<year>,[ \\t]\\d{4}\\b)?(?=[^\\n]{0,40}?\\d{1,2}(?::\\d\\d|[ \\t]?[ap]\\.?m))`,
     ),
     (match) => {
       const lineEnd = match.input!.indexOf("\n", match.index!);
@@ -160,18 +167,23 @@ export const DATES: Rule[] = [
   ],
   [
     rule(
-      `(?<keep>${clockWithZone}(?<space>${gap}))(?<mark>\\+1(?:[ \\t]?day)?\\b(?![:.]?\\d|[ \\t-]?\\(?\\d{3}|[ \\t]?(?:h|hrs?|hours?)\\b)|\\(\\+1(?:[ \\t]?day)?\\))`,
+      `(?<keep>${clockWithZone}(?<space>${gap}))(?<mark>\\+1(?:[ \\t]?day)?\\b(?![:.]?\\d|[ \\t-]?\\(?\\d{3}|[ \\t]?(?:h|hrs?|hours?|UTC|GMT)\\b)|\\(\\+1(?:[ \\t]?day)?\\))`,
     ),
     (match) => {
       const { keep, space, mark } = match.groups!;
       // "3pm GMT+1" is an offset.
       if (mark[0] === "+" && /(?:UTC|GMT|Z)[ \t]*$/i.test(keep)) return;
       const before = lineBefore(match);
-      return arrival.test(before) ||
+      return (arrival.test(before) &&
+        (!space ||
+          /m\.?[ \t]*$/i.test(keep) ||
+          mark[0] === "(" ||
+          /day/i.test(mark)) &&
+        !hasClock.test(before.slice(before.search(arrival)))) ||
         (hasClock.test(before) && /day/i.test(mark)) ||
         (besideClock.test(before) &&
           (mark[0] === "(" || (!space && /m\.?$/i.test(keep))))
-        ? " next day"
+        ? " (next day)"
         : undefined;
     },
   ],
