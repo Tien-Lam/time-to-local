@@ -21699,5 +21699,144 @@
       ]
     ],
     "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Jan 9 (Fri) 3pm UTC",
+    "text": "Jan 9 (Fri) 3pm UTC",
+    "instants": ["2026-01-09T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 3pm UTC on Jan 9 (Fri)",
+    "text": "3pm UTC on Jan 9 (Fri)",
+    "instants": ["2026-01-09T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: January 5 / Monday 3pm UTC",
+    "text": "January 5\nMonday 3pm UTC",
+    "instants": ["2026-01-05T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: March 1 (Sunday) 3pm UTC",
+    "text": "March 1 (Sunday) 3pm UTC",
+    "instants": ["2026-03-01T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: March 1 9am - April 30 5pm UTC",
+    "text": "March 1 9am - April 30 5pm UTC",
+    "instants": ["2026-03-01T09:00:00Z", "2026-04-30T17:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Mon Jan 5 3pm UTC, Jan 6 3pm UTC, Fri Jan 9 3pm UTC",
+    "text": "Mon Jan 5 3pm UTC, Jan 6 3pm UTC, Fri Jan 9 3pm UTC",
+    "instants": [
+      "2026-01-05T15:00:00Z",
+      "2026-01-06T15:00:00Z",
+      "2026-01-09T15:00:00Z"
+    ],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Feb 14 3pm UTC / Mar 14 3pm UTC / Apr 18 3pm UTC",
+    "text": "Feb 14 3pm UTC\nMar 14 3pm UTC\nApr 18 3pm UTC",
+    "instants": [
+      "2026-02-14T15:00:00Z",
+      "2026-03-14T15:00:00Z",
+      "2026-04-18T15:00:00Z"
+    ],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Posted April 2. Webinar Dec 15 at 1pm UTC",
+    "text": "Posted April 2. Webinar Dec 15 at 1pm UTC",
+    "instants": ["2026-12-15T13:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Sunday 8pm ET / Monday 9am JST",
+    "text": "Sunday 8pm ET / Monday 9am JST",
+    "instants": ["2026-04-13T00:00:00Z", "2026-04-13T00:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Monday 9am JST / Sunday 8pm ET",
+    "text": "Monday 9am JST / Sunday 8pm ET",
+    "instants": ["2026-04-06T00:00:00Z", "2026-04-06T00:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: March 5 3pm PT / March 6 8am JST",
+    "text": "March 5 3pm PT / March 6 8am JST",
+    "instants": ["2026-03-05T23:00:00Z", "2026-03-05T23:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Dec 15 2025 3pm UTC, Jan 10 3pm UTC",
+    "text": "Dec 15 2025 3pm UTC, Jan 10 3pm UTC",
+    "instants": ["2025-12-15T15:00:00Z", "2026-01-10T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: last Friday 3pm UTC and Saturday 5pm UTC",
+    "text": "last Friday 3pm UTC and Saturday 5pm UTC",
+    "instants": ["2026-04-03T15:00:00Z", "2026-04-04T17:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Friday 3pm UTC, April 3",
+    "text": "Friday 3pm UTC, April 3",
+    "instants": ["2026-04-03T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Friday 3pm UTC Apr 3 2026",
+    "text": "Friday 3pm UTC Apr 3 2026",
+    "instants": ["2026-04-03T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Friday 3pm UTC last week",
+    "text": "Friday 3pm UTC last week",
+    "instants": ["2026-04-03T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Sunday 3pm UTC (yesterday)",
+    "text": "Sunday 3pm UTC (yesterday)",
+    "instants": ["2026-04-05T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Fri 3pm UTC, Sat 3pm UTC, Sun 3pm UTC, Mon 3pm UTC",
+    "text": "Fri 3pm UTC, Sat 3pm UTC, Sun 3pm UTC, Mon 3pm UTC",
+    "instants": [
+      "2026-04-10T15:00:00Z",
+      "2026-04-11T15:00:00Z",
+      "2026-04-12T15:00:00Z",
+      "2026-04-13T15:00:00Z"
+    ],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Friday is out, how about Thursday 3pm UTC?",
+    "text": "Friday is out, how about Thursday 3pm UTC?",
+    "instants": ["2026-04-09T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Tonight 10-2am UTC",
+    "text": "Tonight 10-2am UTC",
+    "instants": ["2026-04-06T22:00:00Z", "2026-04-07T02:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 9:00:00 - 5:00:00 pm UTC",
+    "text": "9:00:00 - 5:00:00 pm UTC",
+    "instants": ["2026-04-06T09:00:00Z", "2026-04-06T17:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
   }
 ]
