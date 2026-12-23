@@ -1,5 +1,6 @@
 import { ActionButton } from "./ui/ActionButton";
 import { ControlIcon } from "./ui/ControlIcon";
+import { DetectedTime } from "./DetectedTime";
 import { formatResult, rangeLabel } from "../engine/time";
 import {
   assumptionSummary,
@@ -9,6 +10,8 @@ import {
   sourceDescription,
 } from "../engine/presentation";
 import type { ResultGroup } from "../engine/presentation";
+import type { Edits } from "../engine/edits";
+import { sourceCivil } from "../engine/edits";
 import type { ConversionOptions, TimeResult } from "../engine/types";
 
 type CopyState = { id: string; state: "success" | "failure" } | undefined;
@@ -40,6 +43,10 @@ export function ResultCard({
   onCopy,
   onCopyRange,
   onInterpret,
+  edits,
+  editing,
+  onEditingChange,
+  onEdit,
 }: {
   group: ResultGroup;
   options: ConversionOptions;
@@ -47,8 +54,16 @@ export function ResultCard({
   onCopy: (result: TimeResult) => void;
   onCopyRange: (pair: [TimeResult, TimeResult], id: string) => void;
   onInterpret: (field: "date-order" | "reference-date") => void;
+  edits: Edits;
+  editing: string | undefined;
+  onEditingChange: (group: string | undefined) => void;
+  onEdit: (group: string, civil: string | undefined) => void;
 }) {
   const pair = rangePair(group);
+  const reversed =
+    pair &&
+    pair.some((entry) => entry.edited) &&
+    Date.parse(pair[1].instant!) < Date.parse(pair[0].instant!);
   const rangeId = `copy-${group.id}`;
   const originals = [...new Set(group.entries.map((entry) => entry.original))];
   const alternatives = Math.max(
@@ -97,28 +112,70 @@ export function ResultCard({
           </ActionButton>
         </div>
       )}
+      {reversed && (
+        <p className="message warning" role="status">
+          This range ends before it starts. Check both dates and times.
+        </p>
+      )}
       <div className={pair ? "range-endpoints" : undefined}>
         {group.entries.map((result) => {
+          const mention = group.entries.filter(
+            (entry) => entry.group === result.group,
+          );
+          const position = mention.indexOf(result);
+          // Editing can add or settle alternatives. Positional keys keep the
+          // open wheels mounted while that happens.
+          const key = `${result.group}-${position}`;
+          const source = (
+            <div className="result-context">
+              <p>
+                From <span className="source-label">{result.sourceLabel}</span>
+                {result.interpretation && (
+                  <span className="occurrence-label">
+                    {" "}
+                    ·{" "}
+                    {sourceDescription(result).slice(
+                      result.sourceLabel.length + 3,
+                    )}
+                  </span>
+                )}
+              </p>
+            </div>
+          );
+          const context =
+            position === 0 ? (
+              <DetectedTime
+                entries={mention}
+                options={options}
+                open={editing === result.group}
+                resettable={!!result.edited && !!edits[result.group]}
+                onOpenChange={(open) =>
+                  onEditingChange(open ? result.group : undefined)
+                }
+                onEdit={(civil) => onEdit(result.group, civil)}
+              >
+                {source}
+              </DetectedTime>
+            ) : (
+              source
+            );
+          if (!result.instant && !result.dateOnly)
+            return (
+              <div className="result" key={key}>
+                {context}
+                <p className="message warning" role="status">
+                  {sourceCivil(result).slice(11, 16)} doesn’t exist in{" "}
+                  {result.sourceLabel} on this date because the clocks move
+                  forward. Choose another time.
+                </p>
+              </div>
+            );
           const d = formatResult(result, options);
           const range = rangeLabel(result);
           const reference = referenceSummary(result, options.locale || "en-AU");
           return (
-            <div className="result" key={result.id}>
-              <div className="result-context">
-                <p>
-                  From{" "}
-                  <span className="source-label">{result.sourceLabel}</span>
-                  {result.interpretation && (
-                    <span className="occurrence-label">
-                      {" "}
-                      ·{" "}
-                      {sourceDescription(result).slice(
-                        result.sourceLabel.length + 3,
-                      )}
-                    </span>
-                  )}
-                </p>
-              </div>
+            <div className="result" key={key}>
+              {context}
               {result.numericDate && (
                 <div className="numeric-interpretation">
                   <p>

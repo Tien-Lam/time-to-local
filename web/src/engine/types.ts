@@ -24,6 +24,9 @@ export interface TimeResult {
   interpretation?: string;
   assumptions: string[];
   occurrences: number;
+  /** A correction by the user: the source reading in use, and the detected one.
+   * Without an instant or date, the corrected time is skipped by a clock change. */
+  edited?: { civil: string; from: string };
 }
 
 export interface Conversion {

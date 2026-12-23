@@ -8,6 +8,8 @@ Paste or type a message and choose your destination timezone. Results convert au
 
 Ambiguous messages show a warning before the alternatives and Copy actions. Numeric dates disclose the calendar date and date order used, including when an impossible month makes the order unambiguous or an equivalent spelled-out mention shares the result. Unambiguous ranges share one result card with **Copy range**; ambiguous endpoints stay separate choices. Human-readable source and reference summaries retain expandable interpretation details and the original message excerpt.
 
+Each result shows the date and time it was read as, beside its source timezone. Select it to correct a wrong reading with spinning date and time wheels; the conversion follows each change, and **Undo edit** restores the detected reading. Corrections apply to the current message only.
+
 Timezone-first phrases work too: `pdt now, cst midnight`, `JST noon`, `PDT tomorrow midnight`, `UTC+05:45 3pm` and `America/New_York now`. Keep separate phrases separated by commas, semicolons or newlines. CST retains its US Central and China interpretations. “Now” keeps the current instant; an undated midnight means 00:00 on the displayed source reference date. Use “tomorrow midnight” or an explicit date when you mean a different day.
 
 Relative date headings use their own timezone: `JST tomorrow; UTC noon` keeps the JST calendar day for the UTC clock. If an ambiguous heading such as `CST today` gives different dates, both date interpretations remain available. A blank paragraph ends that date context.

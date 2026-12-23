@@ -12,6 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - GitHub Pages hosting, verified updates/rollback, exact web fixtures and browser/offline checks.
 - Desktop, phone, tablet and foldable layouts with safe-area and hinge-aware enhancements.
 
+- Detected dates and times can be corrected in the result with spinning wheels, before they are converted.
+
 ### Removed
 
 - Native Android application, Gradle tooling, APK release/test workflows and native model maintenance.

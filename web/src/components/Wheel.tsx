@@ -1,0 +1,281 @@
+import { useEffect, useLayoutEffect, useRef } from "react";
+
+export interface WheelItem {
+  text: string;
+  value: number;
+  /** Typed digits prefer the same period, so 4 stays in the afternoon. */
+  period?: number;
+}
+
+// Enough turns that a hard flick cannot reach the end before it recenters.
+const TURNS = 5;
+const SETTLE_MS = 120;
+
+const modulo = (value: number, size: number) => ((value % size) + size) % size;
+
+/**
+ * A spinning column backed by native scrolling, so touch keeps its own momentum.
+ * Assistive technology and the keyboard use it as a spin button.
+ */
+export function Wheel({
+  label,
+  items,
+  index,
+  cyclic = false,
+  onChange,
+}: {
+  label: string;
+  items: WheelItem[];
+  index: number;
+  cyclic?: boolean;
+  onChange: (index: number) => void;
+}) {
+  const element = useRef<HTMLDivElement>(null);
+  const count = items.length;
+  const turns = cyclic ? TURNS : 1;
+  const settle = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** Row the component itself is scrolling to; its events are not choices. */
+  const target = useRef<number>(undefined);
+  const animate = useRef(false);
+  const drag = useRef<{ y: number; top: number; moved: boolean }>(undefined);
+  const typed = useRef({ text: "", at: 0 });
+  const latest = useRef({ index, count, onChange });
+  latest.current = { index, count, onChange };
+
+  // The used height, unlike a bounding box, ignores the tilt of distant rows.
+  const rowHeight = () => {
+    const row = element.current?.firstElementChild;
+    return (row && parseFloat(getComputedStyle(row).height)) || 0;
+  };
+  const middle = Math.floor(turns / 2) * count;
+
+  function scrollToRow(row: number, smooth: boolean) {
+    const wheel = element.current;
+    const height = rowHeight();
+    if (!wheel || !height) return;
+    const top = row * height;
+    if (Math.abs(wheel.scrollTop - top) < 1) {
+      target.current = undefined;
+      return;
+    }
+    target.current = row;
+    wheel.scrollTo({
+      top,
+      behavior:
+        smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "smooth"
+          : "instant",
+    });
+  }
+
+  /** Read the row under the band once movement stops. */
+  function settled() {
+    const wheel = element.current;
+    const height = rowHeight();
+    // A hidden page has no geometry; its reset offset is not a choice.
+    if (!wheel || !height || drag.current?.moved) return;
+    if (target.current !== undefined) {
+      const row = target.current;
+      if (Math.abs(wheel.scrollTop - row * height) >= 1) {
+        scrollToRow(row, false);
+        return;
+      }
+      target.current = undefined;
+    }
+    const row = Math.round(wheel.scrollTop / height);
+    const next = modulo(row, count);
+    if (cyclic && row !== middle + next) scrollToRow(middle + next, false);
+    if (next !== latest.current.index) latest.current.onChange(next);
+  }
+
+  function interrupt() {
+    target.current = undefined;
+  }
+
+  function choose(next: number) {
+    if (next === index) return;
+    animate.current = true;
+    onChange(next);
+  }
+
+  function step(amount: number) {
+    choose(
+      cyclic
+        ? modulo(index + amount, count)
+        : Math.max(0, Math.min(count - 1, index + amount)),
+    );
+  }
+
+  // Follow values chosen elsewhere: keys, taps, clamped days and Reset.
+  useLayoutEffect(() => {
+    const height = rowHeight();
+    const wheel = element.current;
+    const smooth = animate.current;
+    animate.current = false;
+    if (!wheel || !height) return;
+    const current = target.current ?? Math.round(wheel.scrollTop / height);
+    if (modulo(current, count) === index && current < count * turns) return;
+    let row = middle + index;
+    if (cyclic && smooth)
+      for (let turn = 0; turn < turns; turn++) {
+        const other = turn * count + index;
+        if (Math.abs(other - current) < Math.abs(row - current)) row = other;
+      }
+    scrollToRow(row, smooth);
+  }, [index, count, turns]);
+
+  // Text size, rotation and returning from About change or reset the geometry.
+  useEffect(() => {
+    const wheel = element.current!;
+    let height = rowHeight();
+    const observer = new ResizeObserver(() => {
+      const next = rowHeight();
+      if (next === height) return;
+      height = next;
+      clearTimeout(settle.current);
+      scrollToRow(
+        Math.floor(turns / 2) * latest.current.count + latest.current.index,
+        false,
+      );
+    });
+    observer.observe(wheel);
+    observer.observe(wheel.firstElementChild!);
+    return () => {
+      observer.disconnect();
+      clearTimeout(settle.current);
+    };
+  }, []);
+
+  // One mouse-wheel notch would natively skip about three rows.
+  const stepRef = useRef(step);
+  stepRef.current = step;
+  useEffect(() => {
+    const wheel = element.current!;
+    const turn = (event: WheelEvent) => {
+      if (event.ctrlKey || !event.deltaY) return;
+      const notches =
+        (event as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY ?? 0;
+      if (event.deltaMode === 0 && (!notches || notches % 120 !== 0)) {
+        interrupt();
+        return;
+      }
+      event.preventDefault();
+      stepRef.current(Math.sign(event.deltaY));
+    };
+    wheel.addEventListener("wheel", turn, { passive: false });
+    return () => wheel.removeEventListener("wheel", turn);
+  }, []);
+
+  function type(key: string) {
+    const now = Date.now();
+    const search = (text: string) => {
+      const matches = items.flatMap((item, position) =>
+        (
+          /^\d+$/.test(text)
+            ? item.value === Number(text)
+            : item.text.toLowerCase().startsWith(text)
+        )
+          ? [position]
+          : [],
+      );
+      return (
+        matches.find((at) => items[at].period === items[index].period) ??
+        matches[0]
+      );
+    };
+    const text =
+      (now - typed.current.at < 1200 ? typed.current.text : "") +
+      key.toLowerCase();
+    // A longer entry that names no row may still be growing, like a year.
+    const longest = Math.max(...items.map((item) => String(item.value).length));
+    const restart = search(text) === undefined && text.length >= longest;
+    typed.current = { text: restart ? key.toLowerCase() : text, at: now };
+    const match = search(typed.current.text);
+    if (match !== undefined) choose(match);
+  }
+
+  return (
+    <div
+      ref={element}
+      className="wheel"
+      role="spinbutton"
+      tabIndex={0}
+      aria-label={label}
+      aria-valuemin={Math.min(...items.map((item) => item.value))}
+      aria-valuemax={Math.max(...items.map((item) => item.value))}
+      aria-valuenow={items[index].value}
+      aria-valuetext={items[index].text}
+      onScroll={() => {
+        clearTimeout(settle.current);
+        settle.current = setTimeout(settled, SETTLE_MS);
+      }}
+      onKeyDown={(event) => {
+        if (event.ctrlKey || event.metaKey || event.altKey) return;
+        const steps: Record<string, number> = {
+          ArrowUp: -1,
+          ArrowDown: 1,
+          PageUp: -5,
+          PageDown: 5,
+        };
+        if (event.key in steps) step(steps[event.key]);
+        else if (event.key === "Home") choose(0);
+        else if (event.key === "End") choose(count - 1);
+        else if (/^[\p{L}\p{N}]$/u.test(event.key)) type(event.key);
+        else return;
+        event.preventDefault();
+      }}
+      onTouchStart={interrupt}
+      onPointerDown={(event) => {
+        if (event.pointerType !== "mouse" || event.button !== 0) return;
+        interrupt();
+        drag.current = {
+          y: event.clientY,
+          top: event.currentTarget.scrollTop,
+          moved: false,
+        };
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }}
+      onPointerMove={(event) => {
+        const start = drag.current;
+        if (!start) return;
+        const distance = event.clientY - start.y;
+        if (!start.moved && Math.abs(distance) < 4) return;
+        start.moved = true;
+        event.currentTarget.dataset.dragging = "true";
+        event.currentTarget.scrollTop = start.top - distance;
+      }}
+      onLostPointerCapture={(event) => {
+        const wheel = event.currentTarget;
+        const moved = drag.current?.moved;
+        // The click that ends a drag still needs to know it was one.
+        setTimeout(() => (drag.current = undefined));
+        if (!moved) return;
+        delete wheel.dataset.dragging;
+        const row = Math.round(wheel.scrollTop / rowHeight());
+        scrollToRow(row, true);
+        const next = modulo(row, count);
+        if (next !== latest.current.index) latest.current.onChange(next);
+      }}
+      onClick={(event) => {
+        const height = rowHeight();
+        if (drag.current?.moved || !height) return;
+        const box = event.currentTarget.getBoundingClientRect();
+        step(
+          Math.round((event.clientY - box.top - box.height / 2) / height) || 0,
+        );
+      }}
+    >
+      {Array.from({ length: turns }, (_, turn) =>
+        items.map((item, position) => (
+          <div
+            className="wheel-row"
+            aria-hidden="true"
+            key={`${turn}-${position}`}
+          >
+            {item.text}
+          </div>
+        )),
+      )}
+    </div>
+  );
+}
