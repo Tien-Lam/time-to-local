@@ -62,10 +62,14 @@ export class Rewriter implements Wording {
       return keep + " ".repeat(whole.length - keep.length);
     });
   }
-  /** Blank out each match that `accept` takes, keeping every position. */
+  /**
+   * Blank out each match that `accept` takes, keeping every position. A `mark`
+   * is left in the first one, for the parser to see that something stood there.
+   */
   blank(
     pattern: RegExp,
     accept: (match: RegExpMatchArray, end: number) => boolean,
+    mark = "",
   ): void {
     for (const match of this.text.matchAll(pattern)) {
       const end = match.index! + match[0].length;
@@ -73,7 +77,8 @@ export class Rewriter implements Wording {
       const start = match.index! + (match.groups?.keep?.length ?? 0);
       this.text =
         this.text.slice(0, start) +
-        this.text.slice(start, end).replace(/[^\n]/g, " ") +
+        mark +
+        this.text.slice(start + mark.length, end).replace(/[^\n]/g, " ") +
         this.text.slice(end);
       // An emptied line must not become a paragraph break.
       const line = this.text.lastIndexOf("\n", end - 1) + 1;
@@ -92,6 +97,8 @@ export class Rewriter implements Wording {
 }
 
 // Longest first, so "Central European Summer Time" wins over a shorter name.
+/** Stands where repeating days were, so that no other date takes their time. */
+export const REPEATING = "\uE000";
 export const alternatives = (words: string[]) =>
   words
     .sort((a, b) => b.length - a.length)

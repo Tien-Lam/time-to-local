@@ -921,61 +921,83 @@ function convertWording(
   };
   // Instants of the linked times before this one, to spot a day boundary.
   const quoted = new Map<TimeResult, Repeat>();
-  /** The repeating days that a time falls under, if it names no day itself. */
-  const repeatFor = (index: number): Repeat | undefined => {
-    const { index: at, text: own, start } = parsed[index];
-    if (statesDay(start)) return;
-    const end = at + own.length;
-    const after = repeats.find(
-      (repeat) =>
-        repeat.trailing &&
-        repeat.start >= at &&
-        (!parsed[index + 1] || repeat.start < parsed[index + 1].index) &&
-        !/[.!?\n]/.test(text.slice(end, repeat.start)),
-    );
-    if (after) return after;
-    if (linked[index]) {
-      const next = repeatFor(index + 1);
-      if (next?.trailing) return next;
+  /** The repeating days that each time falls under, if it names no day itself. */
+  const repeatOf: (Repeat | undefined)[] = [];
+  if (repeats.length) {
+    const leading = repeats.filter(({ trailing }) => !trailing);
+    const trailing = repeats.filter(({ trailing }) => trailing);
+    let heading: Repeat | undefined,
+      from = 0;
+    parsed.forEach(({ index: at, text: own, start }, i) => {
+      while (leading.length && leading[0].start < at + own.length) {
+        heading = leading.shift()!;
+        from = heading.end;
+      }
+      // A sentence, a paragraph or another day ends the repeating days.
+      if (/[.!?](?:\s|$)|\n[ \t]*\n/.test(text.slice(from, at)))
+        heading = undefined;
+      from = Math.max(from, at);
+      if (statesDay(start)) {
+        if (!heading || at > heading.end) heading = undefined;
+      } else repeatOf[i] = heading;
+    });
+    for (let i = parsed.length - 1; i >= 0; i--) {
+      const { index: at, text: own, start } = parsed[i];
+      if (statesDay(start)) continue;
+      const next = parsed[i + 1]?.index ?? text.length;
+      while (trailing.length && trailing.at(-1)!.start >= next) trailing.pop();
+      const after = trailing.at(-1);
+      if (
+        after &&
+        after.start >= at &&
+        !/[.!?\n]/.test(text.slice(at + own.length, after.start))
+      )
+        repeatOf[i] = after;
+      else if (linked[i] && repeatOf[i + 1]?.trailing)
+        repeatOf[i] = repeatOf[i + 1];
     }
-    let before: Repeat | undefined;
-    for (const repeat of repeats) {
-      if (repeat.start >= end) break;
-      if (!repeat.trailing) before = repeat;
-    }
-    if (!before || /[.!?](?:\s|$)|\n[ \t]*\n/.test(text.slice(before.end, at)))
-      return;
-    // A weekday or a date in between ends the repeating days.
-    for (let k = index - 1; k >= 0 && parsed[k].index > before.end; k--)
-      if (statesDay(parsed[k].start)) return;
-    return before;
-  };
+  }
   /** The next of its days on which a repeating time has not passed. */
   const nextRepeat = (
     { days }: Repeat,
     { start, end }: (typeof parsed)[number],
     zone: string,
     heading: TemporalTypes.PlainDate | undefined,
+    half?: 0 | 12,
   ): TemporalTypes.PlainDate => {
     const here = Temporal.Instant.from(now)
       .toZonedDateTimeISO(zone)
       .toPlainDateTime();
-    const from = heading ?? here.toPlainDate();
-    const last = end ?? start;
-    const overnight = end
-      ? componentDate(start).until(componentDate(end)).days
-      : 0;
-    return Array.from({ length: 8 }, (_, i) => from.add({ days: i })).find(
+    const today = here.toPlainDate();
+    const from =
+      heading && Temporal.PlainDate.compare(heading, today) > 0
+        ? heading
+        : today;
+    const hour = start.get("hour") ?? 0;
+    const begins = {
+      hour: half === undefined ? hour : (hour % 12) + half,
+      minute: start.get("minute") ?? 0,
+    };
+    const lasts = !end
+      ? 0
+      : half === undefined
+        ? componentDate(start)
+            .toPlainDateTime({ ...begins })
+            .until(
+              componentDate(end).toPlainDateTime({
+                hour: end.get("hour") ?? 0,
+                minute: end.get("minute") ?? 0,
+              }),
+            )
+            .total("minutes")
+        : (((end.get("hour") ?? 0) - hour + 24) % 12 || 12) * 60;
+    return Array.from({ length: 9 }, (_, i) => from.add({ days: i })).find(
       (date) =>
         days.has(date.dayOfWeek % 7) &&
-        (heading ||
-          Temporal.PlainDateTime.compare(
-            date.add({ days: overnight }).toPlainDateTime({
-              hour: last.get("hour") ?? 0,
-              minute: last.get("minute") ?? 0,
-            }),
-            here,
-          ) >= 0),
+        Temporal.PlainDateTime.compare(
+          date.toPlainDateTime(begins).add({ minutes: lasts }),
+          here,
+        ) >= 0,
     )!;
   };
   /** The halves of the day that "8-11 EST" may mean. */
@@ -992,15 +1014,33 @@ function convertWording(
       )
     )
       return;
-    const line = text.slice(
-      text.lastIndexOf("\n", at) + 1,
-      (text.indexOf("\n", at + own.length) + 1 || text.length + 1) - 1,
-    );
     if (clocks[0][1] === "12") return [0, 12];
-    if (/\b(?:morning|breakfast)\b/i.test(line)) return [0];
-    if (/\b(?:afternoon|evening|tonight|night|dinner)\b/i.test(line))
-      return [12];
-    return [0, 12];
+    // The nearest "tonight" or "morning" that no other time has taken.
+    let previous = index - 1;
+    while (previous >= 0 && !/\d/.test(parsed[previous].text)) previous--;
+    let following = index + 1;
+    while (parsed[following] && !/\d/.test(parsed[following].text)) following++;
+    const last = at + own.length;
+    const from = Math.max(
+      text.lastIndexOf("\n", at) + 1,
+      previous < 0
+        ? 0
+        : parsed[previous].index + parsed[previous].text.trimEnd().length,
+    );
+    const said = (part: string) =>
+      [
+        ...part
+          .replace(/\bgood[ \t](?:morning|afternoon|evening|night)\b/gi, "")
+          .matchAll(
+            /\b(?:(morning|breakfast)|afternoon|evening|tonight|night|dinner)\b/gi,
+          ),
+      ].map((match): 0 | 12 => (match[1] ? 0 : 12));
+    const half =
+      said(text.slice(from, last)).at(-1) ??
+      said(
+        text.slice(last, parsed[following]?.index).match(/^[^\n.,;!?]*/)![0],
+      )[0];
+    return half === undefined ? [0, 12] : [half];
   };
   // The dates of the last weekday named, by timezone.
   let weekdays = new Map<string, TemporalTypes.PlainDate>(),
@@ -1412,10 +1452,11 @@ function convertWording(
     let zoneUnnamed = false;
     const firstOwn = results.length;
     const endDateOwners: DateOwner[] = [];
-    const repeat = repeatFor(i);
+    const repeat = repeatOf[i];
     const halves = halvesOf(i);
     // Where each reading of an hour without am or pm starts.
     const halfStarts = new Map<string, TemporalTypes.PlainDateTime>();
+    const repeatDays = new Map<string, TemporalTypes.PlainDate>();
     for (const [c, endpoint] of endpoints) {
       // If both endpoints carry a different abbreviation, resolve each independently.
       const zoneText =
@@ -1604,6 +1645,7 @@ function convertWording(
           ? calendarOwners
           : [undefined]) {
           let selectedDate = settled(components, c, choice.zone);
+          let repeated: TemporalTypes.PlainDate | undefined;
           if (endpoint === "end" && weekdayPlace(c) && local) {
             // The end of a weekday range moves with its start.
             const start = componentDate(local.start);
@@ -1641,7 +1683,14 @@ function convertWording(
               .toZonedDateTimeISO(choice.zone)
               .toPlainDate();
           } else if (repeat && !explicitEndpointDate) {
-            const date = nextRepeat(repeat, r, choice.zone, contextDate);
+            const date = nextRepeat(
+              repeat,
+              r,
+              choice.zone,
+              contextDate,
+              halves?.[0],
+            );
+            repeated = date;
             selectedDate = date.add({
               days: settled(
                 local?.start ?? r.start,
@@ -1649,7 +1698,10 @@ function convertWording(
                 choice.zone,
               ).until(selectedDate).days,
             });
-            referenceUsed = !contextDate;
+            referenceUsed =
+              !contextDate ||
+              Temporal.PlainDate.compare(contextDate, date) > 0 ||
+              !contextDate.equals(date);
             const label = written(repeat.start, repeat.end).text;
             assumptions.push(`Repeats ${label}: next on ${date}`);
           } else if (inheritsOwnedStart && dateOwner) {
@@ -1792,7 +1844,15 @@ function convertWording(
                     listInstants.includes(instant) ||
                     (!!sharedDate && neighbour!.ahead?.includes(instant)),
                 );
-              listShift = listed(0) ? undefined : [1, -1].find(listed);
+              // The next Monday 9am in Tokyo may be a week after "Sunday 8pm ET".
+              const shifts = repeat
+                ? [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7]
+                : [1, -1];
+              listShift = listed(0) ? undefined : shifts.find(listed);
+              if (listShift && repeat)
+                assumptions = assumptions.filter(
+                  (value) => !value.startsWith("Repeats "),
+                );
               if (listShift)
                 assumptions.push(
                   `Date moved to ${civil.toPlainDate().add({ days: listShift })} to match the time beside it`,
@@ -1814,6 +1874,21 @@ function convertWording(
                 civil = next.toPlainDateTime(civil.toPlainTime());
             }
           }
+          // "Every Sunday 8pm ET / Monday 9am JST" is one moment.
+          else if (
+            repeatOf[i - 1] &&
+            linked[i - 1] &&
+            endpoint !== "end" &&
+            !c.isCertain("day")
+          )
+            civil = civil.add({
+              days:
+                [0, 7, -7].find((days) =>
+                  civilInstants(civil.add({ days }), choice.zone).instants.some(
+                    (instant) => listInstants.includes(instant),
+                  ),
+                ) ?? 0,
+            });
           // "10pm, 11pm, 1am" under one date keeps it, but says so.
           const earlier = results
             .slice(0, firstOwn)
@@ -1850,16 +1925,23 @@ function convertWording(
           for (const half of halves ?? [undefined]) {
             let reading: string | undefined;
             let civil = dated;
+            let day = repeated;
             if (half !== undefined) {
               const key = `${choice.zone} ${half}`;
               const begun = halfStarts.get(key);
               const hour = (components.get("hour") ?? 0) % 12;
-              if (endpoint === "end" && begun)
+              if (endpoint === "end" && begun) {
                 civil = begun.add({
                   hours: (hour - (begun.hour % 12) + 12) % 12 || 12,
                 });
-              else {
+                day = repeatDays.get(key) ?? day;
+              } else {
                 civil = dated.with({ hour: hour + half });
+                if (repeat && repeated) {
+                  day = nextRepeat(repeat, r, choice.zone, contextDate, half);
+                  civil = civil.add({ days: repeated.until(day).days });
+                  repeatDays.set(key, day);
+                }
                 halfStarts.set(key, civil);
               }
               if (halves!.length > 1)
@@ -2000,7 +2082,9 @@ function convertWording(
                   ...assumptions.map((value) =>
                     half !== undefined && value.startsWith("Date assumed: ")
                       ? `Date assumed: ${civil.toPlainDate()}`
-                      : value,
+                      : value.startsWith("Repeats ")
+                        ? value.replace(/\S+$/, `${day}`)
+                        : value,
                   ),
                   ...(season ? [season] : []),
                 ],

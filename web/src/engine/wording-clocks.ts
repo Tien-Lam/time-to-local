@@ -14,6 +14,14 @@ import type { Rule } from "./wording-patterns";
 
 const zoneNext = `(?=${gap}\\(?(?:(?:${abbreviations})\\b|${offset}|(?:Pacific|Eastern|Central|Mountain)\\b(?![ \\t](?!time)[a-z])|${iana}))`;
 const clock24 = "(?:[01]\\d|2[0-3]):?[0-5]\\d";
+const ZONE_AHEAD = rule(
+  `^${gap}\\(?(?:${offset}|${iana}|(?:${abbreviations})\\b|\\w+)(?:[ \\t]time\\b)?\\)?`,
+  "i",
+);
+const NOT_CLOCKS = rule(
+  `\\b(?:(?:${month}|weeks?|rooms?|sections?|pages?|items?|steps?|parts?|chapters?|levels?|questions?)[ \\t]{0,3}|(?:won|win|lost|lose|beat|beats|defeated|finished|score|scored|final)\\b[^\\n.;]{0,30})$`,
+  "i",
+);
 const shortMonth = "(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)";
 const uppercase = (word: string) => word === word.toUpperCase();
 const colon = (digits: string) => `${digits.slice(0, 2)}:${digits.slice(-2)}`;
@@ -36,7 +44,7 @@ function minutesOf(clock: string): number {
 const bareHour = (hour: string): string | undefined =>
   +hour > 23
     ? undefined
-    : +hour && +hour < 13
+    : +hour && +hour < 13 && !hour.startsWith("0")
       ? `${+hour}:00:00`
       : `${hour.padStart(2, "0")}:00`;
 /** "18-20" says which half of the day "8-11" leaves open. */
@@ -45,12 +53,22 @@ const bareRange = (clocks: string[]) =>
     ? clocks
     : clocks.map((clock) => clock.replace(/^(\d):/, "0$1:").slice(0, 5))
   ).join(" - ");
-/** Whether two numbers are days of a month or a score. */
-const notHours = (match: RegExpMatchArray) =>
-  rule(
-    `\\b(?:${month}|won|lost|beat|score|final|week|room|section|page)[ \\t]{0,3}$`,
-    "i",
-  ).test(match.input!.slice(Math.max(0, match.index! - 14), match.index));
+const AFTER_HOURS =
+  /^[ \t]{0,2}(?:$|[^a-z \t]|(?:on|today|tonight|tomorrow|and|or|every|each|daily|nightly|weekdays|weekends|this|next|for|in|at|if|when|while|is|are|was|we|i|to|until|till|then|but|so|with|works?|time|sharp|only|please|shift|slot|window|call|meeting|kick-?off|show|game|stream|start|starts|onwards?|instead|because|as|by|from|except|mon|tue|wed|thu|fri|sat|sun)(?![a-z])|(?:mon|tues|wednes|thurs|fri|satur|sun)day)/;
+/** Whether numbers before a timezone are a date, a score or a count of things. */
+function notHours(match: RegExpMatchArray): boolean {
+  const { from, to } = match.groups!;
+  const input = match.input!;
+  const end = match.index! + match[0].length;
+  const rest = input.slice(end, end + 60).replace(ZONE_AHEAD, "");
+  const before = input.slice(Math.max(0, match.index! - 40), match.index);
+  return (
+    // "2-1 ET" is not a shift of eleven hours.
+    (to !== undefined && +from < 6 && +to < +from) ||
+    !AFTER_HOURS.test(rest) ||
+    NOT_CLOCKS.test(before)
+  );
+}
 
 /** Characters that look like, or hide inside, the ones the parser reads. */
 export const CHARACTERS: Rule[] = [
@@ -270,7 +288,7 @@ export const CLOCKS: Rule[] = [
       `(?<keep>\\b(?:[Aa]t|[Ff]rom|[Bb]y|[Uu]ntil|[Bb]efore|[Aa]fter|[Aa]round)[ \\t])(?<hour>\\d{1,2})${zoneNext}`,
       "g",
     ),
-    ({ groups }) => bareHour(groups!.hour),
+    (match) => (notHours(match) ? undefined : bareHour(match.groups!.hour)),
   ],
 ];
 

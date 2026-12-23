@@ -44,14 +44,18 @@ function sourceDate(civil: string): TemporalTypes.PlainDate {
 }
 
 const DATE_CONTEXT = "Date context: ";
+const HALF = /(?: · )?(?:Starting|Read as) [ap]m\b/;
 const OCCURRENCE = /(?: · )?(?:First|Second) occurrence \(clocks move back\)$/;
 
 /** A label without the parts that depend on what is being replaced. */
 function lastingInterpretation(
   result: TimeResult,
   newDate: boolean,
+  newTime: boolean,
 ): string | undefined {
-  const label = result.interpretation?.replace(OCCURRENCE, "");
+  const label = result.interpretation
+    ?.replace(OCCURRENCE, "")
+    .replace(newTime ? HALF : "", "");
   return (newDate && label?.startsWith(DATE_CONTEXT)) || !label
     ? undefined
     : label;
@@ -149,7 +153,7 @@ function editGroup(
     const shift = shifts.get(entry.id)!;
     const newDate = !!edit.date || !!shift;
     const civil = corrected(entry, edit, shift);
-    const interpretation = lastingInterpretation(entry, newDate);
+    const interpretation = lastingInterpretation(entry, newDate, !!edit.time);
     const note = newDate
       ? edit.time
         ? `Date and time edited: ${civil.replace("T", " ")}`

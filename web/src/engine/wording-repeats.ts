@@ -1,4 +1,10 @@
-import { abbreviations, clockEnd, gap, rule } from "./wording-patterns";
+import {
+  REPEATING,
+  abbreviations,
+  clockEnd,
+  gap,
+  rule,
+} from "./wording-patterns";
 import type { Rewriter } from "./wording-patterns";
 
 /** Days that a time repeats on: "Mon-Fri", "every Tuesday", "daily". */
@@ -24,14 +30,57 @@ const days = `(?:${[
 ].join("|")})`;
 const hour = "\\d{1,2}(?::\\d\\d){0,2}";
 const clock = `(?:(?:${hour}[ \\t]?(?:-|–|to)[ \\t]?)?(?:\\d{1,2}(?::\\d\\d){1,2}|${hour}[ \\t]?[ap]\\.?m\\b)|noon\\b|midnight\\b)`;
-// "Mon-Fri 9am-5pm", "Every Tuesday at 7pm", "Mon-Fri:" above its times.
-const LEADING = rule(
-  `(?<![\\w-])(?<days>${days})(?=[ \\t]{0,2}[,:(–|-]?[ \\t]{0,3}\\n?[ \\t]{0,3}(?:(?:at|from|between|@)[ \\t]?)?${clock})`,
-);
+const DAYS = rule(`(?<![\\w-])${days}(?![\\w-])`);
 // "9am-5pm ET Mon-Fri", "15:00 UTC (daily)".
-const TRAILING = rule(
-  `(?<keep>${clockEnd}(?:${gap}\\(?(?:${abbreviations})\\)?)?,?[ \\t]{1,2}(?:on[ \\t])?\\(?)(?<days>${days})(?![ \\t]?[-–/&\\d])`,
+const AFTER_CLOCK = rule(
+  `${clockEnd}(?:${gap}\\(?(?:${abbreviations})\\)?)?(?<comma>,?)[ \\t]{1,2}(?:on[ \\t])?\\(?$`,
+  "i",
 );
+// "Mon-Fri 9am-5pm", "Every Tuesday at 7pm", "Mon-Fri:" above its times.
+const BEFORE_CLOCK = rule(
+  `^(?<between>[ \\t]{0,2}[,:(–|-]?[ \\t]{0,3}\\n?[ \\t]{0,3})(?<at>(?:(?:at|from|between|@)[ \\t]?)?)(?<clock>${clock})`,
+  "i",
+);
+const EXPLICIT =
+  /every|each|daily|nightly|weekdays|weekends|days a week|days\b.*days\b/i;
+const NOT_REPEATING =
+  /(?:\b(?:last|next|past)|(?:\b(?:can't|cannot|can’t|not|don't|don’t|won't|won’t|except|no|moved|moving|changed|shifted|switched|rescheduled|postponed|pushed)\b[^\n.;]{0,16}))[ \t]$/i;
+
+/** Whether the days are ones that a time repeats on, and on which side of it. */
+function placeOf(
+  written: string,
+  before: string,
+  after: string,
+): "leading" | "trailing" | undefined {
+  const explicit = EXPLICIT.test(written);
+  if (!explicit && NOT_REPEATING.test(before)) return;
+  const first = before.match(AFTER_CLOCK);
+  const next = after.match(BEFORE_CLOCK)?.groups;
+  const joined = /\b(?:to|through|thru|till?)\b|[-–—]/i.test(written);
+  if (first && !(next && first.groups!.comma)) {
+    // "8pm ET Friday, Saturday 2pm ET" is two events.
+    if (next && !next.between.trim())
+      return explicit || joined ? "leading" : undefined;
+    return /^[ \t]?[-–/&\d]/.test(after) ? undefined : "trailing";
+  }
+  if (!next || explicit) return next && "leading";
+  if (joined) {
+    // "Friday to Sunday 11:59pm" is a period with an end.
+    const single = !/^(?:11:59|23:59|midnight)/i.test(next.clock)
+      ? /\b(?:to|till?)\b/i.test(written) &&
+        !/^mon.*\b(?:fri|sat|sun)[a-z]*\.?$/i.test(written) &&
+        !next.at &&
+        !/[:\n]/.test(next.between) &&
+        !/^[^\n]{0,24}?[ \t]?(?:-|–|—|\bto\b|\buntil\b)[ \t]?\d/.test(
+          after.slice(next.between.length + next.at.length),
+        )
+      : true;
+    return single ? undefined : "leading";
+  }
+  // "Tuesday, Wednesday 3pm works" names two days, but no list of them.
+  const pair = /^[a-z]*day,[ \t]?[a-z]*day$/i.test(written);
+  return pair ? undefined : "leading";
+}
 
 function daysOf(phrase: string): Set<number> {
   const written = phrase.toLowerCase();
@@ -51,19 +100,22 @@ function daysOf(phrase: string): Set<number> {
 /** Take the repeating days out of a reworded message, before it is parsed. */
 export function repeatingDays(message: Rewriter): Repeat[] {
   const repeats: Repeat[] = [];
-  for (const [pattern, trailing] of [
-    [LEADING, false],
-    [TRAILING, true],
-  ] as const)
-    message.blank(pattern, (match, end) => {
-      const start = match.index! + (match.groups!.keep?.length ?? 0);
-      repeats.push({
-        start,
-        end,
-        days: daysOf(match.groups!.days),
-        trailing,
-      });
+  const { text } = message;
+  message.blank(
+    DAYS,
+    (match, end) => {
+      const start = match.index!;
+      const place = placeOf(
+        match[0],
+        text.slice(Math.max(0, start - 50), start),
+        text.slice(end, end + 60),
+      );
+      if (!place) return false;
+      const trailing = place === "trailing";
+      repeats.push({ start, end, days: daysOf(match[0]), trailing });
       return true;
-    });
-  return repeats.sort((a, b) => a.start - b.start);
+    },
+    REPEATING,
+  );
+  return repeats;
 }

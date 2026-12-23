@@ -5,6 +5,7 @@ import type { Parser, Refiner } from "chrono-node";
 import type { ParsedComponents } from "chrono-node";
 import type { Temporal as TemporalTypes } from "@js-temporal/polyfill";
 import { temporal as Temporal } from "./temporal";
+import { REPEATING } from "./wording-patterns";
 import { AMBIGUOUS, FIXED, REGIONAL, cityZones } from "./zones";
 const abbreviations = Object.keys({ ...FIXED, ...AMBIGUOUS, ...REGIONAL }).join(
   "|",
@@ -284,6 +285,14 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
     adapter.shouldMergeResults = (between, from, to, context) => {
       if (!shouldMerge(between, from, to, context)) return false;
       const separator = between.trim();
+      // "Mon-Fri 9am, Sat 10am": the first clock already has its days.
+      if (
+        from.start.isOnlyTime() &&
+        new RegExp(`${REPEATING}[^\\n\\d]{0,40}\\n?[^\\n\\d]{0,12}$`).test(
+          context.text.slice(Math.max(0, from.index - 54), from.index),
+        )
+      )
+        return false;
       // A clock that ends its line does not take the date heading the next one:
       // "18:00 CEST\nJuly 22 - Qualifier 2; 18:00 CEST".
       if (
@@ -407,8 +416,14 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
       minute: at("minute"),
       second: at("second"),
     });
+    // Measured in mid-January, when no device changes its clocks.
+    const still = to.clone();
+    still.start.assign("year", 2001);
+    still.start.assign("month", 1);
+    still.start.assign("day", 15);
+    const after = counted[0].mergeResults(between, from, still);
     const moved = written.add({
-      milliseconds: result.start.date().getTime() - to.start.date().getTime(),
+      milliseconds: after.start.date().getTime() - still.start.date().getTime(),
     });
     const components = to.start.clone();
     for (const part of ["hour", "minute", "second"] as const)
