@@ -1,6 +1,6 @@
 import { test as base, expect } from "@playwright/test";
 import { spawn } from "node:child_process";
-import type { BrowserContext } from "@playwright/test";
+import type { BrowserContext, Locator } from "@playwright/test";
 type Origin = { url: string; stop: () => Promise<void> };
 export const test = base.extend<{
   origin: Origin | undefined;
@@ -53,6 +53,30 @@ export const test = base.extend<{
         `http://127.0.0.1:${process.env.PLAYWRIGHT_PORT || "4173"}`,
     ),
 });
+/**
+ * Bring a control into view and return its box once it stays put. Late layout
+ * would move it from under a raw press, and a late scroll closes open lists.
+ */
+export async function stillBox(control: Locator) {
+  await control.scrollIntoViewIfNeeded();
+  await control.evaluate(
+    (element) =>
+      new Promise<void>((resolve) => {
+        let last = "";
+        let frames = 0;
+        const check = () => {
+          const { x, y, width, height } = element.getBoundingClientRect();
+          const box = [x, y, width, height].join();
+          frames = box === last ? frames + 1 : 0;
+          last = box;
+          if (frames < 5) requestAnimationFrame(check);
+          else resolve();
+        };
+        check();
+      }),
+  );
+  return (await control.boundingBox())!;
+}
 export async function disconnect(
   context: BrowserContext,
   origin: Origin | undefined,
