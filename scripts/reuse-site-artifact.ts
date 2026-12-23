@@ -24,15 +24,33 @@ type Artifact = {
   size_in_bytes: number;
   digest: string;
 };
-const requiredSteps = [
-  "Run bun run format:check",
-  "Unit tests and production build",
-  "Verify the standalone conversion corpus audit",
-  "Run bun run test:browser",
-  "Preserve the verified root build",
-  "Verify repository-subpath deployment",
-  "Restore the verified root build",
-  "Upload the verified static build",
+// Match the shard matrix in .github/workflows/web.yml. A different total also
+// changes the job names, so a mismatch falls back to complete verification.
+const browserShards = 3;
+const requiredJobs: { name: string; steps: string[] }[] = [
+  {
+    name: "build",
+    steps: [
+      "Run bun run format:check",
+      "Unit tests and production build",
+      "Verify the standalone conversion corpus audit",
+      "Verify the browser suite is not empty",
+      "Upload the root build for browser verification",
+      "Verify repository-subpath deployment",
+    ],
+  },
+  ...Array.from({ length: browserShards }, (_, index) => ({
+    name: `browser (${index + 1}/${browserShards})`,
+    steps: ["Extract the root build", "Run bun run test:browser"],
+  })),
+  {
+    name: "web",
+    steps: [
+      "Require the build and every browser shard",
+      "Download the verified root build",
+      "Upload the verified static build",
+    ],
+  },
 ];
 
 export function trustedRun(
@@ -49,15 +67,17 @@ export function trustedRun(
     run.conclusion === "success" &&
     run.head_repository?.id === repositoryId &&
     /^[a-f0-9]{40}$/.test(run.head_sha) &&
-    jobs.some(
-      (job) =>
-        job.name === "web" &&
-        job.conclusion === "success" &&
-        requiredSteps.every((name) =>
-          job.steps.some(
-            (step) => step.name === name && step.conclusion === "success",
+    requiredJobs.every((required) =>
+      jobs.some(
+        (job) =>
+          job.name === required.name &&
+          job.conclusion === "success" &&
+          required.steps.every((name) =>
+            job.steps.some(
+              (step) => step.name === name && step.conclusion === "success",
+            ),
           ),
-        ),
+      ),
     )
   );
 }
