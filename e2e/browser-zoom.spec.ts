@@ -129,9 +129,7 @@ test("actual Chromium browser zoom preserves narrow precision, controls and draf
       expect(geometry.copy.right).toBeLessThanOrEqual(geometry.panel.right);
       expect(geometry.copy.height).toBeGreaterThanOrEqual(44);
       for (const theme of ["light", "dark"]) {
-        await page.locator(".appearance summary").click();
-        await choose(page, "Theme", theme);
-        await page.locator(".appearance summary").click();
+        await choose(page, "Appearance", `command-${theme}`);
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
         await expect(message).toHaveValue(text);
         await expect(page.locator(".hero-time")).toHaveText("23:59:59.123");

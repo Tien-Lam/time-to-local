@@ -77,16 +77,14 @@ test("themed choices align and their opened menus fit every breakpoint without l
   await page
     .getByRole("button", { name: "Display preferences", exact: true })
     .click();
-  await page.getByLabel("Appearance", { exact: true }).click();
   const backgrounds = new Map<string, string>();
   for (const theme of ["dark", "light"]) {
-    await choose(page, "Theme", theme);
+    await choose(page, "Appearance", `command-${theme}`);
     for (const width of [280, 740, 1280]) {
       await test.step(`${theme}, ${width}px`, async () => {
         await page.setViewportSize({ width, height: 960 });
         const dimensions = await page.evaluate(() => {
           return [
-            "theme",
             "target-zone",
             "source-zone",
             "reference-date",
@@ -126,10 +124,16 @@ test("themed choices align and their opened menus fit every breakpoint without l
             control.id === "target-zone" && width > 480 ? 112 : 0,
           );
         }
+        await choiceTrigger(page, "Appearance").click();
+        backgrounds.set(
+          theme,
+          await expectPopup(page, page.locator(".appearance"), width),
+        );
+        // Opening can scroll the header into view, so measure both afterwards.
         const appearance = (await page
-          .locator(".appearance summary")
+          .locator(".appearance button")
           .boundingBox())!;
-        const panel = (await page.locator(".appearance-fields").boundingBox())!;
+        const panel = (await page.locator(".appearance-menu").boundingBox())!;
         expect(panel.x + panel.width).toBeCloseTo(
           appearance.x + appearance.width,
           1,
@@ -137,24 +141,19 @@ test("themed choices align and their opened menus fit every breakpoint without l
         expect(panel.y - appearance.y - appearance.height).toBeCloseTo(8, 1);
         expect(panel.x).toBeGreaterThanOrEqual(0);
         expect(panel.x + panel.width).toBeLessThanOrEqual(width);
-        for (const label of [
-          "Theme",
-          "Date order in messages",
-          "Time format",
-        ]) {
+        await expect(page.getByRole("option")).toHaveCount(6);
+        // WebKit screenshots inject Playwright's temporary `body {}`
+        // stylesheet. Keep that deliberate CSP rejection out of this
+        // application's normal-interaction diagnostic journey.
+        if (browserName !== "webkit")
+          await page.screenshot({
+            path: info.outputPath(`menu-${theme}-${width}.png`),
+          });
+        await dismissMenu(page);
+        for (const label of ["Date order in messages", "Time format"]) {
           const trigger = choiceTrigger(page, label);
           await trigger.click();
           const background = await expectPopup(page, trigger, width);
-          if (label === "Theme") {
-            backgrounds.set(theme, background);
-            // WebKit screenshots inject Playwright's temporary `body {}`
-            // stylesheet. Keep that deliberate CSP rejection out of this
-            // application's normal-interaction diagnostic journey.
-            if (browserName !== "webkit")
-              await page.screenshot({
-                path: info.outputPath(`menu-${theme}-${width}.png`),
-              });
-          }
           expect(background).toBe(backgrounds.get(theme));
           await expect(page.getByRole("listbox")).toBeVisible();
           await expect(
@@ -248,22 +247,17 @@ test("themed choices align and their opened menus fit every breakpoint without l
   expect(injectedStyles.every((style) => style.hasSheet)).toBe(true);
 });
 
-test("choice menus support keyboard selection, nested Escape and pointer dismissal", async ({
+test("choice menus support keyboard selection, Escape and pointer dismissal", async ({
   page,
 }) => {
   await page.goto("/");
-  await page.getByLabel("Appearance", { exact: true }).click();
-  const theme = choiceTrigger(page, "Theme");
-  await theme.focus();
-  await theme.press("ArrowDown");
+  const appearance = choiceTrigger(page, "Appearance");
+  await appearance.focus();
+  await appearance.press("ArrowDown");
   await expect(page.getByRole("listbox")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("listbox")).toHaveCount(0);
-  await expect(page.locator(".appearance")).toHaveAttribute("open", "");
-  await expect(theme).toBeFocused();
-  await theme.press("Escape");
-  await expect(page.locator(".appearance")).not.toHaveAttribute("open", "");
-  await expect(page.getByLabel("Appearance", { exact: true })).toBeFocused();
+  await expect(appearance).toBeFocused();
 
   await page.getByRole("button", { name: /More options/ }).click();
   await page

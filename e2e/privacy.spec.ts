@@ -30,11 +30,12 @@ for (const legacyDesign of ["lens", "command"])
       "data-design",
       "command",
     );
-    await page.getByLabel("Appearance", { exact: true }).click();
     await expect(
-      page.getByRole("button", { name: "Original Design", exact: true }),
+      page.getByRole("button", {
+        name: "Original Dark Appearance",
+        exact: true,
+      }),
     ).toBeVisible();
-    await page.getByLabel("Appearance", { exact: true }).click();
     await expect(page.getByLabel("Message with a date or time")).toHaveValue(
       "",
     );

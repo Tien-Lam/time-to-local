@@ -153,14 +153,9 @@ test("the static shell permits its fixed hidden styles and rejects other attribu
       "data-app-ready",
       "false",
     );
-    // Expose the native Appearance details only for this parser/CSP check.
-    // Its editing remains inert; collapsed ancestors have no meaningful box.
     const hidden = page
       .locator('.appearance [data-testid="hidden-select-container"]')
       .first();
-    await hidden.evaluate((node) => {
-      node.closest("details")!.open = true;
-    });
     await expect(hidden).toHaveCSS("width", "1px");
     await expect(hidden).toHaveCSS("height", "1px");
     await expect(hidden).toHaveCSS("position", "fixed");
@@ -174,20 +169,13 @@ test("the static shell permits its fixed hidden styles and rejects other attribu
       await hidden.getAttribute("style"),
       await hidden.getAttribute("style"),
       await hidden.getAttribute("style"),
-      await hidden.getAttribute("style"),
     ]);
     await expect(page.locator(".result-shortcut")).toHaveCSS(
       "visibility",
       "hidden",
     );
   } finally {
-    // Restore the build-owned DOM before hydration, even if a style check fails.
-    await page
-      .locator(".appearance")
-      .evaluate((node) => {
-        (node as HTMLDetailsElement).open = false;
-      })
-      .finally(release);
+    release();
   }
   await expect(page.locator("main")).toHaveAttribute("data-app-ready", "true");
   const rejected = await page.evaluate(

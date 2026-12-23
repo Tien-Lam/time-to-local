@@ -99,9 +99,7 @@ test.describe("quiet action native touch", () => {
     const cdp = await context.newCDPSession(page);
     for (const theme of ["dark", "light"] as const) {
       if (theme === "light") {
-        await page.locator(".appearance summary").tap();
-        await choose(page, "Theme", "light");
-        await page.locator(".appearance summary").tap();
+        await choose(page, "Appearance", "command-light");
       }
       await input.fill("June 18, 2026 9am UTC");
       for (const name of ["Paste", "Clear"]) {
@@ -185,9 +183,7 @@ for (const theme of ["dark", "light"] as const) {
       await page.goto("/");
       await page.evaluate(() => document.fonts.ready);
       if (theme === "light") {
-        await page.locator(".appearance summary").click();
-        await choose(page, "Theme", "light");
-        await page.locator(".appearance summary").click();
+        await choose(page, "Appearance", "command-light");
       }
       const input = page.locator("#message");
       if (filled) await input.fill("April 9, 2026 3pm UTC");

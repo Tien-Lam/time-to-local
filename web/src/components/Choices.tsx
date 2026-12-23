@@ -1,5 +1,5 @@
 import { ResizeSafePopover } from "./ResizeSafePopover";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Select,
   SelectValue,
@@ -21,6 +21,7 @@ import {
   zoneName,
 } from "../engine/zones";
 import { diagnostic } from "../platform/diagnostics";
+import type { Preferences } from "../platform/preferences";
 
 type Option = { id: string; label: string; description?: string };
 type ChoiceProps = {
@@ -112,6 +113,83 @@ export function ChoiceSelect({
         containerPadding={12}
       >
         <ChoiceItems options={options} />
+      </ResizeSafePopover>
+    </Select>
+  );
+}
+
+type Appearance = Pick<Preferences, "design" | "theme">;
+const appearanceOptions: (Option & Appearance)[] = (
+  [
+    ["command", "Original"],
+    ["aqua", "Aqua"],
+  ] as const
+).flatMap(([design, designLabel]) =>
+  (
+    [
+      ["dark", "Dark"],
+      ["light", "Light"],
+      ["system", "System"],
+    ] as const
+  ).map(([theme, themeLabel]) => ({
+    id: `${design}-${theme}`,
+    label: `${designLabel} ${themeLabel}`,
+    design,
+    theme,
+  })),
+);
+
+/** The header button opens one list holding every design and theme pair. */
+export function AppearanceChoice({
+  design,
+  theme,
+  onChange,
+}: Appearance & { onChange: (value: Appearance) => void }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const close = () => setOpen(false);
+    window.addEventListener("hashchange", close);
+    return () => window.removeEventListener("hashchange", close);
+  }, []);
+  const value = `${design}-${theme}`;
+  return (
+    <Select
+      isOpen={open}
+      onOpenChange={setOpen}
+      aria-label="Appearance"
+      value={value}
+      onChange={(key) => {
+        const next = appearanceOptions.find((option) => option.id === key);
+        if (next) onChange({ design: next.design, theme: next.theme });
+      }}
+    >
+      <Button aria-label="Appearance" data-value={value}>
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="8" />
+          <path d="M12 4a8 8 0 0 0 0 16Z" fill="currentColor" stroke="none" />
+        </svg>
+        <span className="appearance-label">Appearance</span>
+        <SelectValue className="sr-only">
+          {appearanceOptions.find((option) => option.id === value)?.label}
+        </SelectValue>
+      </Button>
+      <ResizeSafePopover
+        className="choice-popover appearance-menu"
+        inert={!open}
+        aria-hidden={!open}
+        placement="bottom end"
+        offset={8}
+        containerPadding={12}
+      >
+        <ChoiceItems options={appearanceOptions} />
       </ResizeSafePopover>
     </Select>
   );

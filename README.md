@@ -14,7 +14,7 @@ Relative date headings use their own timezone: `JST tomorrow; UTC noon` keeps th
 
 The layout adapts to phones, tablets, desktop windows and foldable displays. Supported browsers place input and results clear of a hinge. Conversion runs entirely on your device with no account, conversion server or mandatory model download.
 
-Use **Appearance** in the header to choose the **Original** or **Aqua** design, and **Dark**, **Light** or **System**. Original pairs warm paper/clay Light with forest/lime Dark. Aqua brings early Mac OS X styling: pearl pinstripes, glossy blue gel buttons, recessed fields and translucent menus, with a blue-glass Dark palette. Original/Dark remains the default; System follows your device. Appearance changes keep your current message and results, and preferences are saved locally. Motion respects your reduced-motion preference. See [appearance behavior](docs/developer/appearance.md).
+Use **Appearance** in the header to open one list of themes: **Original** or **Aqua**, each in **Dark**, **Light** or **System**. Original pairs warm paper/clay Light with forest/lime Dark. Aqua brings early Mac OS X styling: pearl pinstripes, glossy blue gel buttons, recessed fields and translucent menus, with a blue-glass Dark palette. Original/Dark remains the default; System follows your device. Appearance changes keep your current message and results, and preferences are saved locally. Motion respects your reduced-motion preference. See [appearance behavior](docs/developer/appearance.md).
 
 ## Use offline
 

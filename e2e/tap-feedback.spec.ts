@@ -81,9 +81,7 @@ test("touch presses use rounded palette feedback immediately across task control
   const cdp = await context.newCDPSession(page);
   for (const theme of ["dark", "light"] as const) {
     if (theme === "light") {
-      await page.locator(".appearance summary").tap();
-      await choose(page, "Theme", "light");
-      await page.locator(".appearance summary").tap();
+      await choose(page, "Appearance", "command-light");
     }
     const palette =
       theme === "dark" ? "rgb(178, 237, 137)" : "rgb(142, 64, 41)";
@@ -129,7 +127,7 @@ test("touch presses use rounded palette feedback immediately across task control
         .toBe(before.background);
     };
     for (const selector of [
-      ".appearance summary",
+      ".appearance button",
       ".input-tools button.example-button",
       ".input-tools button:has-text('Paste')",
       ".text-button:has-text('Clear')",
@@ -140,11 +138,8 @@ test("touch presses use rounded palette feedback immediately across task control
     ])
       await probe(page.locator(selector).first());
     await probe(page.locator(".result .copy-button"), true);
-    await page.locator(".appearance summary").tap();
-    await probe(page.locator("#theme"));
-    await page.locator("#theme").tap();
+    await page.locator(".appearance button").tap();
     await probe(page.getByRole("option").first());
-    await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await page.locator(".choice-toggle").first().tap();
     await probe(page.getByRole("option").first());
@@ -196,10 +191,13 @@ test("touch feedback clears on release, cancellation, scroll and drag, including
     ),
   ).toBeGreaterThan(280);
   const cdp = await context.newCDPSession(page);
-  const appearance = page.locator(".appearance summary");
+  const appearance = page.locator(".appearance button");
   for (let index = 0; index < 4; index++) {
     await start(cdp, appearance);
-    await expect(appearance).toHaveAttribute("data-touch-pressed", "");
+    // The open menu is modal, so a second tap here dismisses it without
+    // pressing the button underneath.
+    if (index % 2 === 0)
+      await expect(appearance).toHaveAttribute("data-touch-pressed", "");
     await stop(cdp, "touchEnd");
     await expect(appearance).not.toHaveAttribute("data-touch-pressed", "");
     await expect(appearance).toHaveAttribute(
@@ -304,7 +302,7 @@ test("keyboard focus, forced colors, reduced motion and live System preserve tou
 }) => {
   await page.goto("/");
   const cdp = await context.newCDPSession(page);
-  const appearance = page.locator(".appearance summary");
+  const appearance = page.locator(".appearance button");
   await page.keyboard.press("Tab");
   await expect(page.locator(".brand")).toBeFocused();
   await page.keyboard.press("Tab");
@@ -312,8 +310,8 @@ test("keyboard focus, forced colors, reduced motion and live System preserve tou
   expect((await styles(appearance)).outline).toBe("2px");
   await page.keyboard.press("Space");
   await expect(appearance).toHaveAttribute("aria-expanded", "true");
-  await choose(page, "Theme", "system");
-  await appearance.tap();
+  await page.keyboard.press("Escape");
+  await choose(page, "Appearance", "command-system");
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     await expect(page.locator("html")).toHaveAttribute(

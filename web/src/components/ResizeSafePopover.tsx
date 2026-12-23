@@ -55,12 +55,12 @@ export function ResizeSafePopover(props: PopoverProps) {
       const bounds = anchor.getBoundingClientRect();
       const surfaceWidth = surface.getBoundingClientRect().width;
       const padding = props.containerPadding ?? 12;
+      const aligned = props.placement?.endsWith("end")
+        ? bounds.right - surfaceWidth
+        : bounds.left;
       const left =
         window.scrollX +
-        Math.max(
-          padding,
-          Math.min(bounds.left, width - surfaceWidth - padding),
-        );
+        Math.max(padding, Math.min(aligned, width - surfaceWidth - padding));
       setHorizontal((previous) =>
         previous?.left === left ? previous : { left, right: "auto" },
       );
@@ -79,7 +79,7 @@ export function ResizeSafePopover(props: PopoverProps) {
       window.removeEventListener("resize", schedule);
       window.visualViewport?.removeEventListener("resize", schedule);
     };
-  }, [open, triggerRef, props.containerPadding]);
+  }, [open, triggerRef, props.containerPadding, props.placement]);
 
   if (!visible) return null;
   return (

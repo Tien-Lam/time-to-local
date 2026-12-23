@@ -99,9 +99,7 @@ test("reflows across cover screens, phones, tablets and desktops without losing 
   await enterZone(page, "UTC");
   await expect(page.locator(".hero-time")).toHaveText(/6:15:30 am/i);
   await page.getByRole("button", { name: /More options/ }).click();
-  await page.getByLabel("Appearance", { exact: true }).click();
-  await choose(page, "Theme", "light");
-  await page.getByLabel("Appearance", { exact: true }).click();
+  await choose(page, "Appearance", "command-light");
   for (const width of [280, 390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     await expect(page.getByLabel("Message with a date or time")).toHaveValue(
