@@ -120,6 +120,20 @@ export function referenceSummary(
 }
 
 export function assumptionSummary(result: TimeResult, locale: string): string {
+  // "New York is on EDT on this date, an hour ahead of EST".
+  const season = result.assumptions
+    .find((value) => value.includes(" on this date, an hour "))
+    ?.split(",")[0];
+  const assumed = assumedSummary(result, locale);
+  return (
+    [assumed, season].filter(Boolean).join(" · ") || "Interpretation details"
+  );
+}
+
+function assumedSummary(
+  result: TimeResult,
+  locale: string,
+): string | undefined {
   const date = result.assumptions
     .find((value) => value.startsWith("Date assumed: "))
     ?.slice(14);
@@ -131,5 +145,4 @@ export function assumptionSummary(result: TimeResult, locale: string): string {
     )
   )
     return `Assuming ${result.sourceLabel} as the source`;
-  return "Interpretation details";
 }

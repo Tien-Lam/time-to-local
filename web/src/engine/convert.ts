@@ -19,6 +19,7 @@ import {
   offsetMinutes,
   offsetZone,
   resolveCity,
+  seasonNote,
   validZone,
   zoneName,
   IANA_TOKEN,
@@ -27,8 +28,16 @@ import {
 import type { ZoneChoice } from "./zones";
 import { civilInstants } from "./time";
 import { reword } from "./wording";
+import { LAST_MINUTE } from "./wording-pairs";
 import { noteFor } from "./wording-notes";
-import { calendarWord, clockEnd, rule, weekday } from "./wording-patterns";
+import {
+  abbreviations,
+  calendarWord,
+  clockEnd,
+  offset,
+  rule,
+  weekday,
+} from "./wording-patterns";
 import { zoneIdentity } from "./zone-aliases";
 import type { Conversion, ConversionOptions, TimeResult } from "./types";
 
@@ -128,6 +137,17 @@ function cityAfterClock(phrase: string): string | undefined {
 // "3pm in London - 5pm my time" names a different zone for its end.
 const OWN_ZONE_WORDS =
   /^[ \t]{0,3}\(?(?:(?:my|our|your|their|his|her|local)\b|here\b|where[ \t](?:I|we|you)\b|for[ \t](?:me|us|you)\b)/i;
+
+// "3pm server time" names a timezone without saying which.
+const UNNAMED_ZONE =
+  /^[ \t]{0,3}[,(]?[ \t]?(?:(?:in|the)[ \t]){0,2}(?<name>(?:server|local)[ \t]time|local(?=[ \t]{0,3}(?:$|[\n.,;)]|on\b)))\b/i;
+const UNNAMED_LABEL =
+  /(?:^|[\n.;|(])[ \t]{0,3}(?<name>(?:server|local)[ \t]time)\)?[ \t]?(?::|is|=|-|–)?[ \t]{0,3}$/i;
+
+const WITH_ZONED_CLOCK = rule(
+  `^[ \\t]?(?:server|local)[ \\t]time[ \\t]?[(/][^\\n)]{0,20}?${clockEnd}[ \\t]?(?:${abbreviations}|${offset})\\b`,
+  "i",
+);
 
 const hasWeekday = rule(`\\b${weekday}`, "i");
 const NEXT_CLOCK = rule(`^,[^\\n,;]{0,30}?${clockEnd}`, "i");
@@ -376,7 +396,18 @@ export function convert(
         result.sourceIndex,
         result.sourceIndex + result.original.length,
       );
-      return { ...result, sourceIndex: written.index, original: written.text };
+      const lastMinute = wording.text
+        .slice(result.sourceIndex, result.sourceIndex + result.original.length)
+        .includes(LAST_MINUTE);
+      return {
+        ...result,
+        sourceIndex: written.index,
+        original: written.text,
+        assumptions:
+          lastMinute && !written.text.includes(":59")
+            ? [...result.assumptions, "Time assumed: 23:59, the end of the day"]
+            : result.assumptions,
+      };
     }),
   };
 }
@@ -698,6 +729,12 @@ function convertWording(
     /^(?:at[ \t]|from[ \t])?(?:\d{1,2}[:.\d]*[ \t]?(?:[ap]\.?m\b|(?=[ \t]|$|[-–]))|noon|midnight)/i;
   // The zone in "8pm and 10pm EST", which the first time leaves out.
   const laterZones: (string | undefined)[] = [];
+  // "9am, 11am and 3pm server time": the name covers all three.
+  const laterUnnamed: (string | undefined)[] = [];
+  const unnamedAfter = (index: number) =>
+    text
+      .slice(parsed[index].index + parsed[index].text.length)
+      .match(UNNAMED_ZONE)?.groups!.name;
   const zoneAfterClock = new RegExp(
     `^(.{0,30}?(?:${clockEnd}))[ \\t]{0,3}\\(?(${zoneToken})(?![\\w/])`,
     "i",
@@ -718,6 +755,7 @@ function convertWording(
       token && explicitZones(token)?.length
         ? token
         : (cityAfterClock(owned) ?? laterZones[i + 1]);
+    laterUnnamed[i] = unnamedAfter(i + 1) ?? laterUnnamed[i + 1];
   }
   // The weekday in "April 9 (Thu) 15:00" describes a date and does not set one.
   const describesDate = (index: number) => {
@@ -1232,6 +1270,9 @@ function convertWording(
     // Decided once, so both ends and every reading of a time share one date.
     let sharesDate: boolean | undefined;
     let invalidEndpoint = false;
+    // A time in an unnamed zone is not shown, but its date still heads others.
+    let zoneUnnamed = false;
+    const firstOwn = results.length;
     const endDateOwners: DateOwner[] = [];
     for (const [c, endpoint] of endpoints) {
       // If both endpoints carry a different abbreviation, resolve each independently.
@@ -1303,6 +1344,32 @@ function convertWording(
             ...choice,
             assumption: `Timezone from message context: ${choice.label}`,
           }));
+        else {
+          const after = text.slice(r.index + r.text.length);
+          const name =
+            unnamedAfter(i) ??
+            text
+              .slice(Math.max(0, sourceIndex - 40), sourceIndex)
+              .match(UNNAMED_LABEL)?.groups!.name ??
+            laterUnnamed[i];
+          const server =
+            name &&
+            /^server/i.test(name) &&
+            notes.find((stated) => stated.server);
+          if (server)
+            choices = explicitZones(server.token)!.map((choice) => ({
+              ...choice,
+              assumption: `Timezone from message context: ${choice.label}`,
+            }));
+          else if (name) {
+            zoneUnnamed = true;
+            // "2pm local time (09:00 GMT)" gives the time in a zone as well.
+            if (!WITH_ZONED_CLOCK.test(after))
+              warnings.push(
+                `The message says "${name}" without a timezone. Replace that with the timezone, such as UTC, and try again.`,
+              );
+          }
+        }
       }
       if (
         endpointPrefix &&
@@ -1643,6 +1710,7 @@ function convertWording(
             });
           for (let n = 0; n < resolved.instants.length; n++) {
             const instant = resolved.instants[n];
+            const season = seasonNote(choice, instant);
             if (endpoint !== "end") ownInstants.push(instant);
             results.push({
               id: `${sourceIndex}-${endpoint || "time"}-${choice.zone}-${dateOwner?.date ?? ""}-${n}`,
@@ -1688,12 +1756,16 @@ function convertWording(
                     (dateOwner && contextOwners && contextOwners.length > 1
                       ? `Date context: ${dateOwner?.choice.label}`
                       : undefined)),
-              assumptions,
+              assumptions: season ? [...assumptions, season] : assumptions,
               occurrences: 1,
             });
           }
         }
       }
+    }
+    if (zoneUnnamed) {
+      results.length = firstOwn;
+      ownInstants = [];
     }
     if (invalidEndpoint) {
       reject();
