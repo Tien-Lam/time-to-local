@@ -166,10 +166,14 @@ function phraseZone(written: string): Phrase | undefined {
 function bracketZone(written: string): Phrase | undefined {
   const whole = phraseZone(written);
   if (whole) return whole;
+  // Try each part whole before its slashes: "CET / UTC+1", "Europe/Paris, CET".
   const parts = written
-    .split(/[,/|=–—]|\s-\s/)
+    .split(/[,|=–—]|\s-\s/)
     .filter((part) => part.trim())
-    .map(phraseZone);
+    .flatMap((part) => {
+      const phrase = phraseZone(part);
+      return phrase ? [phrase] : part.split("/").map(phraseZone);
+    });
   if (!parts.length || parts.some((part) => !part)) return;
   const phrases = parts as Phrase[];
   // Each part must allow the others. A shared abbreviation keeps only the
@@ -188,15 +192,8 @@ function bracketZone(written: string): Phrase | undefined {
     return fixed.zones.length === 1 && AMBIGUOUS[fixed.token]
       ? phraseZone(`UTC${fixed.zones[0]}`)
       : fixed;
-  // "(London, UTC+1)" states a summer offset, while "(New York, GMT-5)" gives
-  // the winter one that many programs print all year.
-  const region = allowed.find((phrase) => !isFixed(phrase.zones[0]));
-  const stated = allowed.find((phrase) => isFixed(phrase.zones[0]));
-  if (!region || !stated) return allowed[0];
-  return offsetsOf(stated.zones[0])[0] ===
-    Math.min(...offsetsOf(region.zones[0]))
-    ? region
-    : stated;
+  // A written offset is more exact than the place beside it.
+  return allowed.find((phrase) => isFixed(phrase.zones[0])) ?? allowed[0];
 }
 
 const rule = (pattern: string, flags = "gi") => new RegExp(pattern, flags);
@@ -243,8 +240,16 @@ const RULES: [RegExp, (match: RegExpMatchArray) => string | undefined][] = [
         : undefined,
   ],
   [
-    rule(`(?:\\bUS[ \\t])?\\b(${names})\\b`),
-    (match) => ZONE_NAMES[match[1].toLowerCase()],
+    rule(
+      `(?:\\bUS[ \\t])?\\b(${names})\\b(?:[ \\t]?\\((${abbreviations})\\))?`,
+    ),
+    (match) => {
+      const token = ZONE_NAMES[match[1].toLowerCase()];
+      // "India Standard Time (IST)" repeats itself.
+      return !match[2] || bracketZone(`${token}, ${match[2].toUpperCase()}`)
+        ? token
+        : `${token} (${match[2]})`;
+    },
   ],
   [
     rule(
@@ -261,14 +266,14 @@ const RULES: [RegExp, (match: RegExpMatchArray) => string | undefined][] = [
   ],
   [
     rule(
-      `(?<keep>${clockEnd}${gap},?[ \\t]?\\bin[ \\t])(?:the[ \\t])?(?<country>${countries})\\b(?<next>[ \\t]\\w+)?`,
+      `(?<keep>${clockEnd}${gap}),?[ \\t]?\\bin[ \\t](?:the[ \\t])?(?<country>${countries})\\b(?=(?<next>[ \\t]\\w+)?)`,
     ),
     ({ groups }) => {
       const { country, next = "" } = groups!;
       // "Turkey Creek" and "China Grove" are towns.
       return /^\p{Lu}/u.test(country) &&
         (!/^\s\p{Lu}/u.test(next) || rule(`^\\s${calendarWord}`).test(next))
-        ? COUNTRIES[country.toLowerCase()] + next
+        ? ` ${COUNTRIES[country.toLowerCase()]}`
         : undefined;
     },
   ],
@@ -296,10 +301,10 @@ const RULES: [RegExp, (match: RegExpMatchArray) => string | undefined][] = [
       return zone && ` ${zone.token}`;
     },
   ],
-  // "3pm CST (UTC+8)", "10 am EET (EET)": the bracket explains the zone.
+  // "3pm CST (UTC+8)": the bracket says which meaning of CST it is.
   [
     rule(
-      `\\b(?<zone>${abbreviations}|${offset})[ \\t]?\\((?<note>[^()\\n]{2,60})\\)`,
+      `\\b(?<zone>${Object.keys(AMBIGUOUS).join("|")})[ \\t]?\\((?<note>[^()\\n]{2,60})\\)`,
       "g",
     ),
     ({ groups }) => bracketZone(`${groups!.zone}, ${groups!.note}`)?.token,
@@ -322,7 +327,7 @@ const RULES: [RegExp, (match: RegExpMatchArray) => string | undefined][] = [
   ],
   [
     rule(
-      `(?<keep>${clockEnd})${gap}\\|${gap}(?=(?:${abbreviations}|${offset})${gap}(?:$|[\\n|]))`,
+      `(?<keep>${clockEnd})${gap}\\|${gap}(?=(?:${abbreviations}|${offset})${gap}(?:\\([^()\\n]{1,60}\\)${gap})?(?:$|[\\n|]))`,
       "gim",
     ),
     () => " ",

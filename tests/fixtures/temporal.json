@@ -18719,13 +18719,6 @@
     "sourceZone": "Asia/Kathmandu"
   },
   {
-    "name": "real text: 3pm (New York, GMT-5)",
-    "text": "3pm (New York, GMT-5)",
-    "instants": ["2026-07-15T19:00:00Z"],
-    "now": "2026-07-15T12:00:00Z",
-    "sourceZone": "Asia/Kathmandu"
-  },
-  {
     "name": "real text: 14:02 UTC - Monitoring",
     "text": "14:02 UTC - Monitoring",
     "instants": ["2026-07-15T14:02:00Z"],
@@ -18864,6 +18857,69 @@
     "name": "real text: 3pm CST (Room 4)",
     "text": "3pm CST (Room 4)",
     "instants": ["2026-07-15T21:00:00Z", "2026-07-15T07:00:00Z"],
+    "now": "2026-07-15T12:00:00Z",
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 3pm (New York, GMT-5)",
+    "text": "3pm (New York, GMT-5)",
+    "instants": ["2026-07-15T20:00:00Z"],
+    "now": "2026-07-15T12:00:00Z",
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 3pm UTC-5 (New York)",
+    "text": "3pm UTC-5 (New York)",
+    "instants": ["2026-07-15T20:00:00Z"],
+    "now": "2026-07-15T12:00:00Z",
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 3pm UTC+1 (Paris)",
+    "text": "3pm UTC+1 (Paris)",
+    "instants": ["2026-07-15T14:00:00Z"],
+    "now": "2026-07-15T12:00:00Z",
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 3pm in Germany 2pm in the UK",
+    "text": "3pm in Germany 2pm in the UK",
+    "instants": ["2026-07-15T13:00:00Z", "2026-07-15T13:00:00Z"],
+    "now": "2026-07-15T12:00:00Z",
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 3pm (UTC+02:00) Chisinau",
+    "text": "3pm (UTC+02:00) Chisinau",
+    "instants": ["2026-07-15T12:00:00Z"],
+    "now": "2026-07-15T12:00:00Z",
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 3pm (UTC-03:00) Saint Pierre and Miquelon",
+    "text": "3pm (UTC-03:00) Saint Pierre and Miquelon",
+    "instants": ["2026-07-15T17:00:00Z"],
+    "now": "2026-07-15T12:00:00Z",
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 3pm IST (India time)",
+    "text": "3pm IST (India time)",
+    "instants": ["2026-07-15T09:30:00Z"],
+    "now": "2026-07-15T12:00:00Z",
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 3pm CST (Asia/Shanghai)",
+    "text": "3pm CST (Asia/Shanghai)",
+    "instants": ["2026-07-15T07:00:00Z"],
+    "now": "2026-07-15T12:00:00Z",
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: 3pm ET (UTC-5)",
+    "text": "3pm ET (UTC-5)",
+    "instants": ["2026-07-15T19:00:00Z"],
     "now": "2026-07-15T12:00:00Z",
     "sourceZone": "Asia/Kathmandu"
   }
