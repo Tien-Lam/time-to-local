@@ -15,6 +15,8 @@
   "routes": [
     { "pattern": "timetolocal.com", "custom_domain": true },
     { "pattern": "www.timetolocal.com", "custom_domain": true },
+    { "pattern": "time2local.com", "custom_domain": true },
+    { "pattern": "www.time2local.com", "custom_domain": true },
   ],
   "observability": { "enabled": false },
 }

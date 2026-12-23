@@ -134,6 +134,16 @@ Workers `_redirects` cannot match hostnames. This zone configuration is separate
 from routine Wrangler publication; the CI token does not need redirect-rule edit
 permissions. Both hostnames are declared as Worker Custom Domains for DNS/TLS.
 
+`time2local.com` and `www.time2local.com` are additional Worker Custom Domains
+serving the same build; `https://timetolocal.com/` stays the canonical URL.
+Before publishing a new domain, its zone must be active in the configured
+Cloudflare account and included in the CI token's Workers Routes write scope,
+or the deployment cannot attach it.
+
+`cf`, the Cloudflare CLI, is installed as a pinned project dependency for
+account and zone work. Run `bunx cf auth login` once; it does not reuse a
+Wrangler login. Publishing still uses Wrangler.
+
 For rollback, select a successful main **Publish site** run after the Worker rename at the desired source SHA, then `gh run rerun RUN_ID --repo Tien-Lam/time-to-local`. The workflow rebuilds the pinned source and replaces the site; the release file/cache version returns to that source. Do not rerun a pre-rename publication: its historical configuration targets `chronoshift`. For a pre-rename release, use the retained Cloudflare version on the existing `time-to-local` Worker, with `bunx wrangler rollback VERSION_ID --name time-to-local`; coordinate it with the serialized publication workflow so a pending deployment cannot overwrite the rollback. Re-running a deployment does not revert Git branches. Verify the live release file and hosted checks, then ask an existing client to check for an update and choose **Update now**. Users with old tabs continue on their cached release until opting in. A server rollback cannot forcibly revoke an installed offline version. To restore the latest release, re-run its successful post-rename publishing run. Superseded verification jobs on the same branch or PR are canceled. The complete workflow shares the `site-publication` concurrency group and is never canceled while active; GitHub keeps at most one pending deployment. Manual reruns remain available for rollback.
 
 Historical migration-branch publishing runs no longer have deployment permission after main-only cutover; restore historical source through a reviewed main change when needed.
