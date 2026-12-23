@@ -129,7 +129,7 @@ export function Wheel({
     settle.current = setTimeout(() => {
       settleFrame.current = requestAnimationFrame(() => {
         // A finger can rest on a row it only passes. Lifting it waits again.
-        if (!touching.current) settled();
+        if (!touching.current) turning.current.settled();
       });
     }, SETTLE_MS);
   }
@@ -224,8 +224,8 @@ export function Wheel({
   // Done, Copy, Undo edit or a link must act on the row the user sees, even
   // before a flick comes to rest. The value is committed on release, ahead of
   // the control's own click, so nothing moves out from under the press.
-  const turning = useRef({ stop, finishTurn, awaitRest });
-  turning.current = { stop, finishTurn, awaitRest };
+  const turning = useRef({ stop, finishTurn, awaitRest, settled });
+  turning.current = { stop, finishTurn, awaitRest, settled };
   useEffect(() => {
     let release: ReturnType<typeof setTimeout> | undefined;
     const finish = () => {
@@ -352,17 +352,23 @@ export function Wheel({
         else return;
         event.preventDefault();
       }}
-      onTouchStart={() => {
+      onTouchStart={(event) => {
         touching.current = true;
         interrupt();
-      }}
-      onTouchEnd={(event) => {
-        touching.current = event.targetTouches.length > 0;
-        awaitRest();
-      }}
-      onTouchCancel={() => {
-        touching.current = false;
-        awaitRest();
+        // A shorter month can remove the touched row. Its touch then ends on
+        // the row alone, without reaching the wheel.
+        const row = event.target;
+        const lifted = (end: Event) => {
+          touching.current =
+            end.type === "touchend" &&
+            (end as TouchEvent).targetTouches.length > 0;
+          if (touching.current) return;
+          row.removeEventListener("touchend", lifted);
+          row.removeEventListener("touchcancel", lifted);
+          turning.current.awaitRest();
+        };
+        row.addEventListener("touchend", lifted);
+        row.addEventListener("touchcancel", lifted);
       }}
       onPointerDown={(event) => {
         if (event.pointerType !== "mouse" || event.button !== 0) return;

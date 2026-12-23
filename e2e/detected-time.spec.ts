@@ -402,6 +402,37 @@ test("a touch flick commits only where it stops", async ({ page }, info) => {
   expect(seen[0]).toMatch(/31 Mar|30 Apr|31 May/);
 });
 
+test("lifting a finger from a day the new month removed still settles", async ({
+  page,
+}, info) => {
+  test.skip(
+    info.project.name !== "android-emulation",
+    "Needs Chromium's touch input",
+  );
+  await open(page, "January 31, 2026 3pm UTC", "24");
+  const box = await stillBox(wheel(page, "Day"));
+  const x = box.x + box.width / 2,
+    y = box.y + box.height / 2;
+  const touch = await page.context().newCDPSession(page);
+  const send = (type: string, touchPoints: { x: number; y: number }[]) =>
+    touch.send("Input.dispatchTouchEvent", { type: type as any, touchPoints });
+  await send("touchStart", [{ x, y }]);
+  for (let step = 1; step <= 30; step++) {
+    await send("touchMove", [{ x, y: y + step * 3 }]);
+    // February arrives while the finger is dragging.
+    if (step === 8) await wheel(page, "Month").press("f");
+  }
+  await send("touchEnd", []);
+  await expect(wheel(page, "Month")).toHaveAttribute("aria-valuetext", "Feb");
+  // Longer than the settle delay, so the wheel has had time to agree.
+  await page.waitForTimeout(500);
+  const day = await wheel(page, "Day").getAttribute("aria-valuetext");
+  expect(await centred(page, "Day")).toBe(day);
+  await expect(page.locator(".detected-trigger")).toContainText(
+    `${day} Feb 2026`,
+  );
+});
+
 test("Copy waits for a choice when the turning wheel reveals two", async ({
   page,
 }) => {
