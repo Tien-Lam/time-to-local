@@ -749,14 +749,19 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
   parser.refiners.push({
     refine: (context, results) => {
       const reference = context.createParsingComponents({}).date().getTime();
-      let written: { end: number; date: TemporalTypes.PlainDate } | undefined;
+      let written:
+        | { recent: boolean; end: number; date: TemporalTypes.PlainDate }
+        | undefined;
       for (const { index, text, start } of results) {
         if (
           written &&
           start.isCertain("day") &&
           !start.isCertain("month") &&
           !start.isCertain("weekday") &&
-          !/\n[ \t]*\n/.test(context.text.slice(written.end, index))
+          !/\n[ \t]*\n/.test(context.text.slice(written.end, index)) &&
+          // "Born May 1, 1990. Meet on the 10th" is about the coming 10th.
+          (written.recent ||
+            !/[.!?]\s/.test(context.text.slice(written.end, index)))
         ) {
           const day = start.get("day")!;
           const first = written.date.with({ day: 1 });
@@ -771,13 +776,9 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
             for (const part of ["month", "year"] as const)
               start.imply(part, date[part]);
         }
-        // "Born May 1, 1990. Meet on the 10th" is about the coming 10th.
-        if (
-          start.isCertain("day") &&
-          start.isCertain("month") &&
-          start.date().getTime() > reference - 31 * 864e5
-        )
+        if (start.isCertain("day") && start.isCertain("month"))
           written = {
+            recent: start.date().getTime() > reference - 31 * 864e5,
             end: index + text.length,
             date: Temporal.PlainDate.from({
               year: start.get("year")!,

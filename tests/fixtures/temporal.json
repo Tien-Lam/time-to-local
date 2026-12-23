@@ -19794,5 +19794,24 @@
     "text": "Depart 10:45 PM Thu, Jul 16, 2026\nArrive 6:30 AM +1",
     "instants": ["2026-07-16T17:00:00Z", "2026-07-17T00:45:00Z"],
     "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Calls this evening 7pm EST and 9am EST on April 9",
+    "text": "Calls this evening 7pm EST and 9am EST on April 9",
+    "instants": ["2026-04-07T00:00:00Z", "2026-04-09T14:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: This afternoon 3pm EST / 9am EST tomorrow",
+    "text": "This afternoon 3pm EST / 9am EST tomorrow",
+    "instants": ["2026-04-06T20:00:00Z", "2026-04-07T14:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: May 10, 2026: 3pm UTC, ends on the 12th at 5pm UTC",
+    "text": "May 10, 2026: 3pm UTC, ends on the 12th at 5pm UTC",
+    "instants": ["2026-05-10T15:00:00Z", "2026-05-12T17:00:00Z"],
+    "now": "2026-12-23T12:00:00Z",
+    "sourceZone": "Asia/Kathmandu"
   }
 ]

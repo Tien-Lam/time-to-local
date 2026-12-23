@@ -685,6 +685,12 @@ function convertWording(
   const statesDay = (c: ParsedComponents) =>
     !c.tags().has("casualReference/now") &&
     (c.isCertain("day") || c.isCertain("weekday") || relativeDay(c));
+  // "This evening 7pm" names today, while "evening 7pm" names no day.
+  const dated = parsed.map(
+    (r) =>
+      statesDay(r.start) ||
+      /\bthis[ \t]+(?:morning|afternoon|evening)\b/i.test(r.text),
+  );
   const clockFirst =
     /^(?:at[ \t]|from[ \t])?(?:\d{1,2}[:.\d]*[ \t]?(?:[ap]\.?m\b|(?=[ \t]|$|[-–]))|noon|midnight)/i;
   // The zone in "8pm and 10pm EST", which the first time leaves out.
@@ -728,12 +734,10 @@ function convertWording(
   const dayBefore: (number | undefined)[] = [],
     dayAfter: (number | undefined)[] = [];
   parsed.forEach((_, i) => {
-    if (linked[i - 1])
-      dayBefore[i] = statesDay(parsed[i - 1].start) ? i - 1 : dayBefore[i - 1];
+    if (linked[i - 1]) dayBefore[i] = dated[i - 1] ? i - 1 : dayBefore[i - 1];
   });
   for (let i = parsed.length - 2; i >= 0; i--)
-    if (linked[i])
-      dayAfter[i] = statesDay(parsed[i + 1].start) ? i + 1 : dayAfter[i + 1];
+    if (linked[i]) dayAfter[i] = dated[i + 1] ? i + 1 : dayAfter[i + 1];
   /** The instants of a dated time in a list, read ahead of its own turn. */
   const readAhead = (index: number): string[] => {
     const { start } = parsed[index];
@@ -757,8 +761,7 @@ function convertWording(
     index: number,
     headed: boolean,
   ): { index: number; ahead?: string[]; strict?: boolean } | undefined => {
-    if (statesDay(parsed[index].start) || parsed[index].end?.isCertain("day"))
-      return;
+    if (dated[index] || parsed[index].end?.isCertain("day")) return;
     const after = dayAfter[index],
       before = dayBefore[index];
     // A date written before the next clock belongs to that clock alone.
