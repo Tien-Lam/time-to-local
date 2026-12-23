@@ -182,6 +182,8 @@ test("a range can be corrected end by end", async ({ page }) => {
 const flick = (page: Page, name: string, rows: number) =>
   wheel(page, name).evaluate((element, rows) => {
     const row = parseFloat(getComputedStyle(element.children[0]).height);
+    // Real input arrives first and takes over from the opening position.
+    element.dispatchEvent(new WheelEvent("wheel", { deltaY: 1 }));
     element.scrollBy({ top: row * rows, behavior: "instant" });
   }, rows);
 
@@ -210,6 +212,37 @@ test("acting before a wheel settles uses the row under the band", async ({
   await flick(page, "Hour", 1);
   await page.keyboard.press("Escape");
   await expect(page.locator(".hero-time")).toHaveText("20:00");
+});
+
+test("a press lands on its control while the turning wheel commits", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 2400 });
+  await open(page, "April 5, 2026 1am Australia/Sydney", "24");
+  // Entering the repeated hour adds a warning above the wheels.
+  const press = async (name: string) => {
+    const box = (await page
+      .getByRole(name === "About" ? "link" : "button", { name })
+      .first()
+      .boundingBox())!;
+    await flick(page, "Hour", 1);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    // Longer than the settle delay: resting on a control must not commit.
+    await page.waitForTimeout(200);
+    await page.mouse.up();
+  };
+  await press("Done");
+  await expect(page.locator(".wheel")).toHaveCount(0);
+  await expect(page.locator(".hero-time")).toHaveText(["15:00", "16:00"]);
+  await expect(page.locator(".detected-trigger")).toContainText(
+    "02:00 · Sun, 5 Apr 2026",
+  );
+  await page.getByRole("button", { name: /^Edit date/ }).click();
+  await press("About");
+  await expect(page.locator("#about-title")).toBeVisible();
+  await page.goBack();
+  await expect(page.locator(".hero-time")).toHaveText(["17:00"]);
 });
 
 test("leaving for About never invents a time, and the wheels return in step", async ({

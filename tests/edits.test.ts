@@ -99,6 +99,33 @@ describe("corrected readings", () => {
     ).toEqual({ date: "2026-04-09", order: "mdy" });
   });
 
+  test("each alternative end follows its own start to another day", () => {
+    const late = { ...options, now: "2026-04-08T18:00:00Z" };
+    const moved = (text: string) => {
+      const results = convert(text, late).results;
+      return instants(
+        applyEdits(results, { [results[0].group]: { date: "2026-04-10" } }),
+      );
+    };
+    expect(moved("CST today 3pm to 5pm")).toEqual([
+      "2026-04-10T21:00:00Z",
+      "2026-04-10T07:00:00Z",
+      "2026-04-10T23:00:00Z",
+      "2026-04-10T09:00:00Z",
+    ]);
+    const dated = convert("CST today; 3pm UTC", late).results;
+    expect(
+      applyEdits(dated, { [dated[0].group]: { date: "2026-04-10" } }).map(
+        (result) => result.interpretation,
+      ),
+    ).toEqual([undefined]);
+    // One timezone, but "today" was read in either meaning of CST.
+    expect(moved("CST today; 3pm UTC to 5pm UTC")).toEqual([
+      "2026-04-10T15:00:00Z",
+      "2026-04-10T17:00:00Z",
+    ]);
+  });
+
   test("offer both occurrences of a repeated hour, and settle them again", () => {
     const single = read("April 5, 2026 5am Australia/Sydney");
     const repeated = applyEdits(single, {

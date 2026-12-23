@@ -38,6 +38,10 @@ export function Wheel({
   const target = useRef<number>(undefined);
   const animate = useRef(false);
   const touching = useRef(false);
+  /** A pointer is down somewhere on the page. */
+  const pressing = useRef(false);
+  /** The wheel moved and its row is not committed yet. */
+  const pending = useRef(false);
   const drag = useRef<{ y: number; top: number; moved: boolean }>(undefined);
   const typed = useRef({ text: "", at: 0 });
   const latest = useRef({ index, count, onChange });
@@ -79,16 +83,17 @@ export function Wheel({
 
   /** Read the row under the band once movement stops. */
   function settled() {
-    settle.current = undefined;
+    clearTimeout(settle.current);
+    // A commit can move the page, so a control must be released first.
+    // Release calls this again.
+    if (pressing.current) return;
+    pending.current = false;
     const wheel = element.current;
     const height = rowHeight();
     if (!wheel || !height || drag.current?.moved) return;
     if (target.current !== undefined) {
-      const row = target.current;
-      if (Math.abs(wheel.scrollTop - row * height) >= 1) {
-        scrollToRow(row, false);
-        return;
-      }
+      if (Math.abs(wheel.scrollTop - target.current * height) >= 1)
+        scrollToRow(target.current, false);
       target.current = undefined;
     }
     const row = Math.round(wheel.scrollTop / height);
@@ -100,21 +105,16 @@ export function Wheel({
   }
 
   function awaitRest() {
+    pending.current = true;
     clearTimeout(settle.current);
     settle.current = setTimeout(settled, SETTLE_MS);
   }
 
-  /** Stop a wheel that is still turning on the row the user can see. */
-  function finish() {
+  /** Stop a turning wheel on the row the user can see. */
+  function stop() {
     const height = rowHeight();
-    if (settle.current === undefined || !height) return;
-    clearTimeout(settle.current);
-    settle.current = undefined;
-    // Keys, taps and recentering committed their value when they started.
-    if (target.current !== undefined) return;
-    const row = Math.round(element.current!.scrollTop / height);
-    scrollToRow(row, false);
-    commit(modulo(row, count));
+    if (!pending.current || !height || target.current !== undefined) return;
+    scrollToRow(Math.round(element.current!.scrollTop / height), false);
   }
 
   function interrupt() {
@@ -163,7 +163,7 @@ export function Wheel({
       if (next === height) return;
       height = next;
       clearTimeout(settle.current);
-      settle.current = undefined;
+      pending.current = false;
       target.current = undefined;
       scrollToRow(
         Math.floor(turns / 2) * latest.current.count + latest.current.index,
@@ -179,24 +179,41 @@ export function Wheel({
   }, []);
 
   // Done, Copy, Undo edit or a link must act on the row the user sees, even
-  // before a flick comes to rest. Other wheels may keep turning together.
-  const finishRef = useRef(finish);
-  finishRef.current = finish;
+  // before a flick comes to rest. The value is committed on release, ahead of
+  // the control's own click, so nothing moves out from under the press.
+  const turning = useRef({ stop, settled });
+  turning.current = { stop, settled };
   useEffect(() => {
-    const act = (event: Event) => {
-      if (
-        event.type === "pointerdown" &&
-        event.target instanceof Element &&
-        event.target.closest(".wheel")
-      )
-        return;
-      finishRef.current();
+    let release: ReturnType<typeof setTimeout> | undefined;
+    const finish = () => {
+      clearTimeout(release);
+      pressing.current = false;
+      if (pending.current) turning.current.settled();
     };
-    document.addEventListener("pointerdown", act, true);
-    document.addEventListener("keydown", act, true);
+    const press = (event: PointerEvent) => {
+      clearTimeout(release);
+      pressing.current = true;
+      // Other wheels may keep turning while this one is used.
+      if (!(event.target instanceof Element && event.target.closest(".wheel")))
+        turning.current.stop();
+    };
+    // A click follows its release closely. Scrolls and drags have none.
+    const released = () => {
+      clearTimeout(release);
+      release = setTimeout(finish, SETTLE_MS);
+    };
+    document.addEventListener("pointerdown", press, true);
+    document.addEventListener("pointerup", released, true);
+    document.addEventListener("pointercancel", released, true);
+    document.addEventListener("click", finish, true);
+    document.addEventListener("keydown", finish, true);
     return () => {
-      document.removeEventListener("pointerdown", act, true);
-      document.removeEventListener("keydown", act, true);
+      clearTimeout(release);
+      document.removeEventListener("pointerdown", press, true);
+      document.removeEventListener("pointerup", released, true);
+      document.removeEventListener("pointercancel", released, true);
+      document.removeEventListener("click", finish, true);
+      document.removeEventListener("keydown", finish, true);
     };
   }, []);
 

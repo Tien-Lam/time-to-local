@@ -32,21 +32,24 @@ function sourceDate(civil: string): TemporalTypes.PlainDate {
   return Temporal.PlainDate.from(civil);
 }
 
+const DATE_CONTEXT = "Date context: ";
+const OCCURRENCE = /(?: · )?(?:First|Second) occurrence \(clocks move back\)$/;
+
 /** A label without the parts that depend on what is being replaced. */
 function lastingInterpretation(
   result: TimeResult,
   newDate: boolean,
 ): string | undefined {
-  return (
-    result.interpretation
-      ?.split(" · ")
-      .filter(
-        (part) =>
-          !part.endsWith("occurrence (clocks move back)") &&
-          !(newDate && part.startsWith("Date context: ")),
-      )
-      .join(" · ") || undefined
-  );
+  const label = result.interpretation?.replace(OCCURRENCE, "");
+  return (newDate && label?.startsWith(DATE_CONTEXT)) || !label
+    ? undefined
+    : label;
+}
+
+/** Which reading of an ambiguous date heading this alternative uses. */
+function dateContext(result: TimeResult): string | undefined {
+  const label = result.interpretation?.replace(OCCURRENCE, "");
+  return label?.startsWith(DATE_CONTEXT) ? label : undefined;
 }
 
 function corrected(entry: TimeResult, edit: Edit, shift: number): string {
@@ -58,18 +61,19 @@ function corrected(entry: TimeResult, edit: Edit, shift: number): string {
 function editGroup(
   entries: TimeResult[],
   edit: Edit,
-  shift: number,
+  shiftOf: (entry: TimeResult) => number,
 ): TimeResult[] {
-  const newDate = !!edit.date || !!shift;
   const readings = new Map<string, TimeResult>();
   // Only the chosen parts are shared. Changing the time keeps alternative
   // dates, and changing either keeps alternative timezones.
   for (const entry of entries) {
-    const key = `${entry.sourceZone}-${corrected(entry, edit, shift)}`;
+    const key = `${entry.sourceZone}-${corrected(entry, edit, shiftOf(entry))}`;
     if (!readings.has(key)) readings.set(key, entry);
   }
   return [...readings].flatMap(([key, entry]) => {
     const { numericDate, instant: _, dateOnly, ...rest } = entry;
+    const shift = shiftOf(entry);
+    const newDate = !!edit.date || !!shift;
     const civil = corrected(entry, edit, shift);
     const interpretation = lastingInterpretation(entry, newDate);
     const [what, value] = !newDate
@@ -118,27 +122,34 @@ export function applyEdits(results: TimeResult[], edits: Edits): TimeResult[] {
   const groups = new Map<string, TimeResult[]>();
   for (const result of results)
     groups.set(result.group, [...(groups.get(result.group) ?? []), result]);
-  const shifts = new Map<string, number>();
-  for (const [group, [first]] of groups) {
+  const starts = new Map<string, { date: string; entries: TimeResult[] }>();
+  for (const [group, entries] of groups) {
+    const { rangeId, endpoint } = entries[0];
     const date = edits[group]?.date;
-    if (first.rangeId && first.endpoint === "start" && date)
-      shifts.set(
-        first.rangeId,
-        sourceDate(sourceCivil(first)).until(sourceDate(date)).days,
-      );
+    if (rangeId && endpoint === "start" && date)
+      starts.set(rangeId, { date, entries });
   }
   return [...groups].flatMap(([group, entries]) => {
-    const [first] = entries;
     const edit = edits[group] ?? {};
-    const shift =
-      first.endpoint === "end" && !edit.date
-        ? (shifts.get(first.rangeId ?? "") ?? 0)
-        : 0;
+    const shiftOf = (entry: TimeResult) => {
+      const start = starts.get(entry.rangeId ?? "");
+      if (!start || entry.endpoint !== "end" || edit.date) return 0;
+      // Alternative starts can fall on different days, so each end follows its
+      // own. A range across timezones has no counterpart to look for.
+      const zone = start.entries.filter(
+        (other) => other.sourceZone === entry.sourceZone,
+      );
+      const own =
+        zone.find((other) => dateContext(other) === dateContext(entry)) ??
+        zone[0] ??
+        start.entries[0];
+      return sourceDate(sourceCivil(own)).until(sourceDate(start.date)).days;
+    };
     // A reading put back as it was keeps its explanations.
     return entries.every(
-      (entry) => corrected(entry, edit, shift) === sourceCivil(entry),
+      (entry) => corrected(entry, edit, shiftOf(entry)) === sourceCivil(entry),
     )
       ? entries
-      : editGroup(entries, edit, shift);
+      : editGroup(entries, edit, shiftOf);
   });
 }
