@@ -96,10 +96,16 @@ test("numeric interpretation has a working contextual correction without changin
     .getByRole("button", { name: "Change date order", exact: true })
     .click();
   await expect(segment(page, "Date order", "mdy")).toBeFocused();
+  // A mouse press gives no focus ring, so the switch is pointed out instead.
+  const chosen = page.locator("#date-order input:checked + .segment-face");
+  await expect(chosen).toHaveCSS("outline-style", "solid");
   await expect(
     page.getByRole("button", { name: /More options/ }),
   ).toHaveAttribute("aria-expanded", "false");
   await choose(page, "Date order", "dmy");
+  await expect(page.locator("#date-order")).not.toHaveAttribute(
+    "data-highlighted",
+  );
   await expect(page.locator(".numeric-interpretation")).toContainText(
     "Read as 4 September 2026 · Day/month",
   );

@@ -124,6 +124,7 @@ export default function App({
   const [supportOpen, setSupportOpen] = useState(false);
   const [exampleIndex, setExampleIndex] = useState(0);
   const [referenceFocus, setReferenceFocus] = useState(false);
+  const [dateOrderHighlighted, setDateOrderHighlighted] = useState(false);
   const [dateControlsRequested, setDateControlsRequested] = useState(false);
   useLayoutEffect(() => {
     if (!booting) return;
@@ -386,6 +387,8 @@ export default function App({
       const choice = document.getElementById("date-order");
       choice?.querySelector<HTMLElement>("input:checked")?.focus();
       choice?.scrollIntoView({ block: "nearest" });
+      // Focus moved by a pointer press shows no focus ring of its own.
+      setDateOrderHighlighted(true);
       return;
     }
     interpretationIntent.current = copyFocusIntent.current;
@@ -920,8 +923,11 @@ export default function App({
               <SegmentedChoice
                 id="date-order"
                 label="Date order"
+                highlighted={dateOrderHighlighted}
+                onBlur={() => setDateOrderHighlighted(false)}
                 value={prefs.dateOrder}
                 onChange={(dateOrder) => {
+                  setDateOrderHighlighted(false);
                   setPrefs({ ...prefs, dateOrder });
                   invalidate();
                 }}

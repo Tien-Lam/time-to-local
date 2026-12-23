@@ -6,12 +6,17 @@ export function SegmentedChoice<Value extends string>({
   value,
   onChange,
   options,
+  highlighted,
+  onBlur,
 }: {
   id: string;
   label: string;
   value: Value;
   onChange: (value: Value) => void;
   options: { id: Value; label: string; example?: string }[];
+  /** Point out the switch when another control sent the user here. */
+  highlighted?: boolean;
+  onBlur?: () => void;
 }) {
   return (
     <div
@@ -19,6 +24,8 @@ export function SegmentedChoice<Value extends string>({
       className="segmented-choice"
       role="radiogroup"
       aria-labelledby={`${id}-label`}
+      data-highlighted={highlighted || undefined}
+      onBlur={onBlur}
     >
       <span className="segmented-label" id={`${id}-label`}>
         {label}
