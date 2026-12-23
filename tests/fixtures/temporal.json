@@ -20540,5 +20540,47 @@
     "text": "from 1200 hrs experience",
     "instants": [],
     "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: London: 4pm on April 9 2026 GMT",
+    "text": "London: 4pm on April 9 2026 GMT",
+    "instants": ["2026-04-09T16:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: London: 4pm on Friday EST",
+    "text": "London: 4pm on Friday EST",
+    "instants": ["2026-04-03T21:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: London: 4pm, and 5pm GMT",
+    "text": "London: 4pm, and 5pm GMT",
+    "instants": ["2026-04-06T16:00:00Z", "2026-04-06T17:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: Austin: 4pm tomorrow works for me",
+    "text": "Austin: 4pm tomorrow works for me",
+    "instants": ["2026-04-07T10:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: London: 4pm tomorrow my time",
+    "text": "London: 4pm tomorrow my time",
+    "instants": ["2026-04-07T10:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: London: 4pm - 5pm on Friday",
+    "text": "London: 4pm - 5pm on Friday",
+    "instants": ["2026-04-03T10:15:00Z", "2026-04-03T11:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "real text: SAT: 3pm EST",
+    "text": "SAT: 3pm EST",
+    "instants": ["2026-04-04T20:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
   }
 ]

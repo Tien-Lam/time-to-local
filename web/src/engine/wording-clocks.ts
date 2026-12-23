@@ -291,6 +291,8 @@ export const LABELS: Rule[] = [
     ),
     ({ groups }) => {
       const { label, zone } = groups!;
+      // "SAT: 3pm EST" is a day.
+      if (rule(`^${weekday}$`).test(label)) return `${label} `;
       const own = explicitZones(label.replace(/^US /, ""));
       if (!own?.length) return "";
       // "EST: 3pm PST" stays a conflict.
@@ -312,7 +314,7 @@ export const LABELS: Rule[] = [
   // label may be a person, and "London: 4pm - 5pm EST" writes its zone.
   [
     rule(
-      `(?<keep>${labelStart})(?<city>\\p{Lu}[\\p{L}.'-]*(?:[ \\t]\\p{Lu}[\\p{L}.'-]*){0,2}):[ \\t]{0,3}(?=${wholeClock}(?:${gap}(?:[-–]|to\\b)${gap}${wholeClock})?[ \\t]{0,3}(?:$|[\\n|;.]|,(?!${gap}\\(?(?:${wholeClock}|${zoneToken}|(?:Pacific|Eastern|Central|Mountain|my|your|our|local)\\b))|[-–—][ \\t]\\p{L}|(?:on[ \\t])?(?:${weekday}|today\\b|tomorrow\\b|${writtenDate})))`,
+      `(?<keep>${labelStart})(?<city>\\p{Lu}[\\p{L}.'-]*(?:[ \\t]\\p{Lu}[\\p{L}.'-]*){0,2}):[ \\t]{0,3}(?=${wholeClock}(?:${gap}(?:[-–]|to\\b)${gap}${wholeClock}|${gap}(?:on[ \\t])?(?:${weekday}|today\\b|tomorrow\\b|${writtenDate}))?[ \\t]{0,3}(?:$|[\\n|;.]|,(?!${gap}\\(?(?:(?:and|or|&)[ \\t])?(?:${wholeClock}|${zoneToken}|(?:Pacific|Eastern|Central|Mountain|my|your|our|local)\\b))|[-–—][ \\t]\\p{L}))`,
       "giu",
     ),
     ({ groups }) => {
