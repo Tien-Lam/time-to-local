@@ -212,6 +212,9 @@ function settledDate(
     return previous ? previous.add({ days: place.after }) : date;
   return today.until(date).days > 3 ? date.subtract({ days: 7 }) : date;
 }
+/** A part of the day with only a comma or a date between it and the clock. */
+const HALF_BEFORE_DATE =
+  /\b(?:morning|breakfast|afternoon|evening|tonight|night|dinner)[ \t]?,(?:[ \t,]{1,3}(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?|\d{1,2}(?:st|nd|rd|th)?|\d{4}|of|at|from|between|around|by)){0,7}[ \t,]*$/i;
 const withReading = (reading: string | undefined, other: string | undefined) =>
   [other, reading].filter(Boolean).join(" · ") || undefined;
 function referenceAssumption(now: string, zone: string): string {
@@ -1029,12 +1032,6 @@ function convertWording(
     const last = at + clocks.at(-1)!.index! + clocks.at(-1)![0].length;
     const first = at + clocks[0].index!;
     const line = text.lastIndexOf("\n", first) + 1;
-    const from = Math.max(
-      line,
-      previous < 0
-        ? 0
-        : parsed[previous].index + parsed[previous].text.trimEnd().length,
-    );
     const said = (part: string) =>
       [
         ...part
@@ -1043,15 +1040,21 @@ function convertWording(
             /\b(?:(morning|breakfast)|afternoon|evening|tonight|night|dinner)\b/gi,
           ),
       ].map((match): 0 | 12 => (match[1] ? 0 : 12));
-    const before = text.slice(from, last);
-    // "Breakfast at 8 ET, morning call at 9 ET": the first time's text may
-    // reach over the comma to a word that belongs here.
-    const clause = text
-      .slice(
-        previous < 0 ? line : Math.max(line, endOfClock(parsed[previous])),
-        last,
-      )
-      .match(/[,;|][^,;|]*$/)?.[0];
+    // Its own words: after the last time, and after the last clause break.
+    const onLine = previous >= 0 && endOfClock(parsed[previous]) > line;
+    const before = text
+      .slice(onLine ? endOfClock(parsed[previous]) : line, last)
+      .replace(/^[^]*[.!?][ \t]/, "");
+    const clause = before.match(/[,;|][^,;|]*$/)?.[0];
+    const unclaimed = onLine
+      ? text.slice(
+          Math.max(
+            line,
+            parsed[previous].index + parsed[previous].text.trimEnd().length,
+          ),
+          last,
+        )
+      : before;
     const after = text.slice(
       last,
       parsed[following] &&
@@ -1060,7 +1063,8 @@ function convertWording(
     const half =
       // "8 ET tonight" says more than "This morning we agreed on 8 ET".
       said(
-        after
+        text
+          .slice(last, last + 80)
           .replace(
             /^[ \t]?(?:\((?=[^\s)]+\)))?(?:(?!T(?:onight|his|omorrow)|Morning|Afternoon|Evening)[A-Z][\w/+:-]*\)?[ \t]?){0,2}(?:time\b)?/,
             "",
@@ -1071,12 +1075,25 @@ function convertWording(
             /^[ \t]{0,3}(?:(?:(?:in|on|at|the|this|next|every|today|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)[ \t]){0,3}(?:morning|breakfast|afternoon|evening|tonight|night|dinner)\b|[,(–-][ \t]?(?:(?:in|on|at|the|this|next|every|today|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)[ \t]){0,3}(?:morning|breakfast|afternoon|evening|tonight|night|dinner)[ \t]*(?:$|[\n.,;!?)]))/i,
           )?.[0] ?? "",
       )[0] ??
-      said(clause ?? before).at(-1) ??
+      said(clause ?? unclaimed).at(-1) ??
       said(after.split(/[\n.,;!?]|\b(?:and|or|then|but)\b/, 1)[0])[0] ??
-      // "Tonight, 8 ET", unless an earlier time on the line took the word.
-      (/\d/.test(text.slice(line, first)) ? undefined : said(before).at(-1));
+      // "Tonight, 8 ET", "Friday morning, April 10, at 9 ET".
+      (onLine
+        ? undefined
+        : said(text.slice(line, first).match(HALF_BEFORE_DATE)?.[0] ?? "")[0]);
     return half === undefined ? [0, 12] : [half];
   };
+  // "9 ET – tomorrow morning" has one clock, so it is not a range.
+  parsed.forEach((result, i) => {
+    if (
+      result.end &&
+      !/\d:\d\d|\d[ \t]?[ap]\.?m|noon|midnight/i.test(
+        result.text.replace(/\d{1,2}:00:00/, ""),
+      ) &&
+      halvesOf(i)
+    )
+      (result as { end?: ParsedComponents }).end = undefined;
+  });
   // The dates of the last weekday named, by timezone.
   let weekdays = new Map<string, TemporalTypes.PlainDate>(),
     ownWeekdays = new Map<string, TemporalTypes.PlainDate>();
