@@ -1,8 +1,6 @@
 import {
   AMBIGUOUS,
   COUNTRIES,
-  FIXED,
-  REGIONAL,
   WINDOWS_LABELS,
   ZONE_NAMES,
   cityZones,
@@ -10,6 +8,22 @@ import {
   offsetMinutes,
   validZone,
 } from "./zones";
+import { DATES, NEXT_DAY } from "./wording-dates";
+import {
+  Rewriter,
+  abbreviations,
+  alternatives,
+  calendarWord,
+  clockEnd,
+  clockOrDateEnd,
+  countries,
+  gap,
+  isAbbreviation,
+  names,
+  offset,
+  rule,
+} from "./wording-patterns";
+import type { Rule, Wording } from "./wording-patterns";
 
 /**
  * Real messages spell a timezone in many ways that mean the same as a token the
@@ -21,87 +35,6 @@ import {
  * Rules run on pasted text of up to 10,000 characters, so whitespace in them is
  * always bounded: V8 takes seconds over a long run of spaces otherwise.
  */
-export interface Wording {
-  text: string;
-  /** The written span behind a span of the reworded text. */
-  written(start: number, end: number): { index: number; text: string };
-}
-
-class Rewriter implements Wording {
-  private spans: [number, number][];
-  constructor(
-    private readonly source: string,
-    public text = source,
-  ) {
-    this.spans = Array.from({ length: source.length }, (_, i) => [i, i + 1]);
-  }
-  /**
-   * Replace each match with what `reword` returns, or leave it if undefined. A
-   * leading group named "keep" is context that the rule needs but must not own.
-   */
-  replace(
-    pattern: RegExp,
-    reword: (match: RegExpMatchArray) => string | undefined,
-  ): void {
-    let text = "",
-      from = 0;
-    const spans: [number, number][] = [];
-    for (const match of this.text.matchAll(pattern)) {
-      let replacement = reword(match);
-      const start = match.index! + (match.groups?.keep?.length ?? 0);
-      const end = match.index! + match[0].length;
-      if (replacement === undefined || start === end) continue;
-      // An offset or IANA name would absorb punctuation written against it.
-      if (
-        /[\d/][^ ]*$/.test(replacement) &&
-        /[\w/+\-−:]/.test(this.text[end] ?? "")
-      )
-        replacement += " ";
-      const written: [number, number] = [
-        this.spans[start][0],
-        this.spans[end - 1][1],
-      ];
-      text += this.text.slice(from, start) + replacement;
-      for (let i = from; i < start; i++) spans.push(this.spans[i]);
-      for (let i = 0; i < replacement.length; i++) spans.push(written);
-      from = end;
-    }
-    if (!from) return;
-    for (let i = from; i < this.text.length; i++) spans.push(this.spans[i]);
-    this.text = text + this.text.slice(from);
-    this.spans = spans;
-  }
-  written(start: number, end: number) {
-    const index = this.spans[start]?.[0] ?? this.source.length;
-    return {
-      index,
-      text: this.source.slice(index, this.spans[end - 1]?.[1] ?? index),
-    };
-  }
-}
-
-// Longest first, so "Central European Summer Time" wins over a shorter name.
-const alternatives = (words: string[]) =>
-  words
-    .sort((a, b) => b.length - a.length)
-    .map((word) => word.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&"))
-    .join("|");
-const names = alternatives(Object.keys(ZONE_NAMES));
-const countries = alternatives(Object.keys(COUNTRIES));
-const abbreviations = alternatives(
-  Object.keys({ ...FIXED, ...AMBIGUOUS, ...REGIONAL }),
-);
-const isAbbreviation = new RegExp(`^(?:${abbreviations})$`);
-const calendarWord =
-  "(?:mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:rs?(?:day)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?|" +
-  "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\b";
-const gap = "[ \\t]{0,3}";
-const clockEnd =
-  "(?:\\d[ \\t]?[ap]\\.?m\\b\\.?|\\d[:.]\\d\\d\\b|\\b\\d{4}[ \\t]hours|\\bnoon\\b|\\bmidnight\\b)";
-// Also the end of a date that itself follows a clock: "12pm - April 22, 2026".
-const clockOrDateEnd = `${clockEnd}(?:[^\\n;()\\[\\]]{1,40}\\b\\d{4}\\b)?`;
-const offset = "(?:UTC|GMT)[ \\t]?[+-]\\d{1,2}(?::?[0-5]\\d)?";
-
 const offsetCache = new Map<string, [number, number]>();
 /** A zone's offsets in January and July; a fixed zone repeats one. */
 function offsetsOf(zone: string): [number, number] {
@@ -196,14 +129,13 @@ function bracketZone(written: string): Phrase | undefined {
   return allowed.find((phrase) => isFixed(phrase.zones[0])) ?? allowed[0];
 }
 
-const rule = (pattern: string, flags = "gi") => new RegExp(pattern, flags);
 const windowsLabels = new Map(
   Object.entries(WINDOWS_LABELS).map(([label, token]) => [
     label.toLowerCase(),
     token,
   ]),
 );
-const RULES: [RegExp, (match: RegExpMatchArray) => string | undefined][] = [
+const ZONES: Rule[] = [
   // Word processors and PDFs replace the ASCII sign inside an offset. An en or
   // em dash may also join a range ("3pm UTC–5pm"), so it needs a lone hour.
   [/(?<keep>\b(?:UTC|GMT)[ \t]?)[\u2010\u2011](?=\d)/gi, () => "-"],
@@ -352,6 +284,8 @@ const RULES: [RegExp, (match: RegExpMatchArray) => string | undefined][] = [
 
 export function reword(text: string): Wording {
   const message = new Rewriter(text);
-  for (const [pattern, change] of RULES) message.replace(pattern, change);
+  for (const [pattern, change] of [...ZONES, ...DATES])
+    message.replace(pattern, change);
+  message.mark(NEXT_DAY);
   return message;
 }

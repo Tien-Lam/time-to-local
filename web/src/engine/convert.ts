@@ -13,6 +13,7 @@ import {
   AMBIGUOUS,
   FIXED,
   REGIONAL,
+  cityZones,
   explicitZones,
   offsetMinutes,
   offsetZone,
@@ -25,6 +26,7 @@ import {
 import type { ZoneChoice } from "./zones";
 import { civilInstants } from "./time";
 import { reword } from "./wording";
+import { calendarWord, clockEnd, rule } from "./wording-patterns";
 import { zoneIdentity } from "./zone-aliases";
 import type { Conversion, ConversionOptions, TimeResult } from "./types";
 
@@ -88,10 +90,49 @@ function zonePrefixes(text: string) {
       !/^[A-Z]{2,5}$/.test(match[1])
     )
       return [];
+    // The full stop of "7 p.m. EST Monday" does not start a new phrase.
+    if (
+      match[0][0] === "." &&
+      /\d[ \t]?[ap]\.m$/i.test(
+        text.slice(Math.max(0, match.index! - 6), match.index),
+      )
+    )
+      return [];
     const end = match.index! + match[0].length;
     const index = match.index! + match[0].indexOf(match[1]);
     return [{ index, end, text: match[1] }];
   });
+}
+
+const ZONE_BEFORE_DATE = rule(
+  `(${clockEnd}[ \\t]{1,3})(${IANA_TOKEN.source})(?=,?[ \\t]{1,3}(?:on[ \\t](?:the[ \\t])?)?(?:${calendarWord}|tomorrow\\b|\\d{1,2}(?:st|nd|rd|th)?[ \\t]${calendarWord}|\\d{4}-\\d\\d))`,
+);
+
+const NEXT_CLOCK = rule(`^,[^\\n,;]{0,30}?${clockEnd}`, "i");
+
+/** The given weekday from `back` days before a date to the week after it. */
+function weekdayNear(
+  date: TemporalTypes.PlainDate,
+  weekday: number,
+  back: number,
+): TemporalTypes.PlainDate {
+  const forward = (weekday - (date.dayOfWeek % 7) + 7) % 7;
+  return date.add({ days: forward >= 7 - back ? forward - 7 : forward });
+}
+
+/** Whether only zones and list punctuation separate two times on one line. */
+function sameList(between: string): boolean {
+  if (/\n/.test(between) || between.length > 80) return false;
+  const rest = between
+    .replace(new RegExp(`(?<![\\w/])(?:${zoneToken})(?![\\w/])`, "g"), " ")
+    .replace(/\b(?:and|or)\b/gi, " ");
+  return rest
+    .split(/[()[\]/|,&=~\t]/)
+    .every(
+      (part) =>
+        !part.trim() ||
+        cityZones(part.replace(/^\s*in\b|\btime\s*$/g, "")).length > 0,
+    );
 }
 
 function componentDate(c: ParsedComponents): TemporalTypes.PlainDate {
@@ -303,7 +344,7 @@ export function convert(
     throw new Error("Choose a valid timezone and try again.");
   if (!message.trim()) return { results: [], warnings: [] };
   const wording = reword(message);
-  const conversion = convertWording(wording.text, options);
+  const conversion = convertWording(wording.text, wording.nextDays, options);
   if (wording.text === message) return conversion;
   // Quote the message as it was written, not the wording that was parsed.
   return {
@@ -318,7 +359,11 @@ export function convert(
   };
 }
 
-function convertWording(text: string, options: ConversionOptions): Conversion {
+function convertWording(
+  text: string,
+  nextDays: number[],
+  options: ConversionOptions,
+): Conversion {
   let now = options.now || Temporal.Now.instant().toString();
   if (options.referenceDate)
     now = Temporal.PlainDate.from(options.referenceDate)
@@ -349,6 +394,16 @@ function convertWording(text: string, options: ConversionOptions): Conversion {
       parserText.slice(0, prefix.index) +
       " ".repeat(prefix.end - prefix.index) +
       parserText.slice(prefix.end);
+  // Chrono joins a clock to the date after it only across zones that it knows.
+  parserText = parserText.replace(
+    ZONE_BEFORE_DATE,
+    (whole, clock: string, zone, index: number, line: string) =>
+      validZone(zone) &&
+      // "3pm in London, Friday 4pm in Paris" gives Friday to the second clock.
+      !NEXT_CLOCK.test(line.slice(index + whole.length))
+        ? clock.padEnd(whole.length)
+        : whole,
+  );
   const preservedDates: ReturnType<typeof parser.parse> = [];
   // A whole date heading and the next line's prefixed clock are independent
   // owners. Preserve the heading before masked whitespace can alter Chrono's
@@ -592,10 +647,77 @@ function convertWording(text: string, options: ConversionOptions): Conversion {
   };
   const hasTime = parsed.some((r) => r.start.isCertain("hour"));
   const rejected = new Set<number>();
+  const startOf = (index: number) =>
+    prefixAt(parsed[index].index)?.index ?? parsed[index].index;
+  const linked = parsed.map(
+    (r, index) =>
+      index + 1 < parsed.length &&
+      r.start.isCertain("hour") &&
+      parsed[index + 1].start.isCertain("hour") &&
+      sameList(text.slice(r.index + r.text.length, startOf(index + 1))),
+  );
+  const statesDay = (c: ParsedComponents) =>
+    c.isCertain("day") ||
+    c.isCertain("weekday") ||
+    [...c.tags()].some((tag) => tag.startsWith("casualReference/"));
+  const clockFirst =
+    /^(?:at[ \t]|from[ \t])?(?:\d{1,2}[:.\d]*[ \t]?(?:[ap]\.?m\b|(?=[ \t]|$|[-–]))|noon|midnight)/i;
+  /**
+   * The neighbour in "10am PT / 1pm ET on 19 May" or "Friday 8pm EST / 5pm
+   * PST" whose date an undated time shares.
+   */
+  const dateNeighbour = (
+    index: number,
+    headed: boolean,
+  ): ParsingResult | undefined => {
+    if (statesDay(parsed[index].start) || parsed[index].end?.isCertain("day"))
+      return;
+    for (let next = index; linked[next]; next++)
+      if (statesDay(parsed[next + 1].start)) {
+        // A date written before the next clock belongs to that clock alone.
+        // "1pm ET | 2am KST Sat" under a date heading marks only the second.
+        if (
+          clockFirst.test(parsed[next + 1].text) &&
+          (parsed[next + 1].start.isCertain("day") || !headed)
+        )
+          return parsed[next + 1] as ParsingResult;
+        break;
+      }
+    for (let previous = index - 1; linked[previous]; previous--)
+      if (statesDay(parsed[previous].start))
+        return parsed[previous] as ParsingResult;
+    return;
+  };
+  // The zone in "8pm and 10pm EST", which the first time leaves out.
+  const laterZones: (string | undefined)[] = [];
+  const zoneAfterClock = new RegExp(
+    `^(.{0,30}?(?:${clockEnd}))[ \\t]{0,3}\\(?(${zoneToken})(?![\\w/])`,
+    "i",
+  );
+  for (let i = parsed.length - 2; i >= 0; i--) {
+    if (!linked[i]) continue;
+    const following = parsed[i + 1];
+    const gap = text.slice(
+      parsed[i].index + parsed[i].text.length,
+      following.index,
+    );
+    if (!/^\s*(?:,|&|,?\s*\b(?:and|or)\b)\s*$/i.test(gap)) continue;
+    const owned = text
+      .slice(following.index, parsed[i + 2] ? startOf(i + 2) : text.length)
+      .split(/\n|[.;!?](?!\d|m\b)/)[0];
+    const token = owned.match(zoneAfterClock);
+    laterZones[i] =
+      token && explicitZones(token[2])?.length ? token[2] : laterZones[i + 1];
+  }
+  // Instants of the linked times before this one, to spot a day boundary.
+  let listInstants: string[] = [],
+    ownInstants: string[] = [];
 
   for (let i = 0; i < parsed.length; i++) {
     const r = parsed[i],
       block = paragraph(text, r.index);
+    listInstants = linked[i - 1] ? [...listInstants, ...ownInstants] : [];
+    ownInstants = [];
     const prefix = prefixAt(r.index);
     const sourceIndex = prefix?.index ?? r.index;
     const matchedText = text.slice(sourceIndex, r.index + r.text.length);
@@ -837,6 +959,26 @@ function convertWording(text: string, options: ConversionOptions): Conversion {
       contextNumeric = hasNumericDate(r.start);
       contextOrder = numericDateOrder(r.start, options.dateOrder || "mdy");
     }
+    // "Friday" on a line of its own heads the times below it, within the dates
+    // of an earlier heading if there is one.
+    if (
+      dateOnly &&
+      !prefix &&
+      !explicitDate &&
+      r.start.isCertain("weekday") &&
+      /^[^\p{L}\d\n]*$/u.test(
+        text.slice(text.lastIndexOf("\n", r.index - 1) + 1, r.index),
+      ) &&
+      /^[^\p{L}\d\n]*(?:\n|$)/u.test(
+        text.slice(r.index + r.text.trimEnd().length),
+      )
+    ) {
+      contextText = contextDate ? "" : r.text;
+      contextDate = contextDate
+        ? weekdayNear(contextDate, r.start.get("weekday")!, 0)
+        : componentDate(r.start);
+      contextOwners = undefined;
+    }
     if (dateOnly) {
       if (!hasTime)
         for (const owner of dateOwners)
@@ -943,6 +1085,13 @@ function convertWording(text: string, options: ConversionOptions): Conversion {
         continue;
       }
     }
+    const neighbour = dateNeighbour(i, !!contextDate);
+    const nextDay = nextDays.some(
+      (mark) =>
+        mark >= r.index && (!parsed[i + 1] || mark < parsed[i + 1].index),
+    );
+    // Days added so that this time matches the ones listed beside it.
+    let listShift: number | undefined;
     let invalidEndpoint = false;
     const endDateOwners: DateOwner[] = [];
     for (const [c, endpoint] of endpoints) {
@@ -975,7 +1124,7 @@ function convertWording(text: string, options: ConversionOptions): Conversion {
         )
         .map((token) => token[0])
         .join(" ");
-      const choices = choicesFor(
+      let choices = choicesFor(
         endpointPrefix?.text ??
           (writtenIsoOffset(c) !== undefined ? isoZoneText : zoneText),
         endpoint === "start" && r.end && (prefix || rangePrefixes.length)
@@ -985,6 +1134,23 @@ function convertWording(text: string, options: ConversionOptions): Conversion {
         options.sourceZone,
         warnings,
       );
+      if (choices[0]?.assumption?.startsWith("Source timezone assumed:")) {
+        // "3pm in London - 5pm" and "8pm and 10pm EST" write one zone for both.
+        const shared = laterZones[i];
+        if (shared) choices = explicitZones(shared)!;
+        else if (
+          priorResults.length === 1 &&
+          !priorResults[0].assumptions.some((assumption) =>
+            assumption.startsWith("Source timezone assumed:"),
+          )
+        )
+          choices = [
+            {
+              zone: priorResults[0].sourceZone,
+              label: priorResults[0].sourceLabel,
+            },
+          ];
+      }
       if (
         endpointPrefix &&
         /^[A-Z]{2,5}$/.test(endpointPrefix.text) &&
@@ -1090,6 +1256,36 @@ function convertWording(text: string, options: ConversionOptions): Conversion {
               );
             if (!c.isCertain("year") && usesReferenceYear(components))
               assumptions.push(`Year assumed: ${selectedDate.year}`);
+          } else if (!explicitEndpointDate && neighbour) {
+            // Read the neighbour's own date, but never its clock or zone.
+            const shared = parser.parse(neighbour.text, zoneRef, {
+              timezones: timezoneHints,
+            })[0];
+            const context = componentDate((shared ?? neighbour).start);
+            referenceUsed = usesReferenceDate((shared ?? neighbour).start);
+            selectedDate = context.add({
+              days: componentDate(local?.start || r.start).until(selectedDate)
+                .days,
+            });
+            assumptions.push(`Date from message context: ${context}`);
+          } else if (
+            !explicitEndpointDate &&
+            contextDate &&
+            r.start.isCertain("weekday")
+          ) {
+            // "2am KST Sat" under a Friday heading names the day after it.
+            const trailing = /^\W*\d/.test(r.text);
+            const context = weekdayNear(
+              contextDate,
+              r.start.get("weekday")!,
+              trailing ? 1 : 0,
+            );
+            referenceUsed = false;
+            selectedDate = context.add({
+              days: componentDate(local?.start || r.start).until(selectedDate)
+                .days,
+            });
+            assumptions.push(`Date from message context: ${context}`);
           } else if (!explicitEndpointDate && contextDate) {
             const header = parser.parse(contextText, zoneRef, {
               timezones: timezoneHints,
@@ -1144,6 +1340,48 @@ function convertWording(text: string, options: ConversionOptions): Conversion {
               ) < 0
             )
               civil = civil.add({ days: 1 });
+          }
+          if (!exactNow && !statesDay(c) && !explicitDate) {
+            const start =
+              endpoint === "end"
+                ? [...results]
+                    .reverse()
+                    .find(
+                      (result) =>
+                        result.sourceIndex === sourceIndex &&
+                        result.endpoint === "start" &&
+                        result.sourceZone === choice.zone,
+                    )
+                : priorResults[0];
+            const startDate =
+              start &&
+              Temporal.Instant.from(start.instant!)
+                .toZonedDateTimeISO(start.sourceZone)
+                .toPlainDate();
+            if (nextDay && startDate) {
+              // An overnight range already ends on the next day.
+              if (startDate.equals(civil.toPlainDate()))
+                civil = civil.add({ days: 1 });
+            } else {
+              // "9pm EST / 6pm PST / 2am GMT" is one moment, so a time that is
+              // exactly a day away from its neighbour is on the next date.
+              if (endpoint !== "end")
+                listShift = [1, -1].find((days) =>
+                  civilInstants(civil.add({ days }), choice.zone).instants.some(
+                    (instant) => listInstants.includes(instant),
+                  ),
+                );
+              const days =
+                listShift ?? (nextDay && endpoint !== "start" ? 1 : 0);
+              if (days) {
+                civil = civil.add({ days });
+                assumptions.push(
+                  listShift
+                    ? `Date moved to ${civil.toPlainDate()} to match the time beside it`
+                    : `Next day after ${civil.toPlainDate().subtract({ days: 1 })}`,
+                );
+              }
+            }
           }
           if (priorResults.length)
             priorResults.forEach((result) => {
@@ -1231,6 +1469,7 @@ function convertWording(text: string, options: ConversionOptions): Conversion {
             });
           for (let n = 0; n < resolved.instants.length; n++) {
             const instant = resolved.instants[n];
+            if (endpoint !== "end") ownInstants.push(instant);
             results.push({
               id: `${sourceIndex}-${endpoint || "time"}-${choice.zone}-${dateOwner?.date ?? ""}-${n}`,
               group: `${sourceIndex}-${endpoint || "time"}`,
