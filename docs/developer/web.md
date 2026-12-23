@@ -121,7 +121,7 @@ the phase entry-point ruleset name and the existing rule reference immutable,
 so `ChronoShift canonical redirects` and `chronoshift_www_canonical` remain;
 the existing rule ID is retained.
 
-The site is https://timetolocal.com/, owned by the repository owner. Cloudflare publishes only main through `.github/workflows/publish.yml`. Ready same-repository PRs run the full production browser and repository-subpath gate and retain the tested root artifact for one day; PRs have no deployment job. Drafts defer automatic hosted verification; [explicit investigation requests and final-gate instructions](testing.md#ci-efficiency) retain full coverage. A deferred check is not a verified release. On main, scripts/reuse-site-artifact.ts accepts only a successful trusted Web PR run with every required check, identical head/tested-release/main trees, the GitHub artifact digest and safe archive paths. Main uploads those exact tested files as a fourteen-day rollback artifact. Missing, expired or unverifiable evidence runs the full reusable Web gate. Manual publication always runs the full gate. The complete publishing workflow is serialized, protecting active deployments from cancellation and preventing a slower older verification from overwriting a newer publication. Documentation/design/evidence-only pushes skip both workflows. Unexpected failed browser attempts retain diagnostics for three days even when a retry passes. The cloudflare-production environment permits only main. `CLOUDFLARE_API_TOKEN` is stored as a GitHub Actions secret, scoped to Workers deployment in the intended account and Workers Routes write for the domain zone. `wrangler.jsonc` declares the account, domains and static-only routing. Native maintenance is retired; physical web acceptance remains open.
+The site is https://timetolocal.com/, owned by the repository owner. Cloudflare publishes only main through `.github/workflows/publish.yml`. Ready same-repository PRs run the full production browser and repository-subpath gate and retain the tested root artifact for one day; PRs have no deployment job. Drafts defer automatic hosted verification; [explicit investigation requests and final-gate instructions](testing.md#ci-efficiency) retain full coverage. A deferred check is not a verified release. On main, scripts/reuse-site-artifact.ts accepts only a successful trusted Web PR run with every required check, identical head/tested-release/main trees, the GitHub artifact digest and safe archive paths. Main uploads those exact tested files as a fourteen-day rollback artifact. Missing, expired or unverifiable evidence runs the full reusable Web gate. Manual publication always runs the full gate. The complete publishing workflow is serialized, protecting active deployments from cancellation and preventing a slower older verification from overwriting a newer publication. Documentation/design/evidence-only pushes skip both workflows. Unexpected failed browser attempts retain diagnostics for three days even when a retry passes. The cloudflare-production environment permits only main. `CLOUDFLARE_API_TOKEN` is stored as a GitHub Actions secret, scoped to Workers deployment in the intended account and Workers Routes write for both the `timetolocal.com` and `time2local.com` zones. `wrangler.jsonc` declares the account, domains and static-only routing. Native maintenance is retired; physical web acceptance remains open.
 
 `release.json` identifies the source commit and base path. It participates in the cache version, making releases reproducible and observable. After deployment, run `bun run test:hosted`; optionally set `HOSTED_EXPECTED_COMMIT` to the full deployed SHA. Checks cover HTTPS assets/MIME, effective meta CSP, manifest/scope, local-only requests and new conversion after an offline close/reopen.
 
@@ -137,8 +137,19 @@ permissions. Both hostnames are declared as Worker Custom Domains for DNS/TLS.
 `time2local.com` and `www.time2local.com` are additional Worker Custom Domains
 serving the same build; `https://timetolocal.com/` stays the canonical URL.
 Before publishing a new domain, its zone must be active in the configured
-Cloudflare account and included in the CI token's Workers Routes write scope,
-or the deployment cannot attach it.
+Cloudflare account and included in the CI token's Workers Routes write scope.
+Wrangler releases the new build before it attaches domains, so without that
+scope the publish run fails after the build is already live. Fix the token, then
+rerun the publish run.
+
+Zone settings are separate from Wrangler publication. Match the existing zone on
+each new one: Always Use HTTPS on, Network Error Logging off and Cloudflare Web
+Analytics injection disabled for its hostnames. Then run the hosted checks
+against each new origin, for example
+`HOSTED_URL=https://time2local.com bun run test:hosted`.
+
+Rerunning a publish run from before a domain was added deploys the older domain
+list and can detach that domain. Use `bunx wrangler rollback` for those versions.
 
 `cf`, the Cloudflare CLI, is installed as a pinned project dependency for
 account and zone work. Run `bunx cf auth login` once; it does not reuse a
