@@ -665,3 +665,14 @@ test("an impossible date before a clock range leaves the message's other times i
     ).toEqual(["2027-05-14T15:00:00Z"]);
   }
 });
+test("reworded timezones quote the message as written, at its own position", () => {
+  const text =
+    "Kickoff\t3pm (Central European Time), then 6:00 PM (UTC-05:00) Eastern Time (US & Canada).";
+  const { results } = convert(text, options);
+  expect(results.map((r) => r.original)).toEqual([
+    "3pm (Central European Time)",
+    "6:00 PM (UTC-05:00) Eastern Time (US & Canada)",
+  ]);
+  for (const result of results)
+    expect(text.indexOf(result.original)).toBe(result.sourceIndex);
+});

@@ -156,6 +156,40 @@ export const ZONE_NAMES: Record<string, string> = {
   "brasília time": "BRT",
   "argentina time": "ART",
 };
+/**
+ * Windows, Outlook and Teams print "(UTC-05:00) Eastern Time (US & Canada)"
+ * with the winter offset all year. These are its labels for regions that move
+ * their clocks, where the name must decide; elsewhere the offset is right.
+ */
+export const WINDOWS_LABELS: Record<string, string> = {
+  "-10:00 Aleutian Islands": "America/Adak",
+  "-09:00 Alaska": "America/Anchorage",
+  "-08:00 Baja California": "America/Tijuana",
+  "-08:00 Pacific Time": "PT",
+  "-07:00 Mountain Time": "MT",
+  "-06:00 Central Time": "CT",
+  "-05:00 Eastern Time": "ET",
+  "-05:00 Haiti": "America/Port-au-Prince",
+  "-05:00 Havana": "America/Havana",
+  "-05:00 Indiana (East)": "America/Indiana/Indianapolis",
+  "-04:00 Atlantic Time (Canada)": "America/Halifax",
+  "-04:00 Santiago": "America/Santiago",
+  "-03:30 Newfoundland": "America/St_Johns",
+  "-01:00 Azores": "Atlantic/Azores",
+  "+00:00 Dublin, Edinburgh, Lisbon, London": "Europe/London",
+  "+01:00 Amsterdam, Berlin, Bern, Rome, Stockholm, Vienna": "Europe/Berlin",
+  "+01:00 Belgrade, Bratislava, Budapest, Ljubljana, Prague": "Europe/Budapest",
+  "+01:00 Brussels, Copenhagen, Madrid, Paris": "Europe/Paris",
+  "+01:00 Sarajevo, Skopje, Warsaw, Zagreb": "Europe/Warsaw",
+  "+02:00 Athens, Bucharest": "Europe/Athens",
+  "+02:00 Cairo": "Africa/Cairo",
+  "+02:00 Helsinki, Kyiv, Riga, Sofia, Tallinn, Vilnius": "Europe/Helsinki",
+  "+02:00 Jerusalem": "Asia/Jerusalem",
+  "+09:30 Adelaide": "Australia/Adelaide",
+  "+10:00 Canberra, Melbourne, Sydney": "Australia/Sydney",
+  "+10:00 Hobart": "Australia/Hobart",
+  "+12:00 Auckland, Wellington": "Pacific/Auckland",
+};
 /** Countries that keep one clock, so naming the country names the zone. */
 export const COUNTRIES: Record<string, string> = {
   uk: "Europe/London",
@@ -319,6 +353,10 @@ export function editDistance(a: string, b: string): number {
   }
   return row[b.length];
 }
+/** Zones of an exactly named city, without the spelling correction below. */
+export const cityZones = (name: string): string[] => [
+  ...(cities.get(norm(name)) ?? []),
+];
 export function resolveCity(query: string): {
   zones: string[];
   corrected?: string;
