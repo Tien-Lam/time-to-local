@@ -10,13 +10,17 @@ Implementation contract for TIE-292. The app is a private, English-first timezon
 - Missing source zone uses the source/default timezone, labeled on the result. Missing dates use the reference date in the source zone and are labeled. Explicit input wins over correction defaults.
 - Relative dates are resolved from the reference date; the user can choose a reference date for an old message. English numeric dates default to month/day; a day/month preference is explicit and visible in More options. Never infer the numeric date convention from an ambiguous timezone abbreviation.
 - Share a date with subsequent times in the same sentence/list context. A new explicit date replaces that context. Do not propagate a date globally into unrelated paragraphs.
+- Times listed side by side share the one stated date: `10am PT / 1pm ET on 19 May`. In `9am UTC, 10am UTC tomorrow` only the second moves to tomorrow, because the times are different moments. When a listed time is exactly a day away from its neighbour, as in `9pm EST / 6pm PST / 2am GMT`, it moves to the date that makes them one moment, and the result says so. A range end, or the first of `8pm and 10pm EST`, takes the zone written beside its partner, unless it says `my time` or `local`.
+- A weekday on a line of its own is a heading for the times below it. `next day` and an itinerary's `+1` move a time one day on from the date it shares.
+- A date with no year takes the nearest year. When its weekday rules that year out and fits the following one, it takes the following one, unless the nearest date is within 31 days and the weekday is more likely a slip. An earlier year is never assumed from a weekday. `April 9 (Fri)` stays on 9 April.
 - Keep range endpoints associated, in textual order, including overnight date changes. Date-only results remain plain dates and never invent noon as a timestamp.
 - Keep unique instants/source-zone interpretations; merge true duplicate mentions and retain occurrence context. Formatting is not a deduplication key.
 
 ## Timezones and ambiguity
 
 - EST/PST and other explicit standard/daylight abbreviations are fixed offsets even in another season. PT/ET/CT/MT are regional IANA zones and use the event date's DST rules.
-- Supported ambiguous abbreviations follow the audited existing data: CST (-06:00, +08:00), IST (+05:30, +01:00), BST (+01:00, +06:00), AST (-04:00, +03:00). Show labeled alternatives together. Cities do not silently erase them.
+- Supported ambiguous abbreviations follow the audited existing data: CST (-06:00, +08:00), IST (+05:30, +01:00), BST (+01:00, +06:00), AST (-04:00, +03:00). Show labeled alternatives together. Cities do not silently erase them. A bracket straight after the abbreviation does decide it when it allows only one reading, as in `3pm CST (UTC+8)` or `3pm IST (India)`.
+- Spelled-out names follow their abbreviations: Eastern Standard Time and Central European Time are fixed offsets in every season, while Eastern Time is regional. In an Outlook label such as `(UTC-05:00) Eastern Time (US & Canada)` the region decides, because Windows prints the winter offset all year.
 - An arbitrary UTC offset must be displayed as an offset, without inventing a city. IANA/city context retains its actual location label.
 - A repeated local time at the autumn DST transition produces both instants. A nonexistent spring-forward local time requires correction and is not silently shifted.
 - Unknown cities/zone-like tokens produce a correction warning; no online geocoder or longitude-based approximation. Fuzzy city matches must have one unique candidate and be disclosed; ties remain unresolved.
