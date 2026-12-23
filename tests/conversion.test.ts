@@ -422,3 +422,57 @@ test("a blank line keeps a written date out of an unrelated paragraph's clock", 
         convert(text, { ...options, dateOrder }).results.map((r) => r.instant),
       ).toEqual([instant]);
 });
+test("a range never puts 29 February in a year without one", () => {
+  for (const dateOrder of ["dmy", "mdy"] as const)
+    for (const { text, instants, dates = [] } of [
+      // Neither year is stated: both endpoints follow the leap day.
+      {
+        text: "Feb 28 11pm UTC to Feb 29 1am UTC",
+        instants: ["2028-02-28T23:00:00Z", "2028-02-29T01:00:00Z"],
+      },
+      {
+        text: "Dec 31 11pm UTC to Feb 29 1am UTC",
+        instants: ["2027-12-31T23:00:00Z", "2028-02-29T01:00:00Z"],
+      },
+      // A stated year without 29 February keeps only the other endpoint.
+      {
+        text: "February 29 at 3pm UTC to March 1, 2027 1pm UTC",
+        instants: ["2027-03-01T13:00:00Z"],
+      },
+      {
+        text: "February 28, 2027 3pm UTC to February 29 5pm UTC",
+        instants: ["2027-02-28T15:00:00Z"],
+      },
+      {
+        text: "February 29 to March 1, 2027",
+        instants: [],
+        dates: ["2027-03-01"],
+      },
+      // One impossible endpoint must not lose an unrelated time.
+      {
+        text: "Call April 8 at 3pm UTC. Shutdown February 29 at 3pm UTC to March 1, 2027 1pm UTC",
+        instants: ["2026-04-08T15:00:00Z", "2027-03-01T13:00:00Z"],
+      },
+    ]) {
+      const { results } = convert(text, { ...options, dateOrder });
+      expect(results.flatMap((r) => r.instant ?? [])).toEqual(instants);
+      expect(results.flatMap((r) => r.dateOnly ?? [])).toEqual(dates);
+    }
+});
+test("day-before-month lists keep each day with its own month", () => {
+  for (const dateOrder of ["dmy", "mdy"] as const) {
+    const read = (text: string) =>
+      convert(text, { ...options, dateOrder }).results;
+    for (const text of [
+      "10 April, 11 April 3pm, 12 April 4pm",
+      "10th April, 11th April 3pm, 12th April 4pm",
+    ])
+      expect(read(text).map((r) => r.instant)).toEqual([
+        "2026-04-11T15:00:00Z",
+        "2026-04-12T16:00:00Z",
+      ]);
+    expect(read("10 April, 11 April, 12 April").map((r) => r.dateOnly)).toEqual(
+      ["2026-04-10", "2026-04-11", "2026-04-12"],
+    );
+  }
+});

@@ -45,44 +45,83 @@ export function numericDateOrder(
       ? "mdy"
       : fallback;
 }
+type WrittenDateParser = Parser & {
+  innerExtract: (
+    context: ParsingContext,
+    match: RegExpMatchArray,
+  ) => ReturnType<Parser["extract"]>;
+};
+const monthNext =
+  /^\s*(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i;
+const isLeapYear = (year: number) =>
+  Temporal.PlainDate.from({ year, month: 1, day: 1 }).inLeapYear;
+const isYearlessLeapDay = (c: ParsedComponents) =>
+  !c.isCertain("year") &&
+  c.isCertain("day") &&
+  c.get("month") === 2 &&
+  c.get("day") === 29;
+const isImpossibleLeapDay = (c: ParsedComponents) =>
+  isYearlessLeapDay(c) && !isLeapYear(c.get("year")!);
+// When neither endpoint of a range states a year, 29 February decides it.
+function followLeapDay(from: ParsingResult, to: ParsingResult) {
+  for (const [leap, other, before] of [
+    [from.start, to.start, false],
+    [to.start, from.start, true],
+  ] as const) {
+    if (
+      !isYearlessLeapDay(leap) ||
+      other.isCertain("year") ||
+      !other.isCertain("day")
+    )
+      continue;
+    const monthDay = other.get("month")! * 100 + other.get("day")!;
+    const year = leap.get("year")!;
+    if (before) other.imply("year", monthDay > 229 ? year - 1 : year);
+    else other.imply("year", monthDay < 229 ? year + 1 : year);
+  }
+}
 function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
   // Chrono's day-first configuration declines "December 31", leaving its
   // month/year parser to claim December 2031 with a certain year. The setting
   // orders numeric dates only; a written month already identifies the day. Do
-  // not decide from nearby text: the converter also reparses the date alone.
+  // not decide from nearby clocks: the converter also reparses the date alone.
   const writtenDates = parser.parsers.filter(
     (candidate) => "shouldSkipYearLikeDate" in candidate,
-  );
-  if (writtenDates.length !== 1)
+  ) as unknown as WrittenDateParser[];
+  if (writtenDates.length !== 1 || !writtenDates[0].innerExtract)
     throw new Error(
       "Chrono written date adapter requires review after dependency upgrade",
     );
   // Chrono.clone() shares parser instances; keep the override on our own copy.
-  parser.parsers[parser.parsers.indexOf(writtenDates[0])] = Object.create(
-    writtenDates[0],
-    { shouldSkipYearLikeDate: { value: false } },
-  );
+  const writtenDate = Object.create(writtenDates[0], {
+    shouldSkipYearLikeDate: { value: false },
+  }) as WrittenDateParser;
+  writtenDate.innerExtract = (context, match) => {
+    // In "10 April, 11 April" each month already has its day before it.
+    const before = context.text.slice(0, match.index);
+    const after = context.text.slice(match.index! + match[0].length);
+    if (
+      /\b\d{1,2}(?:st|nd|rd|th)?\s*$/i.test(before.slice(-12)) &&
+      monthNext.test(after)
+    )
+      return null;
+    return writtenDates[0].innerExtract.call(writtenDate, context, match);
+  };
+  parser.parsers[parser.parsers.indexOf(writtenDates[0])] = writtenDate;
   // Chrono implies the year closest to the reference and then drops 29 February
   // when that year has none, before a range can supply its stated year.
   parser.refiners.unshift({
     refine: (_context, results) => {
-      for (const { start } of results) {
-        const year = start.get("year")!;
-        if (
-          start.isCertain("year") ||
-          !start.isCertain("day") ||
-          start.get("month") !== 2 ||
-          start.get("day") !== 29
-        )
-          continue;
-        const leapYear = [0, 1, -1, 2, -2, 3, -3, 4, -4]
-          .map((offset) => year + offset)
-          .find(
-            (y) =>
-              Temporal.PlainDate.from({ year: y, month: 1, day: 1 }).inLeapYear,
+      for (const { start } of results)
+        if (isYearlessLeapDay(start)) {
+          const year = start.get("year")!;
+          start.imply(
+            "year",
+            [0, 1, -1, 2, -2, 3, -3, 4, -4]
+              .map((offset) => year + offset)
+              .find(isLeapYear)!,
           );
-        start.imply("year", leapYear!);
-      }
+        }
       return results;
     },
   });
@@ -218,7 +257,7 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
       "Chrono range adapter requires review after dependency upgrade",
     );
   const merge = range.mergeResults.bind(range);
-  range.mergeResults = (between, from, to) => {
+  const mergeRange: typeof merge = (between, from, to) => {
     if (!from.start.isCertain("hour") || !to.start.isCertain("hour"))
       return merge(between, from, to);
     const result = from.clone();
@@ -301,6 +340,15 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
     }
     result.end.addTag(`chronoshift/endpoint-index:${to.index}`);
     result.text = from.text + between + to.text;
+    return result;
+  };
+  range.mergeResults = (between, from, to) => {
+    followLeapDay(from, to);
+    const result = mergeRange(between, from, to);
+    // Either merge can copy a year without 29 February onto that date. Keep the
+    // other endpoint, as when Chrono drops an impossible date before merging.
+    if ([result.start, result.end].some((c) => c && isImpossibleLeapDay(c)))
+      return isYearlessLeapDay(from.start) ? to : from;
     return result;
   };
   // Bounded extensions cover audited shorthand without treating room numbers
