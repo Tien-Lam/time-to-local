@@ -16,7 +16,8 @@ Implementation contract for TIE-292. The app is a private, English-first timezon
 ## Timezones and ambiguity
 
 - EST/PST and other explicit standard/daylight abbreviations are fixed offsets even in another season. PT/ET/CT/MT are regional IANA zones and use the event date's DST rules.
-- Supported ambiguous abbreviations follow the audited existing data: CST (-06:00, +08:00), IST (+05:30, +01:00), BST (+01:00, +06:00), AST (-04:00, +03:00). Show labeled alternatives together. Cities do not silently erase them.
+- Supported ambiguous abbreviations follow the audited existing data: CST (-06:00, +08:00), IST (+05:30, +01:00), BST (+01:00, +06:00), AST (-04:00, +03:00). Show labeled alternatives together. Cities do not silently erase them. A bracket straight after the abbreviation does decide it when it allows only one reading, as in `3pm CST (UTC+8)` or `3pm IST (India)`.
+- Spelled-out names follow their abbreviations: Eastern Standard Time and Central European Time are fixed offsets in every season, while Eastern Time is regional. In an Outlook label such as `(UTC-05:00) Eastern Time (US & Canada)` the region decides, because Windows prints the winter offset all year.
 - An arbitrary UTC offset must be displayed as an offset, without inventing a city. IANA/city context retains its actual location label.
 - A repeated local time at the autumn DST transition produces both instants. A nonexistent spring-forward local time requires correction and is not silently shifted.
 - Unknown cities/zone-like tokens produce a correction warning; no online geocoder or longitude-based approximation. Fuzzy city matches must have one unique candidate and be disclosed; ties remain unresolved.

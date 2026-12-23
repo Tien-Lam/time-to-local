@@ -7,7 +7,7 @@
   },
   "total": 1202,
   "crashes": 0,
-  "legacyCountDifferences": 38,
+  "legacyCountDifferences": 36,
   "note": "This inventories actual browser engine output. Count matches and local clock matches are not exact date/zone accuracy evidence. Reviewed exact fixtures are in tests/fixtures/temporal.json. Differences include intentional ambiguity, deduplication and date-only changes as well as parser gaps.",
   "differences": [
     {
@@ -297,24 +297,6 @@
     {
       "id": "android-227",
       "input": "8pm (IST)",
-      "legacyExpectedCount": 1,
-      "actualCount": 2,
-      "missingLocalTimes": [],
-      "warnings": [],
-      "dates": []
-    },
-    {
-      "id": "android-275",
-      "input": "3pm BST (British Summer Time)",
-      "legacyExpectedCount": 1,
-      "actualCount": 2,
-      "missingLocalTimes": [],
-      "warnings": [],
-      "dates": []
-    },
-    {
-      "id": "android-276",
-      "input": "3pm IST (Indian Standard Time)",
       "legacyExpectedCount": 1,
       "actualCount": 2,
       "missingLocalTimes": [],

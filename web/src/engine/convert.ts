@@ -24,6 +24,7 @@ import {
 } from "./zones";
 import type { ZoneChoice } from "./zones";
 import { civilInstants } from "./time";
+import { reword } from "./wording";
 import { zoneIdentity } from "./zone-aliases";
 import type { Conversion, ConversionOptions, TimeResult } from "./types";
 
@@ -290,14 +291,34 @@ function choicesFor(
   ];
 }
 
-export function convert(text: string, options: ConversionOptions): Conversion {
-  if (text.length > MAX_INPUT)
+export function convert(
+  message: string,
+  options: ConversionOptions,
+): Conversion {
+  if (message.length > MAX_INPUT)
     throw new Error(
       "Keep the message under 10,000 characters. Shorten it and try again.",
     );
   if (!validZone(options.sourceZone) || !validZone(options.targetZone))
     throw new Error("Choose a valid timezone and try again.");
-  if (!text.trim()) return { results: [], warnings: [] };
+  if (!message.trim()) return { results: [], warnings: [] };
+  const wording = reword(message);
+  const conversion = convertWording(wording.text, options);
+  if (wording.text === message) return conversion;
+  // Quote the message as it was written, not the wording that was parsed.
+  return {
+    ...conversion,
+    results: conversion.results.map((result) => {
+      const written = wording.written(
+        result.sourceIndex,
+        result.sourceIndex + result.original.length,
+      );
+      return { ...result, sourceIndex: written.index, original: written.text };
+    }),
+  };
+}
+
+function convertWording(text: string, options: ConversionOptions): Conversion {
   let now = options.now || Temporal.Now.instant().toString();
   if (options.referenceDate)
     now = Temporal.PlainDate.from(options.referenceDate)
