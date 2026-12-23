@@ -107,7 +107,7 @@ export const CLOCKS: Rule[] = [
   [/(?<keep>\b(?:[01]\d|2[0-3]):[0-5]\d)[ \t]?(?:hrs?|hours)\b\.?/gi, () => ""],
   [
     rule(
-      `(?<![\\d:.,/-]|[$£€])(?<keep>\\b(?:at|from)[ \\t])?(?:(?<from>${clock24})${gap}[-–]${gap})?(?<to>${clock24})[ \\t]?hrs?\\b\\.?(?<zone>${zoneNext})?`,
+      `(?<![\\d:.,/-]|[$£€])(?<keep>\\b(?:at|from)[ \\t])?(?:(?<from>${clock24})${gap}[-–]${gap})?(?<to>${clock24})[ \\t]?hrs?\\b\\.?(?![ \\t](?:of|experience)\\b)(?<zone>${zoneNext})?`,
     ),
     ({ groups }) => {
       const { keep, from, to, zone } = groups!;
@@ -171,6 +171,9 @@ export const CLOCKS: Rule[] = [
     ({ groups }) => {
       const { from, zone, to, next } = groups!;
       if (zone && zone !== next) return;
+      // In "9:00 — 5:00 pm" the parser would give the start the same half.
+      if (/[ap]\.?m/i.test(to ?? "") && !/[ap]\.?m/i.test(from))
+        return minutesOf(from) % 720 < minutesOf(to) % 720 ? " - " : undefined;
       const overnight = to && /p\.?m/i.test(from) && /a\.?m/i.test(to);
       return !to || overnight || minutesOf(to) > minutesOf(from)
         ? " - "
@@ -260,6 +263,14 @@ export const OFFSETS: Rule[] = [
 const zoneToken = `(?:${abbreviations}|${offset}|${iana})`;
 /** Labels in front of a time: "London: 4pm", "EMEA: 15:00 CEST". */
 export const LABELS: Rule[] = [
+  // The hyphen of a list item would join the time above it into a range.
+  [
+    rule(
+      `(?<keep>(?:^|\\n)[ \\t]{0,3})-(?=[ \\t]\\p{Lu}[^\\n:]{0,30}:[ \\t]{0,3}${wholeClock})`,
+      "gu",
+    ),
+    () => "•",
+  ],
   // "New York (EDT)\t10:00am" and "Paris\tCEST\t11:30 PM".
   [
     rule(
@@ -275,7 +286,7 @@ export const LABELS: Rule[] = [
   // "UK: 5:01 am UTC", "US Pacific: 9:01 pm PDT".
   [
     rule(
-      `(?<keep>${labelStart})(?<label>[A-Z]{2,6}|US (?:Pacific|Eastern|Central|Mountain)):[ \\t]{0,3}(?=${wholeClock}(?:${gap}[-–]${gap}${wholeClock})?${gap}\\(?(?<zone>${zoneToken})\\b)`,
+      `(?<keep>${labelStart})(?<label>[A-Z]{2,6}|US (?:Pacific|Eastern|Central|Mountain)):[ \\t]{0,3}(?=${wholeClock}(?:${gap}(?:[-–]|to\\b)${gap}${wholeClock})?${gap}\\(?(?<zone>${zoneToken})\\b)`,
       "g",
     ),
     ({ groups }) => {
@@ -301,10 +312,12 @@ export const LABELS: Rule[] = [
   // label may be a person, and "London: 4pm - 5pm EST" writes its zone.
   [
     rule(
-      `(?<keep>${labelStart})(?<city>\\p{Lu}[\\p{L}.'-]*(?:[ \\t]\\p{Lu}[\\p{L}.'-]*){0,2}):[ \\t]{0,3}(?=${wholeClock}(?:${gap}(?:[-–]|to\\b)${gap}${wholeClock})?[ \\t]{0,3}(?:$|[\\n|;,.]|[-–—][ \\t]\\p{L}))`,
-      "gu",
+      `(?<keep>${labelStart})(?<city>\\p{Lu}[\\p{L}.'-]*(?:[ \\t]\\p{Lu}[\\p{L}.'-]*){0,2}):[ \\t]{0,3}(?=${wholeClock}(?:${gap}(?:[-–]|to\\b)${gap}${wholeClock})?[ \\t]{0,3}(?:$|[\\n|;.]|,(?!${gap}\\(?(?:${wholeClock}|${zoneToken}|(?:Pacific|Eastern|Central|Mountain|my|your|our|local)\\b))|[-–—][ \\t]\\p{L}|(?:on[ \\t])?(?:${weekday}|today\\b|tomorrow\\b|${writtenDate})))`,
+      "giu",
     ),
     ({ groups }) => {
+      if (!groups!.city.split(/[ \t]/).every((word) => /^\p{Lu}/u.test(word)))
+        return;
       const zones = cityZones(groups!.city);
       return zones.length === 1 && !explicitZones(groups!.city)
         ? `${zones[0]}: `
