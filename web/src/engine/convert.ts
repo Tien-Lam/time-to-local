@@ -218,10 +218,13 @@ const UNTIL = /\d[ \t]?[ap]\.?m\b|\bnoon|midnight|\b(?:1[3-9]|2[0-3]):[0-5]\d/i;
 const HALF_BEFORE_DATE =
   /\b(?:morning|breakfast|afternoon|evening|tonight|night|dinner)[ \t]?,(?:[ \t,]{1,3}(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?|\d{1,2}(?:st|nd|rd|th)?|\d{4}|of|at|from|between|around|by)){0,7}[ \t,]*$/i;
 // Words straight after a date that take it out of a series. In "April 13-17,
-// no class April 15" they are about another date.
+// no class April 15" they are about another date, and in "April 17 and 20
+// closed" about every date before them.
+const MORE_DAYS =
+  "(?:[ \\t]{0,3}(?:[-–—,&]|and\\b|or\\b|to\\b|through\\b)[ \\t]{0,3}(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]{0,6}\\.?[ \\t]{1,2})?\\d{1,2}(?:st|nd|rd|th)?(?![\\d:%a-z])){0,4}";
 const dayOff = (words: string) =>
   new RegExp(
-    `^[ \\t]{0,3}[-–—:,(=]{0,2}[ \\t]{0,3}(?:(?:is|are|was|be|will|has|been|we|we're|an?|the|office|early)[ \\t]{1,2}){0,3}(?:${words})\\b(?!-|[ \\t]{1,2}(?:on[ \\t]|the[ \\t]){0,2}(?:\\d|(?:mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\b))`,
+    `^${MORE_DAYS}[ \\t]{0,3}[-–—:,(=]{0,2}[ \\t]{0,3}(?:(?:is|are|was|be|will|has|been|we|we're|an?|the|office|early)[ \\t]{1,2}){0,3}(?:${words})\\b(?!-|[ \\t]{1,2}(?:on[ \\t]|the[ \\t]){0,2}(?:\\d|(?:mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\b))`,
     "i",
   );
 const OFF =
