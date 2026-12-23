@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { test, expect } from "./fixtures";
+import { test, expect, stillBox } from "./fixtures";
 
 async function open(page: Page, text: string, hourCycle = "12") {
   await page.addInitScript(
@@ -83,6 +83,12 @@ test("scrolling, tapping and dragging a wheel choose the centred row", async ({
     element.dispatchEvent(new Event("touchstart", { bubbles: true }));
     element.scrollBy({ top: row * 3 });
   });
+  // Nothing is chosen until the finger lifts, however long it rests.
+  await page.waitForTimeout(300);
+  await expect(page.locator(".hero-time")).toHaveText("15:00");
+  await hour.evaluate((element) =>
+    element.dispatchEvent(new Event("touchcancel", { bubbles: true })),
+  );
   await expect(page.locator(".hero-time")).toHaveText("18:00");
   const box = (await hour.boundingBox())!;
   await hour.click({ position: { x: box.width / 2, y: box.height / 2 + 30 } });
@@ -277,29 +283,29 @@ test("a range can be corrected end by end", async ({ page }) => {
 });
 
 /**
- * Leave a wheel moving, as a flick does. A slow machine could let it come to
- * rest before the next step, so `held` keeps it turning until a press.
+ * Leave a wheel moving, as a flick does. With `atPress` it moves as the next
+ * press arrives, so a slow machine cannot let it come to rest first.
  */
-const flick = (page: Page, name: string, rows: number, held = false) =>
+const flick = (page: Page, name: string, rows: number, atPress = false) =>
   wheel(page, name).evaluate(
-    (element, { rows, held }) => {
-      const row = parseFloat(getComputedStyle(element.children[0]).height);
-      // Real input arrives first and takes over from the opening position.
-      element.dispatchEvent(new WheelEvent("wheel", { deltaY: 1 }));
-      // Between rows, as while turning, instead of snapped to one.
-      if (rows % 1) (element as HTMLElement).style.scrollSnapType = "none";
-      element.scrollBy({ top: row * rows, behavior: "instant" });
-      if (!held) return;
-      const turning = setInterval(
-        () => element.dispatchEvent(new Event("scroll")),
-        20,
-      );
-      document.addEventListener("pointerdown", () => clearInterval(turning), {
-        capture: true,
-        once: true,
-      });
+    (element, { rows, atPress }) => {
+      const move = () => {
+        const row = parseFloat(getComputedStyle(element.children[0]).height);
+        // Real input arrives first and takes over from the opening position.
+        element.dispatchEvent(new WheelEvent("wheel", { deltaY: 1 }));
+        // Between rows, as while turning, instead of snapped to one.
+        if (rows % 1) (element as HTMLElement).style.scrollSnapType = "none";
+        element.scrollBy({ top: row * rows, behavior: "instant" });
+        if (atPress) element.dispatchEvent(new Event("scroll"));
+      };
+      if (atPress)
+        window.addEventListener("pointerdown", move, {
+          capture: true,
+          once: true,
+        });
+      else move();
     },
-    { rows, held },
+    { rows, atPress },
   );
 
 test("a chosen row survives a browser that keeps moving the wheel", async ({
@@ -365,7 +371,7 @@ test("a touch flick commits only where it stops", async ({ page }, info) => {
     "Needs Chromium's touch input",
   );
   await open(page, "January 31, 2026 3pm UTC", "24");
-  await wheel(page, "Month").scrollIntoViewIfNeeded();
+  const box = await stillBox(wheel(page, "Month"));
   await page.evaluate(() => {
     const seen: string[] = ((window as any).__seen = []);
     const trigger = document.querySelector(".detected-trigger")!;
@@ -374,7 +380,6 @@ test("a touch flick commits only where it stops", async ({ page }, info) => {
       { characterData: true, childList: true, subtree: true },
     );
   });
-  const box = (await wheel(page, "Month").boundingBox())!;
   const x = box.x + box.width / 2,
     y = box.y + box.height / 2;
   const touch = await page.context().newCDPSession(page);
@@ -411,9 +416,8 @@ test("Copy waits for a choice when the turning wheel reveals two", async ({
   );
   await open(page, "April 5, 2026 1am Australia/Sydney", "24");
   const copy = page.getByRole("button", { name: /^Copy / }).first();
-  await copy.scrollIntoViewIfNeeded();
-  const box = (await copy.boundingBox())!;
-  await flick(page, "Hour", 1);
+  const box = await stillBox(copy);
+  await flick(page, "Hour", 1, true);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.up();
@@ -432,10 +436,9 @@ test("a press lands on its control while the turning wheel commits", async ({
   await open(page, "April 5, 2026 1am Australia/Sydney", "24");
   // Entering the repeated hour adds a warning above the wheels.
   const press = async (name: string) => {
-    const box = (await page
-      .getByRole(name === "About" ? "link" : "button", { name })
-      .first()
-      .boundingBox())!;
+    const box = await stillBox(
+      page.getByRole(name === "About" ? "link" : "button", { name }).first(),
+    );
     await flick(page, "Hour", 1, true);
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();

@@ -1,4 +1,4 @@
-import { test, expect, disconnect } from "./fixtures";
+import { test, expect, disconnect, stillBox } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator } from "@playwright/test";
 import {
@@ -344,8 +344,7 @@ test("Aqua forced colours retain pressed Copy contrast", async ({ page }) => {
     .fill("April 9, 2026 3pm in Tokyo");
   await expect(page.locator(".hero-time")).toHaveText(/6:00 am/i);
   const button = page.locator(".copy-button");
-  await button.scrollIntoViewIfNeeded();
-  const box = (await button.boundingBox())!;
+  const box = await stillBox(button);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   try {
@@ -381,6 +380,7 @@ test("Aqua forced colours retain pressed Copy contrast", async ({ page }) => {
   }));
   expect(arrowPaint.reflection).toBe("none");
   expect(arrowPaint.icon).toBe(arrowPaint.colour);
+  await stillBox(arrow);
   await arrow.click();
   await expect(page.getByRole("listbox")).toBeVisible();
   await page.keyboard.press("Escape");

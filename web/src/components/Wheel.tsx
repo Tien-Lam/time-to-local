@@ -34,6 +34,7 @@ export function Wheel({
   const count = items.length;
   const turns = cyclic ? TURNS : 1;
   const settle = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const settleFrame = useRef(0);
   /** Row the component itself is scrolling to; its events are not choices. */
   const target = useRef<number>(undefined);
   /** Row a press stopped the user's own movement on, not committed yet. */
@@ -85,7 +86,7 @@ export function Wheel({
 
   /** Read the row under the band once movement stops. */
   function settled() {
-    clearTimeout(settle.current);
+    cancelSettle();
     // A commit can move the page, so a control must be released first.
     // Release calls this again.
     if (pressing.current) return;
@@ -115,10 +116,22 @@ export function Wheel({
     commit(next);
   }
 
+  function cancelSettle() {
+    clearTimeout(settle.current);
+    cancelAnimationFrame(settleFrame.current);
+  }
+
   function awaitRest() {
     pending.current = true;
-    clearTimeout(settle.current);
-    settle.current = setTimeout(settled, SETTLE_MS);
+    cancelSettle();
+    // A busy page can be late to report scrolling. The next frame reports it
+    // before this runs, and that starts the wait again.
+    settle.current = setTimeout(() => {
+      settleFrame.current = requestAnimationFrame(() => {
+        // A finger can rest on a row it only passes. Lifting it waits again.
+        if (!touching.current) settled();
+      });
+    }, SETTLE_MS);
   }
 
   function commitStopped() {
@@ -192,7 +205,7 @@ export function Wheel({
       const next = rowHeight();
       if (next === height) return;
       height = next;
-      clearTimeout(settle.current);
+      cancelSettle();
       pending.current = false;
       target.current = undefined;
       scrollToRow(
@@ -204,7 +217,7 @@ export function Wheel({
     observer.observe(wheel.firstElementChild!);
     return () => {
       observer.disconnect();
-      clearTimeout(settle.current);
+      cancelSettle();
     };
   }, []);
 
