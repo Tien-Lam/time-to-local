@@ -267,12 +267,21 @@ describe("corrected readings", () => {
     expect(resolveZone("GMT −3:30", "")).toBe("-03:30");
     expect(resolveZone("UTC+", "")).toBeUndefined();
     expect(resolveZone("UTC+99", "")).toBeUndefined();
+    expect(resolveZone("UTC-8 to UTC+5", "")).toBeUndefined();
     expect(resolveZone("UTC", "")).toBe("UTC");
   });
 
   test("mark instants that no timezone can change", () => {
     expect(read("now in Tokyo")[0].exact).toBe(true);
-    expect(read("in 2 hours")[0].exact).toBe(true);
+    for (const text of ["in 2 hours", "2 hours ago", "2 hours from now"])
+      expect(read(text)[0].exact).toBe(true);
+    for (const text of [
+      "2 hours before 3pm CST",
+      "2h after 3pm EST",
+      "15 minutes before 3pm",
+      "an hour before midnight EST",
+    ])
+      expect(read(text)[0].exact).toBeUndefined();
     expect(read("Epoch 1775736000")[0].exact).toBe(true);
     expect(read("April 9, 2026 3pm UTC")[0].exact).toBeUndefined();
   });

@@ -65,12 +65,14 @@ function corrected(entry: TimeResult, edit: Edit, shift: number): string {
   return entry.dateOnly ? date : `${date}T${edit.time ?? civil.slice(11)}`;
 }
 
-/** The offsets a timezone uses in a year, so summer time does not matter. */
-function offsets(zone: string, year: number): number[] {
-  return [1, 7].map(
-    (month) =>
-      Temporal.PlainDate.from({ year, month, day: 1 }).toZonedDateTime(zone)
-        .offsetNanoseconds,
+/** A timezone's offset outside summer time, which is the smaller of the two. */
+function standardOffset(zone: string, year: number): number {
+  return Math.min(
+    ...[1, 7].map(
+      (month) =>
+        Temporal.PlainDate.from({ year, month, day: 1 }).toZonedDateTime(zone)
+          .offsetNanoseconds,
+    ),
   );
 }
 
@@ -83,7 +85,11 @@ function inZone(entries: TimeResult[], zone: string): TimeResult[] {
     const read = Temporal.Instant.from(entry.instant).toZonedDateTimeISO(
       entry.sourceZone,
     );
-    return offsets(zone, read.year).includes(read.offsetNanoseconds);
+    // CST names a standard offset, which Chicago does not use in summer.
+    return [
+      read.withTimeZone(zone).offsetNanoseconds,
+      standardOffset(zone, read.year),
+    ].includes(read.offsetNanoseconds);
   });
   const open = same.length ? same : entries;
   const dates = new Set(open.map((entry) => sourceCivil(entry)));

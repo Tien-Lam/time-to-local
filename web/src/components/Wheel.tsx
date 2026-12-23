@@ -36,6 +36,8 @@ export function Wheel({
   const settle = useRef<ReturnType<typeof setTimeout>>(undefined);
   /** Row the component itself is scrolling to; its events are not choices. */
   const target = useRef<number>(undefined);
+  /** Row a press stopped the user's own movement on, not committed yet. */
+  const stopped = useRef<number>(undefined);
   const animate = useRef(false);
   const touching = useRef(false);
   /** A pointer is down somewhere on the page. */
@@ -92,6 +94,7 @@ export function Wheel({
     const height = rowHeight();
     if (!wheel || !height || drag.current?.moved) return;
     if (target.current !== undefined) {
+      commitStopped();
       const top = target.current * height;
       if (Math.abs(wheel.scrollTop - top) >= 1) {
         scrollToRow(target.current, false);
@@ -118,18 +121,30 @@ export function Wheel({
     settle.current = setTimeout(settled, SETTLE_MS);
   }
 
+  function commitStopped() {
+    const row = stopped.current;
+    stopped.current = undefined;
+    if (row !== undefined && row === target.current) commit(modulo(row, count));
+  }
+
   /** Commit the user's own movement now. A chosen row is already committed. */
   function finishTurn() {
     if (!pending.current) return;
     if (target.current === undefined) settled();
-    else awaitRest();
+    else {
+      commitStopped();
+      awaitRest();
+    }
   }
 
   /** Stop a turning wheel on the row the user can see. */
   function stop() {
     const height = rowHeight();
     if (!pending.current || !height || target.current !== undefined) return;
-    scrollToRow(Math.round(element.current!.scrollTop / height), false);
+    const row = Math.round(element.current!.scrollTop / height);
+    scrollToRow(row, false);
+    target.current = row;
+    stopped.current = row;
   }
 
   function interrupt() {

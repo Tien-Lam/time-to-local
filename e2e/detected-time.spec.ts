@@ -276,14 +276,31 @@ test("a range can be corrected end by end", async ({ page }) => {
   );
 });
 
-/** Leave a wheel moving, as a flick does. */
-const flick = (page: Page, name: string, rows: number) =>
-  wheel(page, name).evaluate((element, rows) => {
-    const row = parseFloat(getComputedStyle(element.children[0]).height);
-    // Real input arrives first and takes over from the opening position.
-    element.dispatchEvent(new WheelEvent("wheel", { deltaY: 1 }));
-    element.scrollBy({ top: row * rows, behavior: "instant" });
-  }, rows);
+/**
+ * Leave a wheel moving, as a flick does. A slow machine could let it come to
+ * rest before the next step, so `held` keeps it turning until a press.
+ */
+const flick = (page: Page, name: string, rows: number, held = false) =>
+  wheel(page, name).evaluate(
+    (element, { rows, held }) => {
+      const row = parseFloat(getComputedStyle(element.children[0]).height);
+      // Real input arrives first and takes over from the opening position.
+      element.dispatchEvent(new WheelEvent("wheel", { deltaY: 1 }));
+      // Between rows, as while turning, instead of snapped to one.
+      if (rows % 1) (element as HTMLElement).style.scrollSnapType = "none";
+      element.scrollBy({ top: row * rows, behavior: "instant" });
+      if (!held) return;
+      const turning = setInterval(
+        () => element.dispatchEvent(new Event("scroll")),
+        20,
+      );
+      document.addEventListener("pointerdown", () => clearInterval(turning), {
+        capture: true,
+        once: true,
+      });
+    },
+    { rows, held },
+  );
 
 test("a chosen row survives a browser that keeps moving the wheel", async ({
   page,
@@ -328,11 +345,11 @@ test("acting before a wheel settles uses the row under the band", async ({
     }),
   );
   await open(page, "April 9, 2026 3pm UTC", "24");
-  await flick(page, "Hour", 3);
+  await flick(page, "Hour", 2.7, true);
   await page.getByRole("button", { name: "Done" }).click();
   await expect(page.locator(".hero-time")).toHaveText("18:00");
   await page.getByRole("button", { name: /^Edit date/ }).click();
-  await flick(page, "Hour", 1);
+  await flick(page, "Hour", 0.7, true);
   await page.getByRole("button", { name: /^Copy / }).click();
   await expect
     .poll(() => page.evaluate(() => (window as any).__copied))
@@ -419,19 +436,7 @@ test("a press lands on its control while the turning wheel commits", async ({
       .getByRole(name === "About" ? "link" : "button", { name })
       .first()
       .boundingBox())!;
-    await flick(page, "Hour", 1);
-    // Keep it turning until the press. On a slow machine it would otherwise
-    // come to rest first, and its warning would move the control.
-    await wheel(page, "Hour").evaluate((element) => {
-      const turning = setInterval(
-        () => element.dispatchEvent(new Event("scroll")),
-        20,
-      );
-      document.addEventListener("pointerdown", () => clearInterval(turning), {
-        capture: true,
-        once: true,
-      });
-    });
+    await flick(page, "Hour", 1, true);
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
     // Longer than the settle delay: resting on a control must not commit.

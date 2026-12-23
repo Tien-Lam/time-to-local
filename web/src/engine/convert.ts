@@ -1364,6 +1364,13 @@ function convertWording(
               : local.start
             : c);
         const exactNow = components.tags().has("casualReference/now");
+        // "In 2 hours" is an instant in every timezone. "2 hours after 3pm"
+        // is not, because the clock time it counts from needs one.
+        const elapsed =
+          components.tags().has("result/relativeDateAndTime") &&
+          !/(?:\d|\b)(?:s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?|days?|weeks?)\s+(?:before|after|from|since|past)\s+(?!now\b)/i.test(
+            r.text,
+          );
         const explicitEndpointDate =
           explicitDate ||
           c.isCertain("day") ||
@@ -1679,11 +1686,7 @@ function convertWording(
                   }
                 : {}),
               instant,
-              // "In 2 hours" is an instant too, whichever timezone counts it.
-              ...(exactNow ||
-              components.tags().has("result/relativeDateAndTime")
-                ? { exact: true }
-                : {}),
+              ...(exactNow || elapsed ? { exact: true } : {}),
               sourceZone: choice.zone,
               sourceLabel: choice.label,
               interpretation:

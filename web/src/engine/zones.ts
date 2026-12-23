@@ -386,8 +386,11 @@ export function resolveZone(
   if (!value.trim()) return fallback;
   // Read first: as a timezone ID, "GMT+8" has the opposite sign.
   if (/^\s*(?:UTC|GMT)\s*[+\-−]/i.test(value)) {
-    const offset = explicitZones(value.replace("−", "-").trim());
-    return offset?.length === 1 ? offset[0].zone : undefined;
+    const offset = value.replace("−", "-").trim();
+    // More text could name another timezone, so it must be the offset alone.
+    return /^(?:UTC|GMT)\s*[+-]\d{1,2}(?::?\d{2})?$/i.test(offset)
+      ? explicitZones(offset)?.[0]?.zone
+      : undefined;
   }
   if (validZone(value.trim())) return value.trim();
   const { zones } = resolveCity(value);
