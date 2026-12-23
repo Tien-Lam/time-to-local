@@ -36,18 +36,18 @@ Implementation contract for TIE-292. The app is a private, English-first timezon
 
 These expectations are independent of parser output. Reference instant for unspecified dates: 2026-04-06T12:00:00Z; source default UTC; target Australia/Sydney.
 
-| Input                                    | Expected instant / behavior                                   |
-| ---------------------------------------- | ------------------------------------------------------------- |
-| April 9, 2026 at 3pm EST                 | 2026-04-09T20:00:00Z (fixed -05:00); Sydney 10 April 06:00    |
-| July 15, 2026 at 3pm PT                  | 2026-07-15T22:00:00Z (Los Angeles summer -07:00)              |
-| January 15, 2026 at 3pm PT               | 2026-01-15T23:00:00Z (Los Angeles winter -08:00)              |
-| April 9, 2026 at 3pm CST                 | 2026-04-09T21:00:00Z and 2026-04-09T07:00:00Z                 |
-| 2026-04-09 15:00 UTC+05:45               | 2026-04-09T09:15:00Z                                          |
-| 2026-04-09 15:00 UTC-03:30               | 2026-04-09T18:30:00Z; label UTC-03:30                         |
-| Tomorrow at 9am UTC                      | 2026-04-07T09:00:00Z                                          |
-| March 8, 2026 2:30am America/New_York    | Nonexistent time; correction warning, no manufactured instant |
-| November 1, 2026 1:30am America/New_York | 2026-11-01T05:30:00Z and 2026-11-01T06:30:00Z                 |
-| April 9, 2026                            | Date-only output, no time/instant                             |
+| Input | Expected instant / behavior |
+| --- | --- |
+| April 9, 2026 at 3pm EST | 2026-04-09T20:00:00Z (fixed -05:00); Sydney 10 April 06:00 |
+| July 15, 2026 at 3pm PT | 2026-07-15T22:00:00Z (Los Angeles summer -07:00) |
+| January 15, 2026 at 3pm PT | 2026-01-15T23:00:00Z (Los Angeles winter -08:00) |
+| April 9, 2026 at 3pm CST | 2026-04-09T21:00:00Z and 2026-04-09T07:00:00Z |
+| 2026-04-09 15:00 UTC+05:45 | 2026-04-09T09:15:00Z |
+| 2026-04-09 15:00 UTC-03:30 | 2026-04-09T18:30:00Z; label UTC-03:30 |
+| Tomorrow at 9am UTC | 2026-04-07T09:00:00Z |
+| March 8, 2026 2:30am America/New_York | Nonexistent time; correction warning, no manufactured instant |
+| November 1, 2026 1:30am America/New_York | 2026-11-01T05:30:00Z and 2026-11-01T06:30:00Z |
+| April 9, 2026 | Date-only output, no time/instant |
 
 ## Interface
 
