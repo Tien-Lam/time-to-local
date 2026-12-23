@@ -24,10 +24,10 @@ export function ConverterGuide() {
         If the message has no timezone, open Message interpretation and set
         Source timezone. Regional timezones account for daylight saving time;
         fixed UTC offsets stay fixed. Choose an interpretation for ambiguous
-        abbreviations, and check the displayed date order for numeric dates.
-        Copy range includes both endpoints of an unambiguous interval. Display
-        preferences controls the clock format without changing what the message
-        means.
+        abbreviations, and set Date order in messages if your numeric dates put
+        the day first. Copy range includes both endpoints of an unambiguous
+        interval. Time format switches results between 12-hour and 24-hour
+        clocks without changing what the message means.
       </p>
       <p>
         Conversions run on your device and your message is not sent to a server.

@@ -1,5 +1,5 @@
 import { test, expect, disconnect } from "./fixtures";
-import { choose, enterZone } from "./choices";
+import { choose, enterZone, segment } from "./choices";
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -95,7 +95,10 @@ test("numeric interpretation has a working contextual correction without changin
   await page
     .getByRole("button", { name: "Change date order", exact: true })
     .click();
-  await expect(page.locator("#date-order")).toBeFocused();
+  await expect(segment(page, "Date order in messages", "mdy")).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: /More options/ }),
+  ).toHaveAttribute("aria-expanded", "false");
   await choose(page, "Date order in messages", "dmy");
   await expect(page.locator(".numeric-interpretation")).toContainText(
     "Read as 4 September 2026 · Day/month",
@@ -126,7 +129,6 @@ test("keyboard disclosure controls identify their actual preference panels", asy
   await page.goto("/");
   for (const name of [
     "Message interpretation (More options)",
-    "Display preferences",
     "Support diagnostics",
   ]) {
     const trigger = page.getByRole("button", { name, exact: true });
@@ -236,7 +238,6 @@ test("first-use guidance and contextual reference date coexist with separate pre
   await expect(
     page.locator('#reference-date [role="spinbutton"]').first(),
   ).toBeFocused();
-  await expect(page.locator("#time-format")).toBeHidden();
   await choose(page, "Time format", "12");
   await expect(page.locator(".hero-time")).toHaveText(/pm/i);
   await expect(input).toHaveValue("Tomorrow at 3pm PT");

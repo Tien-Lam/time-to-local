@@ -221,42 +221,37 @@ for (const width of [320, 1280]) {
       await page.goto(baseURL!);
       await page.getByRole("button", { name: /More options/ }).click();
       await expect(page.getByText("Loading date controls…")).toBeVisible();
-      const format = page.getByRole("button", {
-        name: /Date order in messages$/,
+      // The next control after the date editor must stay under the pointer.
+      const next = page.getByRole("button", {
+        name: "Support diagnostics",
+        exact: true,
       });
-      const initial = (await format.boundingBox())!;
-      await page.mouse.move(
+      await next.scrollIntoViewIfNeeded();
+      const initial = (await next.boundingBox())!;
+      const point = [
         initial.x + initial.width / 2,
         initial.y + initial.height / 2,
-      );
+      ] as const;
+      await page.mouse.move(...point);
       settle(false);
       await expect(page.getByText("Unable to load dates.")).toBeVisible();
-      const failed = (await format.boundingBox())!;
+      const failed = (await next.boundingBox())!;
       expect(Math.abs(failed.y - initial.y)).toBeLessThan(1);
-      await page.mouse.click(
-        initial.x + initial.width / 2,
-        initial.y + initial.height / 2,
-      );
-      await expect(page.getByRole("listbox")).toBeVisible();
-      await page.keyboard.press("Escape");
+      await page.mouse.click(...point);
+      await expect(next).toHaveAttribute("aria-expanded", "true");
+      await page.mouse.click(...point);
+      await expect(next).toHaveAttribute("aria-expanded", "false");
       pending = new Promise<boolean>((resolve) => {
         settle = resolve;
       });
       await page.getByRole("button", { name: "Retry date controls" }).click();
       await expect(page.getByText("Loading date controls…")).toBeVisible();
-      expect(
-        Math.abs((await format.boundingBox())!.y - initial.y),
-      ).toBeLessThan(1);
-      await format.click();
-      const popup = page.getByRole("listbox");
-      await expect(popup).toBeVisible();
-      const before = (await popup.boundingBox())!;
+      // Compare from one scroll position: Retry may have scrolled the page.
+      await next.scrollIntoViewIfNeeded();
+      const retried = (await next.boundingBox())!;
       settle(true);
       await expect(page.locator(".date-choice-calendar-button")).toBeVisible();
-      expect(
-        Math.abs((await format.boundingBox())!.y - initial.y),
-      ).toBeLessThan(1);
-      expect(Math.abs((await popup.boundingBox())!.y - before.y)).toBeLessThan(
+      expect(Math.abs((await next.boundingBox())!.y - retried.y)).toBeLessThan(
         1,
       );
     } finally {

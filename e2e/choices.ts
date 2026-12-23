@@ -8,14 +8,20 @@ export function choiceTrigger(page: Page, label: string) {
   return page.getByRole("button", { name: new RegExp(`${label}$`) });
 }
 
+/** One radio of a switch whose alternatives are all visible. */
+export function segment(page: Page, label: string, value: string) {
+  return page
+    .getByRole("radiogroup", { name: label, exact: true })
+    .locator(`input[value="${value}"]`);
+}
+
 export async function choose(page: Page, label: string, value: string) {
-  if (
-    label === "Time format" &&
-    !(await page.locator("#time-format").isVisible())
-  )
-    await page
-      .getByRole("button", { name: "Display preferences", exact: true })
-      .click();
+  if (label === "Time format" || label === "Date order in messages") {
+    const choice = segment(page, label, value);
+    await choice.click();
+    await expect(choice).toBeChecked();
+    return;
+  }
   const trigger = choiceTrigger(page, label);
   await trigger.click();
   await page.locator(`[role="option"][data-value="${value}"]`).click();

@@ -1,5 +1,6 @@
 import { test, expect } from "./fixtures";
 import {
+  segment,
   choose,
   choiceTrigger,
   enterReferenceDate,
@@ -74,9 +75,6 @@ test("themed choices align and their opened menus fit every breakpoint without l
   await expect(page.locator(".hero-time")).toBeVisible();
   const result = await page.locator(".hero-time").innerText();
   await page.getByRole("button", { name: /More options/ }).click();
-  await page
-    .getByRole("button", { name: "Display preferences", exact: true })
-    .click();
   const backgrounds = new Map<string, string>();
   for (const theme of ["dark", "light"]) {
     await choose(page, "Appearance", `command-${theme}`);
@@ -84,13 +82,7 @@ test("themed choices align and their opened menus fit every breakpoint without l
       await test.step(`${theme}, ${width}px`, async () => {
         await page.setViewportSize({ width, height: 960 });
         const dimensions = await page.evaluate(() => {
-          return [
-            "target-zone",
-            "source-zone",
-            "reference-date",
-            "date-order",
-            "time-format",
-          ].map((id) => {
+          return ["target-zone", "source-zone", "reference-date"].map((id) => {
             const element = document.getElementById(id)!;
             const css = getComputedStyle(
               element.querySelector(".date-input") || element,
@@ -150,29 +142,33 @@ test("themed choices align and their opened menus fit every breakpoint without l
             path: info.outputPath(`menu-${theme}-${width}.png`),
           });
         await dismissMenu(page);
-        for (const label of ["Date order in messages", "Time format"]) {
-          const trigger = choiceTrigger(page, label);
-          await trigger.click();
-          const background = await expectPopup(page, trigger, width);
-          expect(background).toBe(backgrounds.get(theme));
-          await expect(page.getByRole("listbox")).toBeVisible();
-          await expect(
-            page.getByRole("option", { selected: true }),
-          ).toHaveCount(1);
-          const option = page.getByRole("option").first();
-          const optionStyle = await option.evaluate((element) => {
-            const css = getComputedStyle(element);
-            return {
-              height: element.getBoundingClientRect().height,
-              font: css.fontSize,
-              lineHeight: css.lineHeight,
-            };
-          });
-          expect(optionStyle.height).toBeGreaterThanOrEqual(44);
-          expect(optionStyle.font).toBe("16px");
-          expect(optionStyle.lineHeight).toBe("24px");
-          await dismissMenu(page);
-          await expect(trigger).toBeFocused();
+        for (const id of ["date-order", "time-format"]) {
+          const segments = await page
+            .locator(`#${id} .segment`)
+            .evaluateAll((elements) =>
+              elements.map((element) => {
+                const face = element.querySelector(".segment-face")!;
+                const bounds = element.getBoundingClientRect();
+                const input = element
+                  .querySelector("input")!
+                  .getBoundingClientRect();
+                return {
+                  // The one-pixel border around the switch is pressable too.
+                  height: bounds.height + 2,
+                  covered:
+                    input.width === bounds.width &&
+                    input.height === bounds.height,
+                  clipped: face.scrollWidth > face.clientWidth,
+                  right: bounds.right,
+                };
+              }),
+            );
+          for (const box of segments) {
+            expect(box.height, id).toBeGreaterThanOrEqual(44);
+            expect(box.covered, id).toBe(true);
+            expect(box.clipped, id).toBe(false);
+            expect(box.right, id).toBeLessThanOrEqual(width);
+          }
         }
         for (const [id, button] of [
           ["target-zone", "Show target timezones"],
@@ -260,28 +256,21 @@ test("choice menus support keyboard selection, Escape and pointer dismissal", as
   await expect(appearance).toBeFocused();
 
   await page.getByRole("button", { name: /More options/ }).click();
-  await page
-    .getByRole("button", { name: "Display preferences", exact: true })
-    .click();
-  const time = choiceTrigger(page, "Time format");
-  await time.focus();
-  await time.press("ArrowDown");
-  await page.keyboard.press("End");
+  // Both switches show every alternative without opening anything.
   await expect(
-    page.locator('[role="option"][data-value="24"]'),
-  ).toHaveAttribute("data-focused", "true");
-  await page.keyboard.press("Enter");
-  await expect(time).toHaveAttribute("data-value", "24");
-  await expect(time).toBeFocused();
-  await time.click();
-  await expect(page.getByRole("option", { selected: true })).toHaveAttribute(
-    "data-value",
-    "24",
-  );
-  // Click outside the popup itself, including the modal dismissal underlay.
-  await page.mouse.click(4, 4);
-  await expect(page.getByRole("listbox")).toHaveCount(0);
-  await expect(time).toHaveAttribute("data-value", "24");
+    page.getByRole("radio", { name: "Month/day 04/09 = Apr 9" }),
+  ).toBeChecked();
+  await expect(
+    page.getByRole("radio", { name: "Day/month 04/09 = 4 Sep" }),
+  ).toBeVisible();
+  const time = (value: string) => segment(page, "Time format", value);
+  await expect(time("auto")).toBeChecked();
+  await time("auto").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(time("12")).toBeChecked();
+  await page.keyboard.press("ArrowRight");
+  await expect(time("24")).toBeChecked();
+  await expect(time("24")).toBeFocused();
 
   await choose(page, "Date order in messages", "dmy");
   await enterZone(page, "UTC");

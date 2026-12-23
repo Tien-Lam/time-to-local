@@ -91,9 +91,8 @@ for (const width of [280, 390, 960])
         await expect(page.getByRole("dialog")).toBeVisible();
         await capture(page, `controls-${width}-${theme}-calendar`);
         await page.keyboard.press("Escape");
-        await page.locator("#gallery-format").click();
-        await expect(page.getByRole("listbox")).toBeVisible();
-        await capture(page, `controls-${width}-${theme}-menu`);
+        await page.locator('#gallery-format input[value="12"]').click();
+        await capture(page, `controls-${width}-${theme}-segments`);
       }
     });
     test(`visual real workspace ${width} ${theme}`, async ({ page }) => {

@@ -229,8 +229,8 @@ test("programmatic disclosure activation returns a focused panel child to its tr
   page,
 }) => {
   await page.goto("/__gallery/");
-  await page.locator("#gallery-format").focus();
-  await expect(page.locator("#gallery-format")).toBeFocused();
+  await page.locator("#gallery-format input:checked").focus();
+  await expect(page.locator("#gallery-format input:checked")).toBeFocused();
   const trigger = page.locator(".options-trigger");
   await trigger.evaluate((element) => (element as HTMLButtonElement).click());
   await expect(trigger).toHaveAttribute("aria-expanded", "false");

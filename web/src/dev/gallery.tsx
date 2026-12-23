@@ -7,7 +7,8 @@ import App from "../App";
 import { ActionButton } from "../components/ui/ActionButton";
 import { ControlIcon } from "../components/ui/ControlIcon";
 import { Input } from "../components/ui/Input";
-import { ChoiceSelect, ZoneChoice } from "../components/Choices";
+import { ZoneChoice } from "../components/Choices";
+import { SegmentedChoice } from "../components/SegmentedChoice";
 import { DateChoice } from "../components/DateChoice";
 import { Disclosure } from "../components/Disclosure";
 import { useTouchFeedback } from "../components/useTouchFeedback";
@@ -148,18 +149,16 @@ function Gallery() {
           priority.
         </p>
         <Disclosure open={open} onOpenChange={setOpen}>
-          <label htmlFor="gallery-format">Time format</label>
-          <ChoiceSelect
+          <SegmentedChoice
             id="gallery-format"
             label="Time format"
             value={format}
             onChange={setFormat}
             options={[
-              { id: "24", label: "24-hour (15:00)" },
-              { id: "12", label: "12-hour (3:00 PM)" },
+              { id: "24", label: "24-hour", example: "15:00" },
+              { id: "12", label: "12-hour", example: "3:00 PM" },
             ]}
           />
-          <p className="field-note">How to display and copy converted times.</p>
           <DateChoice
             id="gallery-date"
             label="Reference date"
