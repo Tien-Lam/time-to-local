@@ -31,6 +31,7 @@ import { civilInstants } from "./time";
 import { reword } from "./wording";
 import { LAST_MINUTE } from "./wording-pairs";
 import { noteFor } from "./wording-notes";
+import type { Repeat } from "./wording-repeats";
 import {
   abbreviations,
   calendarWord,
@@ -211,6 +212,8 @@ function settledDate(
     return previous ? previous.add({ days: place.after }) : date;
   return today.until(date).days > 3 ? date.subtract({ days: 7 }) : date;
 }
+const withReading = (reading: string | undefined, other: string | undefined) =>
+  [other, reading].filter(Boolean).join(" · ") || undefined;
 function referenceAssumption(now: string, zone: string): string {
   const date = Temporal.Instant.from(now)
     .toZonedDateTimeISO(zone)
@@ -441,7 +444,7 @@ export function convert(
 }
 
 function convertWording(
-  { text, nextDays, notes }: ReturnType<typeof reword>,
+  { text, nextDays, notes, repeats, written }: ReturnType<typeof reword>,
   options: ConversionOptions,
 ): Conversion {
   let now = options.now || Temporal.Now.instant().toString();
@@ -917,6 +920,88 @@ function convertWording(
     );
   };
   // Instants of the linked times before this one, to spot a day boundary.
+  const quoted = new Map<TimeResult, Repeat>();
+  /** The repeating days that a time falls under, if it names no day itself. */
+  const repeatFor = (index: number): Repeat | undefined => {
+    const { index: at, text: own, start } = parsed[index];
+    if (statesDay(start)) return;
+    const end = at + own.length;
+    const after = repeats.find(
+      (repeat) =>
+        repeat.trailing &&
+        repeat.start >= at &&
+        (!parsed[index + 1] || repeat.start < parsed[index + 1].index) &&
+        !/[.!?\n]/.test(text.slice(end, repeat.start)),
+    );
+    if (after) return after;
+    if (linked[index]) {
+      const next = repeatFor(index + 1);
+      if (next?.trailing) return next;
+    }
+    let before: Repeat | undefined;
+    for (const repeat of repeats) {
+      if (repeat.start >= end) break;
+      if (!repeat.trailing) before = repeat;
+    }
+    if (!before || /[.!?](?:\s|$)|\n[ \t]*\n/.test(text.slice(before.end, at)))
+      return;
+    // A weekday or a date in between ends the repeating days.
+    for (let k = index - 1; k >= 0 && parsed[k].index > before.end; k--)
+      if (statesDay(parsed[k].start)) return;
+    return before;
+  };
+  /** The next of its days on which a repeating time has not passed. */
+  const nextRepeat = (
+    { days }: Repeat,
+    { start, end }: (typeof parsed)[number],
+    zone: string,
+    heading: TemporalTypes.PlainDate | undefined,
+  ): TemporalTypes.PlainDate => {
+    const here = Temporal.Instant.from(now)
+      .toZonedDateTimeISO(zone)
+      .toPlainDateTime();
+    const from = heading ?? here.toPlainDate();
+    const last = end ?? start;
+    const overnight = end
+      ? componentDate(start).until(componentDate(end)).days
+      : 0;
+    return Array.from({ length: 8 }, (_, i) => from.add({ days: i })).find(
+      (date) =>
+        days.has(date.dayOfWeek % 7) &&
+        (heading ||
+          Temporal.PlainDateTime.compare(
+            date.add({ days: overnight }).toPlainDateTime({
+              hour: last.get("hour") ?? 0,
+              minute: last.get("minute") ?? 0,
+            }),
+            here,
+          ) >= 0),
+    )!;
+  };
+  /** The halves of the day that "8-11 EST" may mean. */
+  const halvesOf = (index: number): (0 | 12)[] | undefined => {
+    const { index: at, text: own } = parsed[index];
+    const clocks = [...own.matchAll(/(?<!\d)(\d{1,2}):00:00\b/g)];
+    if (
+      !clocks.length ||
+      clocks.some((clock) =>
+        written(
+          at + clock.index!,
+          at + clock.index! + clock[0].length,
+        ).text.includes(":"),
+      )
+    )
+      return;
+    const line = text.slice(
+      text.lastIndexOf("\n", at) + 1,
+      (text.indexOf("\n", at + own.length) + 1 || text.length + 1) - 1,
+    );
+    if (clocks[0][1] === "12") return [0, 12];
+    if (/\b(?:morning|breakfast)\b/i.test(line)) return [0];
+    if (/\b(?:afternoon|evening|tonight|night|dinner)\b/i.test(line))
+      return [12];
+    return [0, 12];
+  };
   // The dates of the last weekday named, by timezone.
   let weekdays = new Map<string, TemporalTypes.PlainDate>(),
     ownWeekdays = new Map<string, TemporalTypes.PlainDate>();
@@ -1327,6 +1412,10 @@ function convertWording(
     let zoneUnnamed = false;
     const firstOwn = results.length;
     const endDateOwners: DateOwner[] = [];
+    const repeat = repeatFor(i);
+    const halves = halvesOf(i);
+    // Where each reading of an hour without am or pm starts.
+    const halfStarts = new Map<string, TemporalTypes.PlainDateTime>();
     for (const [c, endpoint] of endpoints) {
       // If both endpoints carry a different abbreviation, resolve each independently.
       const zoneText =
@@ -1551,6 +1640,18 @@ function convertWording(
             selectedDate = Temporal.Instant.from(now)
               .toZonedDateTimeISO(choice.zone)
               .toPlainDate();
+          } else if (repeat && !explicitEndpointDate) {
+            const date = nextRepeat(repeat, r, choice.zone, contextDate);
+            selectedDate = date.add({
+              days: settled(
+                local?.start ?? r.start,
+                r.start,
+                choice.zone,
+              ).until(selectedDate).days,
+            });
+            referenceUsed = !contextDate;
+            const label = written(repeat.start, repeat.end).text;
+            assumptions.push(`Repeats ${label}: next on ${date}`);
           } else if (inheritsOwnedStart && dateOwner) {
             // The end inherits the accepted start calendar, not a new reading
             // of that start's relative date in the end timezone.
@@ -1745,141 +1846,173 @@ function convertWording(
               result.endpoint = "start";
               result.rangeId = `range-${prior.index}`;
             });
-          // An ISO offset owns this endpoint's instant, even in a repeated hour.
-          // A prefix may supply a label only when its offset agrees at that instant.
-          const isoOffset = writtenIsoOffset(c);
-          const isoInstant =
-            isoOffset === undefined
-              ? undefined
-              : civil
-                  .toZonedDateTime(offsetZone(isoOffset))
-                  .toInstant()
-                  .toString();
-          const cityConflict = qualifier?.some((city) => {
-            if (!/^[+-]/.test(choice.zone))
-              return (
-                zoneIdentity(choice.zone) !== zoneIdentity(city.zone) ||
-                !sameCivilClock(civil, choice.zone, city.zone)
+          const dated = civil;
+          for (const half of halves ?? [undefined]) {
+            let reading: string | undefined;
+            let civil = dated;
+            if (half !== undefined) {
+              const key = `${choice.zone} ${half}`;
+              const begun = halfStarts.get(key);
+              const hour = (components.get("hour") ?? 0) % 12;
+              if (endpoint === "end" && begun)
+                civil = begun.add({
+                  hours: (hour - (begun.hour % 12) + 12) % 12 || 12,
+                });
+              else {
+                civil = dated.with({ hour: hour + half });
+                halfStarts.set(key, civil);
+              }
+              if (halves!.length > 1)
+                reading = `${r.end ? "Starting" : "Read as"} ${half ? "pm" : "am"}`;
+            }
+            // An ISO offset owns this endpoint's instant, even in a repeated hour.
+            // A prefix may supply a label only when its offset agrees at that instant.
+            const isoOffset = writtenIsoOffset(c);
+            const isoInstant =
+              isoOffset === undefined
+                ? undefined
+                : civil
+                    .toZonedDateTime(offsetZone(isoOffset))
+                    .toInstant()
+                    .toString();
+            const cityConflict = qualifier?.some((city) => {
+              if (!/^[+-]/.test(choice.zone))
+                return (
+                  zoneIdentity(choice.zone) !== zoneIdentity(city.zone) ||
+                  !sameCivilClock(civil, choice.zone, city.zone)
+                );
+              const candidates = civilInstants(civil, city.zone).instants;
+              return !candidates.some(
+                (instant) =>
+                  offsetMinutes(city.zone, instant) ===
+                  offsetMinutes(choice.zone, instant),
               );
-            const candidates = civilInstants(civil, city.zone).instants;
-            return !candidates.some(
-              (instant) =>
-                offsetMinutes(city.zone, instant) ===
-                offsetMinutes(choice.zone, instant),
-            );
-          });
-          // Browsers can retain pre-1970 backzone history behind a current IANA
-          // link. Compare the actual clock too instead of rewriting either ID.
-          const aliasConflict = zones.some((token) => {
+            });
+            // Browsers can retain pre-1970 backzone history behind a current IANA
+            // link. Compare the actual clock too instead of rewriting either ID.
+            const aliasConflict = zones.some((token) => {
+              if (
+                rangeBoundary !== undefined &&
+                sourceIndex + token.index! >= rangeBoundary !==
+                  (endpoint === "end")
+              )
+                return false;
+              return explicitZones(token[0])!.some(
+                (other) =>
+                  zoneIdentity(choice.zone) === zoneIdentity(other.zone) &&
+                  !sameCivilClock(civil, choice.zone, other.zone),
+              );
+            });
             if (
-              rangeBoundary !== undefined &&
-              sourceIndex + token.index! >= rangeBoundary !==
-                (endpoint === "end")
+              cityConflict ||
+              aliasConflict ||
+              (isoInstant &&
+                offsetMinutes(choice.zone, isoInstant) !== isoOffset)
+            ) {
+              invalidEndpoint = true;
+              warnings.push(
+                "Conflicting timezones around one time. Keep one source timezone per time and try again.",
+              );
+              continue;
+            }
+            // "Now" denotes an instant, including during the repeated civil hour
+            // when a regional zone moves its clocks back.
+            const resolved = isoInstant
+              ? { instants: [isoInstant], nonexistent: false }
+              : exactNow
+                ? {
+                    instants: [Temporal.Instant.from(now).toString()],
+                    nonexistent: false,
+                  }
+                : civilInstants(civil, choice.zone);
+            if (resolved.nonexistent) {
+              invalidEndpoint = true;
+              warnings.push(
+                `${civil.toString().replace("T", " ")} doesn't exist in ${choice.label} because the clocks move forward. Edit the time or timezone in your message${choice.assumption?.startsWith("Source timezone assumed:") ? ", or change Source timezone in Message interpretation" : ""}.`,
+              );
+              continue;
+            }
+            if (
+              endpoint === "end" &&
+              (c.isCertain("day") ||
+                (!!endpointPrefix && c.isCertain("weekday"))) &&
+              !exactNow
             )
-              return false;
-            return explicitZones(token[0])!.some(
-              (other) =>
-                zoneIdentity(choice.zone) === zoneIdentity(other.zone) &&
-                !sameCivilClock(civil, choice.zone, other.zone),
-            );
-          });
-          if (
-            cityConflict ||
-            aliasConflict ||
-            (isoInstant && offsetMinutes(choice.zone, isoInstant) !== isoOffset)
-          ) {
-            invalidEndpoint = true;
-            warnings.push(
-              "Conflicting timezones around one time. Keep one source timezone per time and try again.",
-            );
-            continue;
-          }
-          // "Now" denotes an instant, including during the repeated civil hour
-          // when a regional zone moves its clocks back.
-          const resolved = isoInstant
-            ? { instants: [isoInstant], nonexistent: false }
-            : exactNow
-              ? {
-                  instants: [Temporal.Instant.from(now).toString()],
-                  nonexistent: false,
-                }
-              : civilInstants(civil, choice.zone);
-          if (resolved.nonexistent) {
-            invalidEndpoint = true;
-            warnings.push(
-              `${civil.toString().replace("T", " ")} doesn't exist in ${choice.label} because the clocks move forward. Edit the time or timezone in your message${choice.assumption?.startsWith("Source timezone assumed:") ? ", or change Source timezone in Message interpretation" : ""}.`,
-            );
-            continue;
-          }
-          if (
-            endpoint === "end" &&
-            (c.isCertain("day") ||
-              (!!endpointPrefix && c.isCertain("weekday"))) &&
-            !exactNow
-          )
-            endDateOwners.push({
-              date: civil.toPlainDate(),
-              choice,
-              referenceUsed,
-              yearAssumed:
-                !c.isCertain("year") && usesReferenceYear(components),
-            });
-          for (let n = 0; n < resolved.instants.length; n++) {
-            const instant = resolved.instants[n];
-            const season = seasonNote(choice, instant);
-            if (endpoint !== "end") ownInstants.push(instant);
-            results.push({
-              id: `${sourceIndex}-${endpoint || "time"}-${choice.zone}-${dateOwner?.date ?? ""}-${n}`,
-              group: `${sourceIndex}-${endpoint || "time"}`,
-              original,
-              sourceIndex,
-              endpoint: priorResults.length ? "end" : endpoint,
-              ...(r.end || priorResults.length
-                ? {
-                    rangeId: `range-${priorResults.length ? prior.index : r.index}`,
-                  }
-                : {}),
-              ...(hasNumericDate(c) ||
-              (!c.isCertain("day") &&
-                (hasNumericDate(r.start) ||
-                  (r.end && hasNumericDate(r.end)) ||
-                  contextNumeric))
-                ? {
-                    numericDate: {
-                      date: civil.toPlainDate().toString(),
-                      order: numericDateOrder(
-                        hasNumericDate(c)
-                          ? c
-                          : hasNumericDate(r.start)
-                            ? r.start
-                            : r.end && hasNumericDate(r.end)
-                              ? r.end
-                              : c,
-                        contextNumeric
-                          ? contextOrder
-                          : options.dateOrder || "mdy",
-                      ),
-                    },
-                  }
-                : {}),
-              instant,
-              ...(exactNow || elapsed ? { exact: true } : {}),
-              sourceZone: choice.zone,
-              sourceLabel: choice.label,
-              interpretation:
-                resolved.instants.length > 1
-                  ? `${choice.interpretation ? choice.interpretation + " · " : ""}${n === 0 ? "First" : "Second"} occurrence (clocks move back)`
-                  : (choice.interpretation ??
-                    (dateOwner && contextOwners && contextOwners.length > 1
-                      ? `Date context: ${dateOwner?.choice.label}`
-                      : undefined)),
-              assumptions: season ? [...assumptions, season] : assumptions,
-              occurrences: 1,
-            });
+              endDateOwners.push({
+                date: civil.toPlainDate(),
+                choice,
+                referenceUsed,
+                yearAssumed:
+                  !c.isCertain("year") && usesReferenceYear(components),
+              });
+            for (let n = 0; n < resolved.instants.length; n++) {
+              const instant = resolved.instants[n];
+              const season = seasonNote(choice, instant);
+              if (endpoint !== "end") ownInstants.push(instant);
+              results.push({
+                id: `${sourceIndex}-${endpoint || "time"}-${choice.zone}-${dateOwner?.date ?? ""}-${half ?? ""}-${n}`,
+                group: `${sourceIndex}-${endpoint || "time"}`,
+                original,
+                sourceIndex,
+                endpoint: priorResults.length ? "end" : endpoint,
+                ...(r.end || priorResults.length
+                  ? {
+                      rangeId: `range-${priorResults.length ? prior.index : r.index}`,
+                    }
+                  : {}),
+                ...(hasNumericDate(c) ||
+                (!c.isCertain("day") &&
+                  (hasNumericDate(r.start) ||
+                    (r.end && hasNumericDate(r.end)) ||
+                    contextNumeric))
+                  ? {
+                      numericDate: {
+                        date: civil.toPlainDate().toString(),
+                        order: numericDateOrder(
+                          hasNumericDate(c)
+                            ? c
+                            : hasNumericDate(r.start)
+                              ? r.start
+                              : r.end && hasNumericDate(r.end)
+                                ? r.end
+                                : c,
+                          contextNumeric
+                            ? contextOrder
+                            : options.dateOrder || "mdy",
+                        ),
+                      },
+                    }
+                  : {}),
+                instant,
+                ...(exactNow || elapsed ? { exact: true } : {}),
+                sourceZone: choice.zone,
+                sourceLabel: choice.label,
+                interpretation: withReading(
+                  reading,
+                  resolved.instants.length > 1
+                    ? `${choice.interpretation ? choice.interpretation + " · " : ""}${n === 0 ? "First" : "Second"} occurrence (clocks move back)`
+                    : (choice.interpretation ??
+                        (dateOwner && contextOwners && contextOwners.length > 1
+                          ? `Date context: ${dateOwner?.choice.label}`
+                          : undefined)),
+                ),
+                assumptions: [
+                  ...assumptions.map((value) =>
+                    half !== undefined && value.startsWith("Date assumed: ")
+                      ? `Date assumed: ${civil.toPlainDate()}`
+                      : value,
+                  ),
+                  ...(season ? [season] : []),
+                ],
+                occurrences: 1,
+              });
+            }
           }
         }
       }
     }
+    if (repeat)
+      for (const result of results.slice(firstOwn)) quoted.set(result, repeat);
     if (zoneUnnamed) {
       results.length = firstOwn;
       ownInstants = [];
@@ -1915,6 +2048,18 @@ function convertWording(
       assumptions: [],
       occurrences: 1,
     });
+  }
+  // Quote the days that a repeating time was read with, where they touch.
+  for (const [result, { start, end }] of quoted) {
+    const last = result.sourceIndex + result.original.length;
+    const between = text.slice(
+      Math.min(last, end),
+      Math.max(result.sourceIndex, start),
+    );
+    if (between.length > 12 || /\n/.test(between)) continue;
+    const from = Math.min(result.sourceIndex, start);
+    result.original = text.slice(from, Math.max(last, end));
+    result.sourceIndex = from;
   }
   const merged = new Map<string, TimeResult>();
   for (const r of results.sort((a, b) => a.sourceIndex - b.sourceIndex)) {

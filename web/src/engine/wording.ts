@@ -13,6 +13,8 @@ import { DATES, NEXT_DAY } from "./wording-dates";
 import { DEADLINES, PAIRS } from "./wording-pairs";
 import { zoneNotes } from "./wording-notes";
 import type { ZoneNote } from "./wording-notes";
+import { repeatingDays } from "./wording-repeats";
+import type { Repeat } from "./wording-repeats";
 import {
   Rewriter,
   abbreviations,
@@ -305,7 +307,10 @@ const ZONES: Rule[] = [
   ],
 ];
 
-export function reword(text: string): Wording & { notes: ZoneNote[] } {
+export function reword(text: string): Wording & {
+  notes: ZoneNote[];
+  repeats: Repeat[];
+} {
   const message = new Rewriter(text);
   for (const [pattern, change] of [
     ...CHARACTERS,
@@ -320,10 +325,12 @@ export function reword(text: string): Wording & { notes: ZoneNote[] } {
     message.replace(pattern, change);
   message.mark(NEXT_DAY);
   const notes = zoneNotes(message, phraseZone);
+  const repeats = repeatingDays(message);
   return {
     text: message.text,
     nextDays: message.nextDays,
     notes,
+    repeats,
     written: (start, end) => message.written(start, end),
   };
 }

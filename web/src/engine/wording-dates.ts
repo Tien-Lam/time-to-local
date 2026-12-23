@@ -51,7 +51,10 @@ export const DATES: Rule[] = [
     ({ groups }) => `20${groups!.year}`,
   ],
   // "Fridays | 9:00 PM", "Saturday @ 8pm", "Saturdays at 8pm".
-  [/(?<keep>\b(?:mon|tues|wednes|thurs|fri|satur|sun)day)s\b/gi, () => ""],
+  [
+    /\b(?<!every[ \t]|each[ \t])(?<day>(?:mon|tues|wednes|thurs|fri|satur|sun)day)s\b/gi,
+    ({ groups }) => `every ${groups!.day}`,
+  ],
   [rule(`(?<keep>\\b${weekday})${gap}\\|${gap}(?=\\d)`), () => " "],
   [rule(`(?<keep>\\b${weekday}${gap})@(?=${gap}\\d)`), () => "at"],
   // "[Sat][6-10pm][EST]".

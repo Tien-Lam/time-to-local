@@ -17,7 +17,7 @@ export type Edits = Readonly<Record<string, Edit>>;
 
 // These describe how a date was found, so they end when another is chosen.
 const DATE_PROVENANCE =
-  /^(?:Date assumed|Year assumed|Reference date used|Date from message context|Date context timezone): |^(?:Date moved to|Next day after) /;
+  /^(?:Date assumed|Year assumed|Reference date used|Date from message context|Date context timezone): |^(?:Date moved to|Next day after|Repeats|Listed after|Time assumed:) | on this date, an hour /;
 
 // These describe how a timezone was found, so they end the same way.
 const ZONE_PROVENANCE =

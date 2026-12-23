@@ -929,19 +929,28 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
         !start.isCertain("day") &&
         !end?.isCertain("day");
       let previous:
-        | { end: number; date: TemporalTypes.PlainDate; last: boolean }
+        | {
+            end: number;
+            date: TemporalTypes.PlainDate;
+            last: boolean;
+            row: boolean;
+          }
         | undefined;
       results.forEach((result, i) => {
         const { index, text, start, end } = result;
         const after = index + text.length;
         if (!bare(result)) return;
         const own = dateOf(start);
+        // A row of a schedule: "Friday: 3pm, 5pm / Monday: 3pm".
+        const row = /(?:^|\n)[^\p{L}\d\n]*$/u.test(
+          context.text.slice(Math.max(0, index - 10), index),
+        );
         const named = text
           .match(/\b(?:this|next|coming|last|past|previous)\b/i)?.[0]
           .toLowerCase();
         const last = /^(?:last|past|previous)$/.test(named ?? "");
         if (named) {
-          previous = { end: after, date: own, last };
+          previous = { end: after, date: own, last, row };
           return;
         }
         const coming = own.until(today).days > 0 ? 7 : 0;
@@ -971,7 +980,9 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
           place = { nearest: true };
         else if (previous && !/[.!?]\s|\n[ \t]*\n/.test(gap!)) {
           const apart = (own.dayOfWeek - previous.date.dayOfWeek + 7) % 7;
-          const listed = /^[ \t]*(?:[,&/]|and\b|or\b|\n)[ \t]*$/i.test(gap!);
+          const listed =
+            (row && previous.row) ||
+            /^[ \t]*(?:[,&/]|and\b|or\b|\n)[ \t]*$/i.test(gap!);
           // After "last Friday", a Sunday is the nearest one.
           if (previous.last) place = { nearest: true };
           // Two names for one moment may run backwards over midnight.
@@ -992,6 +1003,7 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
           end: after,
           date: dateOf(start),
           last: !!previous?.last && !!place,
+          row,
         };
       });
       return results;

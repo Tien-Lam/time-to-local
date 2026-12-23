@@ -33,6 +33,25 @@ function minutesOf(clock: string): number {
   );
 }
 
+const bareHour = (hour: string): string | undefined =>
+  +hour > 23
+    ? undefined
+    : +hour && +hour < 13
+      ? `${+hour}:00:00`
+      : `${hour.padStart(2, "0")}:00`;
+/** "18-20" says which half of the day "8-11" leaves open. */
+const bareRange = (clocks: string[]) =>
+  (clocks.every((clock) => clock.length > 5)
+    ? clocks
+    : clocks.map((clock) => clock.replace(/^(\d):/, "0$1:").slice(0, 5))
+  ).join(" - ");
+/** Whether two numbers are days of a month or a score. */
+const notHours = (match: RegExpMatchArray) =>
+  rule(
+    `\\b(?:${month}|won|lost|beat|score|final|week|room|section|page)[ \\t]{0,3}$`,
+    "i",
+  ).test(match.input!.slice(Math.max(0, match.index! - 14), match.index));
+
 /** Characters that look like, or hide inside, the ones the parser reads. */
 export const CHARACTERS: Rule[] = [
   [/[\u200B-\u200F\u2060\uFEFF]/g, () => ""],
@@ -227,6 +246,31 @@ export const CLOCKS: Rule[] = [
       if (moved < 0 || moved >= 1440) return;
       return `${String(Math.floor(moved / 60)).padStart(2, "0")}:${String(moved % 60).padStart(2, "0")}`;
     },
+  ],
+  // "8-11 EST", "at 8 EST", "18-20 CET". The seconds mark an hour that says
+  // neither am nor pm, so that both are shown. "April 8-11 EST" is a date.
+  [
+    rule(
+      `(?<![\\w:.,/$€£+-])(?:(?<keep>(?:[Ff]rom|[Bb]etween)[ \\t])?(?<from>\\d{1,2})[ \\t]?(?:-|–|to|until|till|and)[ \\t]?(?<to>\\d{1,2}))${zoneNext}`,
+      "g",
+    ),
+    (match) => {
+      const { keep, from, to } = match.groups!;
+      const between = /between/i.test(keep ?? "");
+      if (/\band\b/.test(match[0]) !== between) return;
+      if (notHours(match)) return;
+      const clocks = [from, to].map(bareHour);
+      return clocks.includes(undefined)
+        ? undefined
+        : bareRange(clocks as string[]);
+    },
+  ],
+  [
+    rule(
+      `(?<keep>\\b(?:[Aa]t|[Ff]rom|[Bb]y|[Uu]ntil|[Bb]efore|[Aa]fter|[Aa]round)[ \\t])(?<hour>\\d{1,2})${zoneNext}`,
+      "g",
+    ),
+    ({ groups }) => bareHour(groups!.hour),
   ],
 ];
 
