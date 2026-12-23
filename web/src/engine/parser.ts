@@ -64,17 +64,17 @@ function dayBelongsElsewhere(
   preference: "mdy" | "dmy",
 ): boolean {
   // Only a bare month and day; a stated range end or year settles the reading.
-  const bare = match[0].match(/^[a-z]+(\W*)(\d{1,2})\s*$/i);
+  const bare = match[0].match(/^[a-z]+(\W*)(\d{1,2})(st|nd|rd|th)?\s*$/i);
   if (!bare) return false;
-  const [, separator, digits] = bare;
+  const [, separator, digits, ordinal] = bare;
+  // Chrono's day-first configuration only ever gave up plain two-digit days.
+  const yearLike = preference === "dmy" && digits.length === 2 && !ordinal;
   const end = match.index! + match[0].trimEnd().length;
   const separated = /[,\n]/.test(separator);
-  if (monthAfter.test(text.slice(end, end + 12)))
-    return separated || (preference === "dmy" && digits.length === 2);
+  if (monthAfter.test(text.slice(end, end + 12))) return separated || yearLike;
   // Day-first "9 March 26 Marketing": Chrono declines 26 as a year before "Mar".
   return (
-    preference === "dmy" &&
-    digits.length === 2 &&
+    yearLike &&
     !separated &&
     dayBefore.test(text.slice(Math.max(0, match.index! - 12), match.index))
   );
@@ -86,12 +86,6 @@ const isYearlessLeapDay = (c: ParsedComponents) =>
   c.isCertain("day") &&
   c.get("month") === 2 &&
   c.get("day") === 29;
-const isRealDate = (c: ParsedComponents) =>
-  c.get("day")! <=
-  Temporal.PlainYearMonth.from({
-    year: c.get("year")!,
-    month: c.get("month")!,
-  }).daysInMonth;
 // When neither endpoint of a range states a year, 29 February decides it.
 function followLeapDay(from: ParsingResult, to: ParsingResult) {
   for (const [leap, other, before] of [
@@ -110,6 +104,26 @@ function followLeapDay(from: ParsingResult, to: ParsingResult) {
     if (before) other.imply("year", monthDay > 229 ? year - 1 : year);
     else other.imply("year", monthDay < 229 ? year + 1 : year);
   }
+}
+// Chrono reads the day after an overnight range's start through the device's
+// timezone, so the end can land a day early or late. Recompute it from the
+// written calendar date, keeping which parts Chrono marked certain or implied.
+function rollOvernightEnd(
+  start: ParsingResult["start"],
+  end: ParsingResult["start"],
+) {
+  const setDate = (date: TemporalTypes.PlainDate) => {
+    for (const part of dateParts)
+      if (end.isCertain(part)) end.assign(part, date[part]);
+      else end.imply(part, date[part]);
+  };
+  const date = Temporal.PlainDate.from({
+    year: start.get("year")!,
+    month: start.get("month")!,
+    day: start.get("day")!,
+  });
+  setDate(date);
+  if (end.date() < start.date()) setDate(date.add({ days: 1 }));
 }
 function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
   // Chrono's day-first configuration declines "December 31", leaving its
@@ -173,6 +187,11 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
       to: ParsingResult,
       context: ParsingContext,
     ) => boolean;
+    mergeResults: (
+      between: string,
+      from: ParsingResult,
+      to: ParsingResult,
+    ) => ParsingResult;
   };
   const dateTime = parser.refiners.filter((refiner) => {
     const candidate = refiner as unknown as Partial<DateTimeMerger>;
@@ -183,7 +202,10 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
       !candidate.patternBetween().test(" to ")
     );
   }) as unknown as DateTimeMerger[];
-  if (dateTime.length !== 2 || dateTime.some((r) => !r.shouldMergeResults))
+  if (
+    dateTime.length !== 2 ||
+    dateTime.some((r) => !r.shouldMergeResults || !r.mergeResults)
+  )
     throw new Error(
       "Chrono date/time boundary adapter requires review after dependency upgrade",
     );
@@ -193,6 +215,15 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
     const adapter = Object.create(refiner) as DateTimeMerger;
     parser.refiners[parser.refiners.indexOf(refiner)] = adapter;
     const shouldMerge = refiner.shouldMergeResults.bind(refiner);
+    const mergeDateTime = refiner.mergeResults.bind(refiner);
+    adapter.mergeResults = (between, from, to) => {
+      const result = mergeDateTime(between, from, to);
+      const date = from.start.isOnlyDate() ? from : to;
+      // Leave impossible dates such as 0/5 for Chrono's later validity filter.
+      if (result.end && !date.end && result.start.isValidDate())
+        rollOvernightEnd(result.start, result.end);
+      return result;
+    };
     const forwardDates = new WeakMap<ParsingContext, Set<ParsingResult>>();
     adapter.shouldMergeResults = (between, from, to, context) => {
       if (!shouldMerge(between, from, to, context)) return false;
@@ -372,13 +403,15 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
     // Either merge can copy a day or year that does not exist beside what the
     // other endpoint states, such as 31 April in "April to May 31".
     const impossible = [result.start, result.end].filter(
-      (endpoint) => endpoint && !isRealDate(endpoint),
+      (endpoint) => endpoint && !endpoint.isValidDate(),
     ) as (typeof result.start)[];
     for (const endpoint of impossible)
       if (!endpoint.isCertain("day")) endpoint.imply("day", 1);
     // Keep only the other endpoint, as when Chrono drops an impossible date.
     if (impossible.some((endpoint) => endpoint.isCertain("day")))
-      return isYearlessLeapDay(from.start) ? to : from;
+      return isYearlessLeapDay(from.start) || !from.start.isValidDate()
+        ? to
+        : from;
     return result;
   };
   // Bounded extensions cover audited shorthand without treating room numbers
