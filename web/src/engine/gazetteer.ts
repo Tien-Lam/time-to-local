@@ -376,6 +376,9 @@ export const COUNTRY_ZONES: Record<string, string[]> = {
     "Asia/Vladivostok",
     "Asia/Magadan",
   ],
+  albania: ["Europe/Tirane"],
+  malta: ["Europe/Malta"],
+  "puerto rico": ["America/Puerto_Rico"],
   georgia: ["Asia/Tbilisi"],
   armenia: ["Asia/Yerevan"],
   azerbaijan: ["Asia/Baku"],
@@ -504,7 +507,7 @@ export const COUNTRY_CODES: Record<string, string> = Object.fromEntries(
     "PK pakistan|BD bangladesh|NP nepal|LK sri lanka|MM myanmar|TH thailand|VN vietnam|KH cambodia|LA laos|" +
     "MY malaysia|SG singapore|PH philippines|ID indonesia|CN china|TW taiwan|JP japan|KR south korea|" +
     "AU australia|NZ new zealand|CA canada|US usa|MX mexico|BR brazil|AR argentina|CO colombia|PE peru|CL chile|" +
-    "GE georgia"
+    "GE georgia|AL albania|MT malta|PR puerto rico"
   )
     .split("|")
     .map((entry) => [entry.slice(0, 2), entry.slice(3)]),
@@ -537,15 +540,18 @@ export const NAMESAKES: Record<string, string> = {
   "lima, oh": EASTERN,
   "london, ky": EASTERN,
   "london, on": "America/Toronto",
+  "cairo, il": CENTRAL,
+  "glasgow, mt": MOUNTAIN,
+  "manchester, ct": EASTERN,
   "manchester, nh": EASTERN,
   "medina, oh": EASTERN,
   "melbourne, fl": EASTERN,
-  "miami, ok": CENTRAL,
   "moscow, id": PACIFIC,
   "naples, fl": EASTERN,
   "odessa, tx": CENTRAL,
   "oxford, ms": CENTRAL,
   "oxford, oh": EASTERN,
+  "panama city, fl": CENTRAL,
   "paris, tx": CENTRAL,
   "portland, me": EASTERN,
   "rome, ga": EASTERN,
@@ -556,4 +562,31 @@ export const NAMESAKES: Record<string, string> = {
   "venice, fl": EASTERN,
   "vienna, va": EASTERN,
   "warsaw, in": EASTERN,
+  "washington, dc": EASTERN,
 };
+
+/**
+ * Towns in states whose code is also a country's or another state's. A town
+ * that is not listed gives nothing there: "Eilat, IL" is in Israel, and
+ * "Fremantle, WA" in Western Australia.
+ */
+for (const [code, zone, towns] of [
+  ["al", CENTRAL, "birmingham|huntsville|mobile|montgomery"],
+  ["ar", CENTRAL, "bentonville|fayetteville|little rock"],
+  [
+    "ca",
+    PACIFIC,
+    "anaheim|berkeley|burbank|cupertino|fresno|irvine|long beach|menlo park|mountain view|pasadena|" +
+      "redwood city|san jose|san mateo|santa barbara|santa clara|santa cruz|santa monica|sunnyvale",
+  ],
+  ["co", MOUNTAIN, "aspen|aurora|boulder|fort collins"],
+  ["de", EASTERN, "dover|wilmington"],
+  ["il", CENTRAL, "champaign|evanston|naperville|peoria|rosemont|springfield"],
+  ["in", EASTERN, "bloomington|fort wayne|south bend"],
+  ["la", CENTRAL, "baton rouge|lafayette|shreveport"],
+  ["ma", EASTERN, "cambridge|somerville|springfield|worcester"],
+  ["mt", MOUNTAIN, "billings|bozeman|missoula"],
+  ["pa", EASTERN, "allentown|harrisburg|scranton"],
+  ["wa", PACIFIC, "bellevue|kirkland|olympia|redmond"],
+])
+  for (const town of towns.split("|")) NAMESAKES[`${town}, ${code}`] = zone;

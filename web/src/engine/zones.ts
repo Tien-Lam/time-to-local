@@ -274,9 +274,29 @@ export function placeInRegion(
       own.find((zone) => zones.includes(zone)) ??
       own.find((zone) => zones.some((other) => agree(zone, other)))
     );
-  // "Mannheim, DE" is hardly in Delaware, and Georgia is a state or a country.
-  if (region === "DE" || (meanings.length > 1 && region.length > 2)) return;
-  return meanings[0].zones.length === 1 ? meanings[0].zones[0] : undefined;
+  // "Eilat, IL" and "Batumi, Georgia" may each be in two countries.
+  return meanings.length === 1 && zones.length === 1 ? zones[0] : undefined;
+}
+/** The US state that a known city is written with but does not lie in. */
+export function contradictingState(
+  city: string,
+  region: string,
+): string | undefined {
+  const meanings =
+    regionMeanings.get(region) ?? regionMeanings.get(region.toLowerCase());
+  const state = STATES.find(
+    ([, code]) => code.toLowerCase() === meanings?.[0].key,
+  );
+  // "in London, New York" and "in London, NY" may be lists, and "in Chicago,
+  // CT" names its timezone.
+  if (meanings?.length !== 1 || !state || /^(?:NY|WA)$/.test(state[1])) return;
+  const own = cityZones(city, true);
+  if (
+    !own.length ||
+    (REGIONAL[region] && own.some((zone) => agree(zone, REGIONAL[region])))
+  )
+    return;
+  return placeInRegion(city, region) ? undefined : state[0];
 }
 export function resolveCity(query: string): {
   zones: string[];
@@ -311,7 +331,11 @@ export function resolveZone(
   const country = COUNTRIES[value.trim().toLowerCase()];
   if (country) return country;
   const [, city, region] = value.match(/^\s*([^,]+),\s*([^,]+?)\s*$/) ?? [];
-  if (city) return placeInRegion(city, region);
+  if (city) {
+    // "denver, co" and "Washington, D.C."
+    const code = region.replaceAll(".", "").toUpperCase();
+    return placeInRegion(city, code.length <= 3 ? code : region);
+  }
   const { zones } = resolveCity(value);
   return zones.length === 1 ? zones[0] : undefined;
 }

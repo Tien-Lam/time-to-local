@@ -120,6 +120,9 @@ test("the timezone field reads what a message can say", () => {
     ["Portland, ME", "America/New_York"],
     ["Berlin, DE", "Europe/Berlin"],
     ["Paris, TX", "America/Chicago"],
+    ["denver, co", "America/Denver"],
+    ["Washington, D.C.", "America/New_York"],
+    ["Eilat, IL", undefined],
     ["Georgia", undefined],
     ["London, Germany", undefined],
   ] as const)

@@ -556,11 +556,11 @@ test("hovering timezone suggestions preserves typed values while explicit select
     await input.fill("Asia/Toky");
     await input.press("ArrowDown");
     await input.press("End");
-    await expect(
-      suggestions.getByRole("option", { name: "Hiroshima", exact: true }),
-    ).toHaveAttribute("data-focused", "true");
+    const last = suggestions.getByRole("option").last();
+    await expect(last).toHaveAttribute("data-focused", "true");
+    const chosen = (await last.getAttribute("data-value"))!;
     await input.press("Tab");
-    await expect(input).toHaveValue("Hiroshima");
+    await expect(input).toHaveValue(chosen);
     await expect(page.getByRole("listbox")).toHaveCount(0);
     // A real pointer interaction brings the field into view before typing.
     // Focusing an offscreen input with fill() can scroll its ancestor after

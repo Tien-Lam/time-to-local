@@ -6,13 +6,21 @@ import {
   writtenDate,
 } from "./wording-patterns";
 import type { Rule } from "./wording-patterns";
-import { cityZones, placeInRegion, regionNames } from "./zones";
+import {
+  cityZones,
+  contradictingState,
+  placeInRegion,
+  regionNames,
+} from "./zones";
 
 const region = alternatives([...regionNames]);
 const words = "\\p{L}[\\p{L}.’'-]*(?:[ \\t]\\p{L}[\\p{L}.’'-]*){0,3}?";
 const clockAndDate = `${clockEnd}(?:${gap},?${gap}(?:on[ \\t])?${writtenDate})?`;
 
 const hasDate = rule(`${writtenDate}|\\b\\d{1,2}/\\d{1,2}/\\d{2,4}\\b`, "i");
+
+/** Codes of states that are also words or initials in a message. */
+const WORD_CODES = /^(?:HI|ID|IN|LA|MA|ME|OK|ON|OR|PA)$/;
 
 /** Places written with punctuation that the parser would take for an ending. */
 export const PLACE_NAMES: Rule[] = [
@@ -31,17 +39,36 @@ export const PLACE_NAMES: Rule[] = [
       `(?<keep>${clockAndDate})${gap}(?<in>(?:in|at)[ \\t])?(?<city>${words}),[ \\t]?(?<region>${region})(?![\\p{L}\\d])(?:[ \\t]\\d{5}(?!\\d))?(?![ \\t:]{1,3}\\d{1,2}(?:[:.]\\d\\d|[ \\t]?[ap]\\.?m))(?<list>,?[ \\t](?:and|or|&)[ \\t])?`,
       "giu",
     ),
-    ({ groups }) => {
+    ({ groups, input, index, 0: whole }) => {
       const { city, region: written, in: placed, list } = groups!;
-      // "London, New York and Tokyo" is a list, and "OR" there may be a word.
-      if (list || !/^\p{Lu}/u.test(written)) return;
+      // "London, New York and Tokyo" is a list.
+      if (list && (/^washington$/i.test(written) || cityZones(written).length))
+        return;
+      // "IN LONDON, ON FRIDAY", "in London, OK?", "in Slack, HI all".
+      if (
+        WORD_CODES.test(written) &&
+        (!/^(?:in|at)/.test(placed ?? "") ||
+          !/^(?:[ \t]*(?:$|[\n.,;)])|[ \t]+(?:on|and|&)[ \t])/.test(
+            input!.slice(index! + whole.length - (list?.length ?? 0)),
+          ))
+      )
+        return;
+      if (!/^\p{Lu}/u.test(written)) return;
       if (written.length <= 3 && written !== written.toUpperCase()) return;
       const known = cityZones(city, !!placed).length > 0;
       if (!known && (!placed || !/^\p{Lu}/u.test(city))) return;
       // "3PM IN PERSON, OK": capitals make any word look like a code.
-      if (!known && city === city.toUpperCase()) return;
+      if (
+        !known &&
+        (city === city.toUpperCase() || /^(?:OK|HI)$/.test(written))
+      )
+        return;
       const zone = placeInRegion(city, written);
-      return zone && ` ${zone}`;
+      if (zone) return ` ${zone}${list ?? ""}`;
+      // Say so for a town like "Melbourne, KY", rather than use its namesake.
+      const state =
+        known && !WORD_CODES.test(written) && contradictingState(city, written);
+      return state ? ` in ${city} ${state}${list ?? ""}` : undefined;
     },
   ],
   // "In London, 6am on 2 Jan" is "London: 6am on 2 Jan".
