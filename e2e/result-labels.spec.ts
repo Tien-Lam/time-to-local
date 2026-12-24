@@ -137,6 +137,24 @@ for (const sample of cases) {
   });
 }
 
+test("a source abbreviation names places and an unbroken offset on a phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page
+    .getByLabel("Message with a date or time")
+    .fill("January 9, 2026 3pm PST");
+  await expect(page.locator(".result-context")).toHaveText(
+    "From PST · Los Angeles, Seattle, San Francisco · UTC-08:00",
+  );
+  expect(
+    await page
+      .locator(".source-offset")
+      .evaluate((offset) => offset.getClientRects().length),
+  ).toBe(1);
+});
+
 for (const width of [280, 320])
   test(`range associations and long precision remain readable at ${width}px in both themes`, async ({
     page,

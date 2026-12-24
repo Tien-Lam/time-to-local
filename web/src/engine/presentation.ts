@@ -1,5 +1,6 @@
 import { temporal as Temporal } from "./temporal";
 import { formatResult, copyText } from "./time";
+import { sourcePlaces } from "./places";
 import { zoneName } from "./zones";
 import type { ConversionOptions, TimeResult } from "./types";
 
@@ -96,12 +97,24 @@ export function humanDate(
   );
 }
 
+/** What the source label leaves out: its meaning, places and UTC offset. */
+export function sourceDetails(result: TimeResult): string[] {
+  const { sourceLabel, sourceZone, interpretation, instant } = result;
+  if (!instant) return [];
+  const { offset } =
+    Temporal.Instant.from(instant).toZonedDateTimeISO(sourceZone);
+  const places = sourcePlaces(sourceLabel, sourceZone, instant);
+  return [
+    ...(interpretation && !sourceLabel.includes(interpretation)
+      ? [interpretation]
+      : []),
+    ...(places.length ? [places.join(", ")] : []),
+    ...(/^UTC(?:$|[+-])/.test(sourceLabel) ? [] : [`UTC${offset}`]),
+  ];
+}
+
 export function sourceDescription(result: TimeResult): string {
-  if (!result.interpretation || !result.instant) return result.sourceLabel;
-  const offset = Temporal.Instant.from(result.instant).toZonedDateTimeISO(
-    result.sourceZone,
-  ).offset;
-  return `${result.sourceLabel}${result.sourceLabel.includes(result.interpretation) ? "" : ` · ${result.interpretation}`} · UTC${offset}`;
+  return [result.sourceLabel, ...sourceDetails(result)].join(" · ");
 }
 
 function contextZone(result: TimeResult): string | undefined {

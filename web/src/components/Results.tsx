@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { Fragment, useRef } from "react";
 import { ActionButton } from "./ui/ActionButton";
 import { ControlIcon } from "./ui/ControlIcon";
 import { DetectedTime, describeReading } from "./DetectedTime";
@@ -10,6 +10,7 @@ import {
   rangePair,
   referenceSummary,
   sourceDescription,
+  sourceDetails,
 } from "../engine/presentation";
 import type { ResultGroup } from "../engine/presentation";
 import type { Edit, Edits } from "../engine/edits";
@@ -137,15 +138,18 @@ export function ResultCard({
             <div className="result-context">
               <p>
                 From <span className="source-label">{result.sourceLabel}</span>
-                {result.interpretation && result.instant && (
-                  <span className="occurrence-label">
-                    {" "}
-                    ·{" "}
-                    {sourceDescription(result).slice(
-                      result.sourceLabel.length + 3,
-                    )}
-                  </span>
-                )}
+                {sourceDetails(result).map((detail) => (
+                  <Fragment key={detail}>
+                    {" · "}
+                    <span
+                      className={
+                        detail.startsWith("UTC") ? "source-offset" : undefined
+                      }
+                    >
+                      {detail}
+                    </span>
+                  </Fragment>
+                ))}
               </p>
             </div>
           );
