@@ -424,6 +424,8 @@ function choicesFor(
       .trim()
       .split(/\s+/);
     for (let length = Math.min(words.length, 4); length > 0; length--) {
+      // "3pm Liverpool v Arsenal" names a team.
+      if (/^(?:vs?|versus)$/i.test(words[length] ?? "")) break;
       const zones = cityZones(words.slice(0, length).join(" "));
       if (zones.length)
         return zones.map((zone) => ({ zone, label: zoneName(zone) }));

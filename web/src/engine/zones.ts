@@ -5,7 +5,17 @@ import {
   SINGLE,
   US_REGIONS,
 } from "./abbreviations";
-import { EVERYDAY_NAMES, FORMER_ZONES, PLACES } from "./gazetteer";
+import {
+  AUSTRALIAN_STATES,
+  COUNTRIES,
+  COUNTRY_CODES,
+  COUNTRY_ZONES,
+  EVERYDAY_NAMES,
+  FORMER_ZONES,
+  NAMESAKES,
+  PLACES,
+  STATES,
+} from "./gazetteer";
 import { temporal as Temporal } from "./temporal";
 
 /** "Pacific|Eastern|…", without a group. */
@@ -141,6 +151,13 @@ export const placeNames: { name: string; zone: string }[] = [
     zone: REGIONAL[token],
   })),
 ];
+/** Countries with one clock, as the picker shows them. */
+export const countryNames = Object.entries(COUNTRIES).map(([name, zone]) => ({
+  name: /^(?:uk|uae)$/.test(name)
+    ? name.toUpperCase()
+    : name.replace(/\b\p{L}/gu, (letter) => letter.toUpperCase()),
+  zone,
+}));
 for (const { name, zone } of placeNames)
   cities.set(normalizeName(name), new Set([zone]));
 
@@ -213,6 +230,54 @@ export const cityZones = (name: string, placed = false): string[] =>
   !placed && EVERYDAY_NAMES.test(name.trim())
     ? []
     : [...(cities.get(normalizeName(name)) ?? [])];
+/** What a state, country or its code can mean, states of the US first. */
+const regionMeanings = new Map<string, { key: string; zones: string[] }[]>();
+const addRegion = (written: string, key: string, zones: string[]) =>
+  regionMeanings.set(written, [
+    ...(regionMeanings.get(written) ?? []),
+    { key, zones },
+  ]);
+for (const [name, code, ...zones] of [...STATES, ...AUSTRALIAN_STATES]) {
+  addRegion(name.toLowerCase(), code.toLowerCase(), zones);
+  addRegion(code, code.toLowerCase(), zones);
+}
+for (const [name, zones] of Object.entries(COUNTRY_ZONES))
+  addRegion(name, name, zones);
+for (const [code, name] of Object.entries(COUNTRY_CODES))
+  addRegion(code, name, COUNTRY_ZONES[name]);
+export const regionNames = [...regionMeanings.keys()];
+
+/**
+ * The zone of "Denver, CO", "Cambridge, UK" or "Portland, ME". A city that is
+ * known stays where it is unless the region holds a listed namesake. A region
+ * that disagrees with it otherwise gives nothing, as does one with two clocks.
+ */
+export function placeInRegion(
+  city: string,
+  region: string,
+): string | undefined {
+  const meanings =
+    regionMeanings.get(region) ??
+    (/^\p{Lu}/u.test(region) || region === region.toLowerCase()
+      ? regionMeanings.get(region.toLowerCase())
+      : undefined);
+  if (!meanings) return;
+  const name = normalizeName(city);
+  const namesake = meanings.find(({ key }) =>
+    Object.hasOwn(NAMESAKES, `${name}, ${key}`),
+  );
+  if (namesake) return NAMESAKES[`${name}, ${namesake.key}`];
+  const own = cityZones(city, true);
+  const zones = meanings.flatMap((meaning) => meaning.zones);
+  if (own.length)
+    return (
+      own.find((zone) => zones.includes(zone)) ??
+      own.find((zone) => zones.some((other) => agree(zone, other)))
+    );
+  // "Mannheim, DE" is hardly in Delaware, and Georgia is a state or a country.
+  if (region === "DE" || (meanings.length > 1 && region.length > 2)) return;
+  return meanings[0].zones.length === 1 ? meanings[0].zones[0] : undefined;
+}
 export function resolveCity(query: string): {
   zones: string[];
   corrected?: string;
@@ -243,6 +308,10 @@ export function resolveZone(
       : undefined;
   }
   if (validZone(value.trim())) return value.trim();
+  const country = COUNTRIES[value.trim().toLowerCase()];
+  if (country) return country;
+  const [, city, region] = value.match(/^\s*([^,]+),\s*([^,]+?)\s*$/) ?? [];
+  if (city) return placeInRegion(city, region);
   const { zones } = resolveCity(value);
   return zones.length === 1 ? zones[0] : undefined;
 }

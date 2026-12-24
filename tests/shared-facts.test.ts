@@ -111,3 +111,17 @@ test("a browser's former timezone names show the present place", () => {
   expect(zoneName("Europe/Kiev")).toBe("Kyiv");
   expect(zoneIds.filter((zone) => zone in FORMER_ZONES)).toEqual([]);
 });
+
+test("the timezone field reads what a message can say", () => {
+  for (const [text, zone] of [
+    ["Vietnam", "Asia/Ho_Chi_Minh"],
+    ["uk", "Europe/London"],
+    ["Denver, CO", "America/Denver"],
+    ["Portland, ME", "America/New_York"],
+    ["Berlin, DE", "Europe/Berlin"],
+    ["Paris, TX", "America/Chicago"],
+    ["Georgia", undefined],
+    ["London, Germany", undefined],
+  ] as const)
+    expect([text, resolveZone(text, "")]).toEqual([text, zone]);
+});

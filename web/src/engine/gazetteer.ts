@@ -233,7 +233,7 @@ export const PLACES: [zone: string, shown: string, ...others: string[]][] = [
  * place, but "6pm Nice to meet you" and "Charlotte: 3pm" are not.
  */
 export const EVERYDAY_NAMES =
-  /^(?:buffalo|cali|casey|center|charlotte|christmas|cork|davis|easter|florence|knox|madison|midway|nice|orlando|reunion|savannah|troll|wake)$/i;
+  /^(?:bristol|buffalo|cali|casey|center|charlotte|christmas|cork|davis|easter|florence|knox|kobe|madison|medina|midway|nice|orlando|reunion|savannah|troll|wake)$/i;
 
 /** Browsers may list a zone under its former name; it is shown once. */
 export const FORMER_ZONES: Record<string, string> = {
@@ -344,14 +344,74 @@ export const COUNTRY_ZONES: Record<string, string[]> = {
   brazil: ["America/Sao_Paulo", "America/Manaus", "America/Rio_Branco"],
   argentina: ["America/Argentina/Buenos_Aires"],
   colombia: ["America/Bogota"],
+  peru: ["America/Lima"],
+  ecuador: ["America/Guayaquil", "Pacific/Galapagos"],
+  chile: ["America/Santiago", "America/Punta_Arenas", "Pacific/Easter"],
+  venezuela: ["America/Caracas"],
+  paraguay: ["America/Asuncion"],
+  uruguay: ["America/Montevideo"],
+  bolivia: ["America/La_Paz"],
+  panama: ["America/Panama"],
+  "costa rica": ["America/Costa_Rica"],
+  guatemala: ["America/Guatemala"],
+  "el salvador": ["America/El_Salvador"],
+  honduras: ["America/Tegucigalpa"],
+  nicaragua: ["America/Managua"],
+  cuba: ["America/Havana"],
+  jamaica: ["America/Jamaica"],
+  "dominican republic": ["America/Santo_Domingo"],
+  iceland: ["Atlantic/Reykjavik"],
+  luxembourg: ["Europe/Luxembourg"],
+  slovakia: ["Europe/Bratislava"],
+  slovenia: ["Europe/Ljubljana"],
+  russia: [
+    "Europe/Moscow",
+    "Europe/Kaliningrad",
+    "Asia/Yekaterinburg",
+    "Asia/Omsk",
+    "Asia/Novosibirsk",
+    "Asia/Krasnoyarsk",
+    "Asia/Irkutsk",
+    "Asia/Yakutsk",
+    "Asia/Vladivostok",
+    "Asia/Magadan",
+  ],
+  georgia: ["Asia/Tbilisi"],
+  armenia: ["Asia/Yerevan"],
+  azerbaijan: ["Asia/Baku"],
+  kazakhstan: ["Asia/Almaty"],
+  uzbekistan: ["Asia/Tashkent"],
+  lebanon: ["Asia/Beirut"],
+  jordan: ["Asia/Amman"],
+  iraq: ["Asia/Baghdad"],
+  iran: ["Asia/Tehran"],
+  oman: ["Asia/Muscat"],
+  qatar: ["Asia/Qatar"],
+  kuwait: ["Asia/Kuwait"],
+  bahrain: ["Asia/Bahrain"],
+  singapore: ["Asia/Singapore"],
+  algeria: ["Africa/Algiers"],
+  tunisia: ["Africa/Tunis"],
+  libya: ["Africa/Tripoli"],
+  senegal: ["Africa/Dakar"],
+  uganda: ["Africa/Kampala"],
+  tanzania: ["Africa/Dar_es_Salaam"],
+  zambia: ["Africa/Lusaka"],
+  zimbabwe: ["Africa/Harare"],
+  mozambique: ["Africa/Maputo"],
+  angola: ["Africa/Luanda"],
 };
 for (const name of ["us", "u.s.", "u.s.a.", "united states"])
   COUNTRY_ZONES[name] = COUNTRY_ZONES.usa;
 
+/** Countries named like a US state, a town or a person: only after a city. */
+const SHARED_COUNTRY_NAMES = /^(?:cuba|georgia|jordan|lebanon|peru)$/;
 /** Countries that keep one clock, so naming the country names the zone. */
 export const COUNTRIES: Record<string, string> = Object.fromEntries(
   Object.entries(COUNTRY_ZONES)
-    .filter(([, zones]) => zones.length === 1)
+    .filter(
+      ([name, zones]) => zones.length === 1 && !SHARED_COUNTRY_NAMES.test(name),
+    )
     .map(([name, [zone]]) => [name, zone]),
 );
 
@@ -420,3 +480,80 @@ export const STATES: [name: string, code: string, ...zones: string[]][] = [
   ["Quebec", "QC", "America/Toronto"],
   ["Saskatchewan", "SK", "America/Regina"],
 ];
+
+const AUSTRALIAN_EAST = "Australia/Sydney";
+/** Australian states, whose codes also follow a city: "Perth, WA". */
+export const AUSTRALIAN_STATES: typeof STATES = [
+  ["New South Wales", "NSW", AUSTRALIAN_EAST],
+  ["Victoria", "VIC", "Australia/Melbourne"],
+  ["Queensland", "QLD", "Australia/Brisbane"],
+  ["South Australia", "SA", "Australia/Adelaide"],
+  ["Western Australia", "WA", "Australia/Perth"],
+  ["Tasmania", "TAS", "Australia/Hobart"],
+  ["Northern Territory", "NT", "Australia/Darwin"],
+];
+
+/** Country codes that calendars and itineraries write after a city. */
+export const COUNTRY_CODES: Record<string, string> = Object.fromEntries(
+  (
+    "GB uk|UK uk|IE ireland|FR france|DE germany|IT italy|ES spain|PT portugal|NL netherlands|BE belgium|" +
+    "CH switzerland|AT austria|PL poland|CZ czechia|HU hungary|RO romania|BG bulgaria|HR croatia|RS serbia|" +
+    "SK slovakia|SI slovenia|SE sweden|NO norway|DK denmark|FI finland|EE estonia|LV latvia|LT lithuania|" +
+    "UA ukraine|GR greece|TR turkey|RU russia|IS iceland|IL israel|EG egypt|MA morocco|GH ghana|NG nigeria|" +
+    "KE kenya|ET ethiopia|ZA south africa|AE uae|SA saudi arabia|QA qatar|KW kuwait|BH bahrain|IN india|" +
+    "PK pakistan|BD bangladesh|NP nepal|LK sri lanka|MM myanmar|TH thailand|VN vietnam|KH cambodia|LA laos|" +
+    "MY malaysia|SG singapore|PH philippines|ID indonesia|CN china|TW taiwan|JP japan|KR south korea|" +
+    "AU australia|NZ new zealand|CA canada|US usa|MX mexico|BR brazil|AR argentina|CO colombia|PE peru|CL chile|" +
+    "GE georgia"
+  )
+    .split("|")
+    .map((entry) => [entry.slice(0, 2), entry.slice(3)]),
+);
+
+/**
+ * Towns that share the name of a better known city, by state code or country.
+ * Any other place after a known city leaves that city as it is: "Berlin, DE"
+ * is not in Delaware, and "London, New York and Tokyo" is a list.
+ */
+export const NAMESAKES: Record<string, string> = {
+  "aberdeen, sd": CENTRAL,
+  "aberdeen, wa": PACIFIC,
+  "athens, ga": EASTERN,
+  "berlin, nh": EASTERN,
+  "bristol, ct": EASTERN,
+  "bristol, tn": EASTERN,
+  "bristol, va": EASTERN,
+  "dublin, ca": PACIFIC,
+  "dublin, oh": EASTERN,
+  "florence, al": CENTRAL,
+  "florence, sc": EASTERN,
+  "geneva, il": CENTRAL,
+  "geneva, ny": EASTERN,
+  "guadalajara, spain": "Europe/Madrid",
+  "hanover, nh": EASTERN,
+  "kingston, ny": EASTERN,
+  "kingston, on": "America/Toronto",
+  "las vegas, nm": MOUNTAIN,
+  "lima, oh": EASTERN,
+  "london, ky": EASTERN,
+  "london, on": "America/Toronto",
+  "manchester, nh": EASTERN,
+  "medina, oh": EASTERN,
+  "melbourne, fl": EASTERN,
+  "miami, ok": CENTRAL,
+  "moscow, id": PACIFIC,
+  "naples, fl": EASTERN,
+  "odessa, tx": CENTRAL,
+  "oxford, ms": CENTRAL,
+  "oxford, oh": EASTERN,
+  "paris, tx": CENTRAL,
+  "portland, me": EASTERN,
+  "rome, ga": EASTERN,
+  "san juan, argentina": "America/Argentina/San_Juan",
+  "st petersburg, fl": EASTERN,
+  "vancouver, wa": PACIFIC,
+  "venice, ca": PACIFIC,
+  "venice, fl": EASTERN,
+  "vienna, va": EASTERN,
+  "warsaw, in": EASTERN,
+};

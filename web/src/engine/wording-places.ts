@@ -1,4 +1,3 @@
-import { COUNTRY_ZONES, STATES } from "./gazetteer";
 import {
   alternatives,
   clockEnd,
@@ -7,22 +6,13 @@ import {
   writtenDate,
 } from "./wording-patterns";
 import type { Rule } from "./wording-patterns";
-import { agree, cityZones } from "./zones";
+import { cityZones, placeInRegion, regionNames } from "./zones";
 
-const regions = new Map<string, string[]>([
-  ...STATES.map(([name, , ...zones]): [string, string[]] => [
-    name.toLowerCase(),
-    zones,
-  ]),
-  ...Object.entries(COUNTRY_ZONES),
-]);
-const states = new Set(STATES.map(([name]) => name.toLowerCase()));
-const codes = new Map(
-  STATES.map(([, code, ...zones]): [string, string[]] => [code, zones]),
-);
-const region = alternatives([...regions.keys(), ...codes.keys()]);
+const region = alternatives([...regionNames]);
 const words = "\\p{L}[\\p{L}.’'-]*(?:[ \\t]\\p{L}[\\p{L}.’'-]*){0,3}?";
 const clockAndDate = `${clockEnd}(?:${gap},?${gap}(?:on[ \\t])?${writtenDate})?`;
+
+const hasDate = rule(`${writtenDate}|\\b\\d{1,2}/\\d{1,2}/\\d{2,4}\\b`, "i");
 
 /** Places written with punctuation that the parser would take for an ending. */
 export const PLACE_NAMES: Rule[] = [
@@ -35,35 +25,23 @@ export const PLACE_NAMES: Rule[] = [
     ({ groups }) => (cityZones(`St ${groups!.name}`).length ? "St" : undefined),
   ],
   [/\bWashington,?[ \t]D(?:\.[ \t]?C\.|C\b)/gi, () => "Washington DC"],
-  // "6am in Denver, CO on 2 Jan", "3pm in Cambridge, UK". The state or country
-  // settles the clock of a city that is unknown or that shares its name.
+  // "6am in Denver, CO on 2 Jan", "3pm in Cambridge, UK 5pm", "Houston, TX 77002".
   [
     rule(
-      `(?<keep>${clockAndDate})${gap}(?<in>(?:in|at)[ \\t])?(?<city>${words}),[ \\t]?(?<region>${region})(?![\\p{L}\\d])(?![ \\t:]{1,3}\\d{1,2}(?:[:.]\\d\\d|[ \\t]?[ap]\\.?m))`,
+      `(?<keep>${clockAndDate})${gap}(?<in>(?:in|at)[ \\t])?(?<city>${words}),[ \\t]?(?<region>${region})(?![\\p{L}\\d])(?:[ \\t]\\d{5}(?!\\d))?(?![ \\t:]{1,3}\\d{1,2}(?:[:.]\\d\\d|[ \\t]?[ap]\\.?m))(?<list>,?[ \\t](?:and|or|&)[ \\t])?`,
       "giu",
     ),
     ({ groups }) => {
-      const { city, region: written, in: placed } = groups!;
-      const code = codes.get(written);
-      const zones =
-        code ??
-        (/^\p{Lu}/u.test(written)
-          ? regions.get(written.toLowerCase())
-          : undefined);
-      if (!zones) return;
-      const own = cityZones(city, !!placed);
-      const known =
-        own.find((zone) => zones.includes(zone)) ??
-        own.find((zone) => zones.some((other) => agree(zone, other)));
-      const state = states.has(written.toLowerCase()) || !!code;
-      // Vancouver, WA keeps Washington's clock, not that of its namesake.
-      if (known) return ` ${zones.length === 1 && state ? zones[0] : known}`;
-      if (!placed || !/^\p{Lu}/u.test(city)) return;
-      if (!own.length) return zones.length === 1 ? ` ${zones[0]}` : undefined;
-      // "in Boston, CT" may name Central Time, and "in London, France" two places.
-      if (!state || /^[CM]T$/.test(written)) return;
-      // Another Paris: Texas has two clocks, so the city must be corrected.
-      return zones.length === 1 ? ` ${zones[0]}` : ` in ${city} ${written}`;
+      const { city, region: written, in: placed, list } = groups!;
+      // "London, New York and Tokyo" is a list, and "OR" there may be a word.
+      if (list || !/^\p{Lu}/u.test(written)) return;
+      if (written.length <= 3 && written !== written.toUpperCase()) return;
+      const known = cityZones(city, !!placed).length > 0;
+      if (!known && (!placed || !/^\p{Lu}/u.test(city))) return;
+      // "3PM IN PERSON, OK": capitals make any word look like a code.
+      if (!known && city === city.toUpperCase()) return;
+      const zone = placeInRegion(city, written);
+      return zone && ` ${zone}`;
     },
   ],
   // "In London, 6am on 2 Jan" is "London: 6am on 2 Jan".
@@ -77,14 +55,20 @@ export const PLACE_NAMES: Rule[] = [
         ? `${groups!.city}:`
         : undefined,
   ],
-  // "2 Jan 2027, 6am, London" ends with its place.
+  // "2 Jan 2027, 6am, London" ends with its place. Without a date, the name
+  // after "3pm, Austin" may be who wrote it.
   [
     rule(
       `(?<keep>${clockAndDate}),(?=[ \\t]{1,3}(?<city>${words})[ \\t]{0,3}(?:$|[\\n;)]))`,
       "gimu",
     ),
-    ({ groups }) =>
-      /^\p{Lu}/u.test(groups!.city) && cityZones(groups!.city).length === 1
+    ({ groups, input, index }) =>
+      /^\p{Lu}/u.test(groups!.city) &&
+      cityZones(groups!.city).length === 1 &&
+      hasDate.test(
+        input!.slice(input!.lastIndexOf("\n", index!) + 1, index) +
+          groups!.keep,
+      )
         ? " in"
         : undefined,
   ],
