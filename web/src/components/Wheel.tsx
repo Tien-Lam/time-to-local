@@ -384,6 +384,9 @@ export function Wheel({
         row.addEventListener("touchend", lifted);
         row.addEventListener("touchcancel", lifted);
       }}
+      // Safari can start its own drag and drop on a second press, which takes
+      // the pointer away from the wheel.
+      onDragStart={(event) => event.preventDefault()}
       onPointerDown={(event) => {
         if (event.pointerType !== "mouse" || event.button !== 0) return;
         // A wheel still on its way to a chosen row is dragged from that row:

@@ -108,59 +108,27 @@ test("scrolling, tapping and dragging a wheel choose the centred row", async ({
   await expect.poll(() => centred(page, "Hour")).toBe("17");
 });
 
-// DIAGNOSTIC, removed before merging.
-for (const shift of [0, 1])
-  test(`trail of a repeated mouse drag, shifted ${shift}`, async ({
-    page,
-  }, info) => {
-    test.skip(/emulation/.test(info.project.name), "Mouse dragging");
-    await open(page, "April 9, 2026 7pm UTC", "24");
-    const hour = wheel(page, "Hour");
-    await expect.poll(() => centred(page, "Hour")).toBe("19");
-    await hour.scrollIntoViewIfNeeded();
-    const now = (await hour.boundingBox())!;
-    const x = now.x + now.width / 2,
-      y = now.y + now.height / 2;
-    await hour.evaluate((element) => {
-      const trail: string[] = ((window as any).trail = []);
-      const row = parseFloat(getComputedStyle(element.children[0]).height);
-      const start = performance.now();
-      const log = (event: Event) =>
-        trail.push(
-          `${Math.round(performance.now() - start)} ${event.type} y=${(event as PointerEvent).clientY} b=${(event as PointerEvent).buttons} in=${element.contains(event.target as Node)} top=${(element.scrollTop / row).toFixed(2)} now=${element.getAttribute("aria-valuetext")} hero=${document.querySelector(".hero-time")?.textContent}`,
-        );
-      for (const type of [
-        "pointerdown",
-        "pointermove",
-        "pointerup",
-        "pointercancel",
-        "gotpointercapture",
-        "lostpointercapture",
-        "click",
-        "dragstart",
-        "scroll",
-      ])
-        document.addEventListener(type, log, true);
-    });
-    for (const expected of ["17:00", "15:00"]) {
-      await page.mouse.move(x, y);
-      await page.mouse.down();
-      await page.mouse.move(x, y + 72, { steps: 4 });
-      if (shift)
-        await hour.evaluate((element) => {
-          element.scrollTop += 36;
-        });
-      await page.mouse.up();
-      await page.waitForTimeout(1200);
-      console.log(
-        `TRAIL ${info.project.name} shift=${shift} box=${now.y},${now.height} expected=${expected}\n` +
-          (await page.evaluate(() =>
-            (window as any).trail.splice(0).join("\n"),
-          )),
-      );
-    }
-    await expect(page.locator(".hero-time")).toHaveText("15:00");
-  });
+test("dragging a wheel twice from the same place moves it twice", async ({
+  page,
+}, info) => {
+  test.skip(/emulation/.test(info.project.name), "Mouse dragging");
+  await open(page, "April 9, 2026 7pm UTC", "24");
+  const hour = wheel(page, "Hour");
+  await expect.poll(() => centred(page, "Hour")).toBe("19");
+  await hour.scrollIntoViewIfNeeded();
+  const box = (await hour.boundingBox())!;
+  const x = box.x + box.width / 2,
+    y = box.y + box.height / 2;
+  // Safari takes the second press for dragging the page's content.
+  for (const chosen of ["17", "15"]) {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + 72, { steps: 4 });
+    await page.mouse.up();
+    await expect(page.locator(".hero-time")).toHaveText(`${chosen}:00`);
+    await expect.poll(() => centred(page, "Hour")).toBe(chosen);
+  }
+});
 
 test("a second drag starts from the row the first one chose", async ({
   page,
