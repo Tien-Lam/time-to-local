@@ -2,7 +2,7 @@ import { clockAt } from "./pick";
 import { targetRepeats } from "./presentation";
 import { formatResult } from "./time";
 import type { ConversionOptions, TimeResult } from "./types";
-import { zoneName } from "./zones";
+import { explicitZones, zoneName } from "./zones";
 
 /** A stretch of the message, as sent or with its time converted. */
 export type Passage =
@@ -55,8 +55,22 @@ const REPEATS_AFTER = new RegExp(`^[^.!?\\n]{0,4}\\b(?:${REPEATS})\\b`, "i");
 /** Repeats that the next date alone cannot stand for. */
 const SOME_WEEKS =
   /\b(?:every[ \t]other|every[ \t](?:\d+|two|three|four)[ \t]weeks|alternat\w+|bi-?weekly|fortnightly)\b/i;
-/** "8pm EST may change" is no date in May. */
-const MAY = /(?<!\d(?:st|nd|rd|th)?[ \t](?:of[ \t])?)\bmay\b(?![ \t]*\d)/;
+/** "Hi April, 8pm" and "8pm EST may change" give no date. */
+const LONE_MONTH = new RegExp(
+  `(?<!\\d(?:st|nd|rd|th)?[ \\t./-]?(?:of[ \\t])?)\\b${MONTH}(?![ \\t./-]*(?:the[ \\t])?\\d)`,
+  "i",
+);
+/** "Date: Friday", on a line of its own below the time. */
+const DATE_LINE = new RegExp(
+  `^[^\\p{L}\\d]*(?:\\p{L}+[ \\t]*[:–—-])?[^\\p{L}\\d]*(?:${DATE_WORD}|\\d{4}-\\d\\d-\\d\\d|\\d{1,2}[/.]\\d{1,2}\\b)`,
+  "iu",
+);
+const DOTTED_DATE = /\b\d{1,2}\.[ \t]?\d{1,2}\.[ \t]*$/;
+/** "8pm sharp EST": the timezone stands apart from its time. */
+const namesZone = (text: string) =>
+  (text.match(/\b[A-Z]{2,5}\b/g) ?? []).some(
+    (word) => !/^[AP]M$/.test(word) && !!explicitZones(word)?.length,
+  );
 /** A day that is not simply today, which a time without its date assumes. */
 const OTHER_DAY = new RegExp(
   `\\b(?:${WEEKDAY}|tomorrow\\b|yesterday\\b)|${MONTH_DAY}|\\b\\d{4}-\\d\\d-\\d\\d\\b`,
@@ -190,7 +204,7 @@ function spans(message: string, results: readonly TimeResult[]): Span[] {
     const quote = message.slice(span.start, span.end);
     const read = span.entries.map(({ result }) => result);
     if (read.some((result) => repeating(result) || result.edited)) continue;
-    if (MAY.test(quote) || !daysAgree(quote, read)) span.safe = false;
+    if (LONE_MONTH.test(quote) || !daysAgree(quote, read)) span.safe = false;
     if (!quote.includes("\n")) continue;
     const line = clockLine(quote);
     if (line) {
@@ -218,7 +232,8 @@ function spans(message: string, results: readonly TimeResult[]): Span[] {
     if (
       PART_BEFORE.test(before) ||
       PART_AFTER.test(after) ||
-      MISREAD.test(before + quote) ||
+      MISREAD.test(before + quote + after) ||
+      /^[ \t]*week(?:day|end)\b/i.test(after) ||
       /^[ \t]*(?:my|your|our|their|local)[ \t]time\b/i.test(after) ||
       (/^\d{1,2}[ \t]*[-–—]/.test(quote) && COUNTED.test(before)) ||
       !balanced(quote)
@@ -235,7 +250,11 @@ function spans(message: string, results: readonly TimeResult[]): Span[] {
         assumptions.some((value) => value.startsWith(`${what} assumed: `)),
       );
     // "8pm EST. Be there by 7:30pm" hardly means the reader's own timezone.
-    if (assumed("Source timezone") && zoned) span.safe = false;
+    if (
+      assumed("Source timezone") &&
+      (zoned || namesZone(before) || namesZone(after))
+    )
+      span.safe = false;
     if (read.some((result) => repeating(result) || result.edited)) return;
     // "Friday we raid at 8pm": the parser took today, and the words say not.
     const namesDay = (text: string) => OTHER_DAY.test(text.replace(/_/g, " "));
@@ -243,6 +262,13 @@ function spans(message: string, results: readonly TimeResult[]): Span[] {
       assumed("Date") &&
       !HAS_DATE_WORD.test(quote) &&
       (namesDay(message.slice(0, span.start)) ||
+        DOTTED_DATE.test(before) ||
+        message
+          .slice(span.end)
+          .split(/\n[ \t]*\n/)[0]
+          .split("\n")
+          .slice(1)
+          .some((line) => DATE_LINE.test(line)) ||
         namesDay(message.slice(span.end).match(/^[^.!?\n]*/)![0]))
     )
       span.safe = false;
@@ -263,8 +289,7 @@ function spans(message: string, results: readonly TimeResult[]): Span[] {
     if (
       DATE_AT_END.test(quote) &&
       (/^[ \t]*:/.test(after) ||
-        (/,[^,]*$/.test(quote) &&
-          /^[ \t]*(?:is|are|was|will|we|has|\p{L}+ing)\b/u.test(after)))
+        (/,[^,]*$/.test(quote) && /^[ \t]*\p{L}/u.test(after)))
     ) {
       span.safe = false;
       if (next) next.safe = false;

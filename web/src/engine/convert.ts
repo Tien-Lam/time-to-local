@@ -488,7 +488,10 @@ export function convert(
           : /^(?:(?:at|from|by)[ \t]+)?/i,
       )![0].length;
       const text = withoutStrayClose(
-        withoutNextWords(withoutStrayClose(quote.slice(lead))),
+        withoutNextWords(
+          withoutStrayClose(quote.slice(lead)),
+          message.slice(written.index + quote.length),
+        ),
       );
       const index = written.index + lead;
       const named = result.assumptions.every(
@@ -504,9 +507,16 @@ export function convert(
         !text.includes(result.sourceLabel.split(" · ")[0])
           ? zoneAfter(rest, result.sourceZone)
           : 0;
+      const end = message.slice(index, index + text.length + place);
+      const time = rest
+        .slice(place)
+        .match(/^[ \t]time\b(?<more>[ \t]+\p{Ll})?/iu);
+      // "Pacific Time", and "8pm EST time", but not "8pm EST time to raid".
       const word =
-        place || endsWithZone(text)
-          ? (rest.slice(place).match(/^[ \t]time\b/i)?.[0].length ?? 0)
+        time &&
+        (place || endsWithZone(text)) &&
+        !(time.groups!.more && /\b[A-Z]{2,5}$/.test(end))
+          ? " time".length
           : 0;
       return {
         ...mention,
@@ -555,9 +565,15 @@ const TO_LAST_DATE_WORD = rule(
 );
 
 /** "3pm Eastern, New York office shut" is a time and then more of a sentence. */
-function withoutNextWords(text: string): string {
-  const words = text.match(/(?:[ \t]+\p{Ll}+)+$/u);
-  if (!words || PART_OF_DAY.test(words[0])) return text;
+function withoutNextWords(text: string, next: string): string {
+  const words = text.match(/(?:,?[ \t]+\p{Ll}+)+$/u);
+  if (!words) return text;
+  // "9am ET morning standup" is a morning standup, unlike "9 ET in the morning".
+  if (
+    PART_OF_DAY.test(words[0]) &&
+    (!/^[ \t]+\p{Ll}/u.test(next) || /\b(?:in|at|this)\b/.test(words[0]))
+  )
+    return text;
   const before = text.slice(0, words.index);
   if (!endsWithZone(before)) return text;
   // "3pm ET, Boston office": the place after the comma belongs to the office.

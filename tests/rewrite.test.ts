@@ -93,6 +93,20 @@ for (const [message, expected] of [
     "Raid 8pm EST. Saturday is the finals.",
     "Raid 12:00 Thursday 24 Dec (Sydney time). Saturday is the finals.",
   ],
+  // What follows a time keeps its words.
+  [
+    "3pm UTC morning standup",
+    "02:00 Friday 25 Dec (Sydney time) morning standup",
+  ],
+  ["3pm UTC time to raid", "02:00 Friday 25 Dec (Sydney time) time to raid"],
+  [
+    "3pm UTC, night crew only",
+    "02:00 Friday 25 Dec (Sydney time), night crew only",
+  ],
+  [
+    "Raid 3pm UTC\n\nAlso, Friday is a holiday",
+    "Raid 02:00 Friday 25 Dec (Sydney time)\n\nAlso, Friday is a holiday",
+  ],
   ["23:59 Dec 31 AoE", "22:59 Friday 1 Jan 2027 (Sydney time)"],
   [
     "Friday 8pm EST, arrive 15 minutes before. Be online by 7:30pm.",
@@ -101,6 +115,14 @@ for (const [message, expected] of [
   // Words that say more than was read keep the time as sent.
   ...[
     "Friday we raid at 8pm EST",
+    "Time: 8pm EST\nDate: Friday April 10",
+    "⏰ 8pm EST\n📅 Saturday",
+    "Sat raid 8pm EST, Sun raid 9pm EST",
+    "Raid at 8pm sharp EST",
+    "3pm UTC weekday call",
+    "10pm EST last night was great",
+    "18.4. 20:00 CET",
+    "Hi April, 8pm EST works",
     "**Friday:** 8pm EST\n**Saturday:** 9pm EST",
     "8pm EST raid tomorrow",
     "Saturday or Sunday 8pm EST",
