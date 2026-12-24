@@ -571,10 +571,11 @@ test("a timezone that settles alternatives does not move its own field", async (
   await zone.pressSequentially("Tokyo");
   await expect(page.locator(".hero-time")).toHaveCount(1);
   expect(Math.abs((await zone.boundingBox())!.y - before)).toBeLessThan(2);
-  // The gap that held it closes with the editor.
-  // Its suggestions are still open, so the first Escape is theirs.
+  // The gap that held it closes with the editor. The first Escape belongs to the
+  // suggestions, unless Firefox closed them when the shorter page scrolled.
   await zone.press("Escape");
-  await page.getByRole("button", { name: "Done" }).click();
+  if (await zone.count()) await zone.press("Escape");
+  await expect(page.locator(".detected-editor")).toHaveCount(0);
   const top = await page
     .locator(".detected-time")
     .evaluate((node) => getComputedStyle(node).paddingBlock);

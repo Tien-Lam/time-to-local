@@ -1,4 +1,4 @@
-import { test, expect, stillBox } from "./fixtures";
+import { test, expect } from "./fixtures";
 import { choose, enterZone, segment } from "./choices";
 
 test("a phone shows the answer first and links to the settings below it", async ({
@@ -52,9 +52,6 @@ test("settings below the results stay put while a change is worked out", async (
     .fill("04/09/2026 3pm UTC\n04/10/2026 3pm UTC\n04/11/2026 3pm UTC");
   await expect(page.locator(".hero-time")).toHaveCount(3);
   await page.getByRole("button", { name: "Settings" }).click();
-  // WebKit can report the press before the page has scrolled.
-  await expect(page.locator("#date-order")).toBeInViewport({ ratio: 1 });
-  await stillBox(page.locator("#date-order"));
   const positions = await page.evaluate(async () => {
     const choice = document.querySelector<HTMLInputElement>(
       '#date-order input[value="dmy"]',

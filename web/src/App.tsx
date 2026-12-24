@@ -5,7 +5,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
 } from "react";
 import { flushSync } from "react-dom";
 import type { Conversion, ConversionOptions, TimeResult } from "./engine/types";
@@ -130,7 +129,6 @@ export default function App({
   const input = useRef<HTMLTextAreaElement>(null),
     copyField = useRef<HTMLTextAreaElement>(null);
   const resultPanel = useRef<HTMLElement>(null);
-  const heldHeight = useRef(0);
   /** Results whose details are unfolded, so a changed setting keeps them so. */
   const openDetails = useRef(new Set<string>());
   const settingsHeading = useRef<HTMLHeadingElement>(null);
@@ -427,7 +425,7 @@ export default function App({
     draft.current = value;
     // The old results' height lasts only until the new message is converted.
     // With an invalid setting that is not yet possible.
-    if (!busy || settingInvalid) heldHeight.current = 0;
+    if (settingInvalid) releaseHeight();
     openDetails.current.clear();
     setText(value);
     invalidate();
@@ -443,10 +441,20 @@ export default function App({
     setCopyState(undefined);
     setNotice("");
   }
-  /** Remembers the panel's height while its results are still on the page. */
+  /** On one column the settings follow the results. Holds the panel's height
+   * while a changed setting or message has no result to show yet. */
   function holdHeight() {
-    if (resultPanel.current?.querySelector(".result-group"))
-      heldHeight.current = resultPanel.current.offsetHeight;
+    const panel = resultPanel.current;
+    if (!panel?.querySelector(".result-group")) return;
+    panel.style.setProperty("--held-height", `${panel.offsetHeight}px`);
+  }
+  function releaseHeight() {
+    const panel = resultPanel.current;
+    if (!panel?.style.getPropertyValue("--held-height")) return;
+    // WebKit sizes a container before its new contents, and would scroll the
+    // page up for that moment. Measuring first gives the contents their height.
+    void panel.offsetHeight;
+    panel.style.removeProperty("--held-height");
   }
   /** A new source timezone keeps corrections: they name a local date and time.
    * Any other change can move or reread the mentions they belong to. */
@@ -760,8 +768,7 @@ export default function App({
   const awaitingSetting =
     !!text.trim() && !groups.length && (busy || settingInvalid);
   useLayoutEffect(() => {
-    // Settled without a result, so the next change has nothing to hold.
-    if (!awaitingSetting && !groups.length) heldHeight.current = 0;
+    if (!awaitingSetting) releaseHeight();
   });
   const defaultsSummary = initializing
     ? ""
@@ -911,15 +918,6 @@ export default function App({
             <section
               className="result-panel"
               ref={resultPanel}
-              // On one column the settings follow this panel. Hold its height
-              // while a changed setting or message has no result to show yet.
-              style={
-                awaitingSetting && heldHeight.current
-                  ? ({
-                      "--held-height": `${heldHeight.current}px`,
-                    } as CSSProperties)
-                  : undefined
-              }
               aria-labelledby="result-title"
               aria-busy={busy}
             >
