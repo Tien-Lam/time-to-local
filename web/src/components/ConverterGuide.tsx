@@ -17,8 +17,9 @@ export function ConverterGuide() {
       <h2 id="converter-guide-title">How to convert dates and times</h2>
       <p>
         Paste a message with a date, time and timezone, then choose a city or
-        timezone under Convert to. Results update as you type. Copy a converted
-        time to use it in your reply.
+        timezone under Convert to. Results update as you type. Send, or pasting
+        the whole message, shows the message again with its times converted,
+        ready to copy. Copy under a sky takes that time alone.
       </p>
       <p>
         Try “April 9, 2026 3pm in Tokyo” and convert to UTC to get 6:00 am on
@@ -27,15 +28,16 @@ export function ConverterGuide() {
       <p>
         If the message has no timezone, open “No timezone or date?” and set
         Source timezone. Regional timezones account for daylight saving time;
-        fixed UTC offsets stay fixed. Choose an interpretation for ambiguous
-        abbreviations, and set Date order if your numeric dates put the day
-        first. Copy range includes both endpoints of an unambiguous interval.
-        Time format switches results between 12-hour and 24-hour clocks without
-        changing what the message means.
+        fixed UTC offsets stay fixed. When an abbreviation such as CST could
+        mean two places, choose the one it means, and set Date order if your
+        numeric dates put the day first. Copy range includes both endpoints of
+        an unambiguous interval. Time format switches results between 12-hour
+        and 24-hour clocks without changing what the message means.
       </p>
       <p>
-        Without a message, open Pick a time. Type the date and time, use the
-        calendar or drag along the day, then choose the two timezones.
+        Without a message, open Pick a time. Drag the sun or moon in either sky,
+        type the date and time or use the calendar, then choose the two
+        timezones.
       </p>
       <p>
         Time to Local is free. Conversions run on your device and your message

@@ -1,7 +1,7 @@
 import { test, expect } from "./fixtures";
 import { choose, enterZone, segment } from "./choices";
 
-test("a phone shows the answer first and links to the settings below it", async ({
+test("the page shows the answer first and links to the settings below it", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 568 });
@@ -39,7 +39,8 @@ test("a phone shows the answer first and links to the settings below it", async 
   await page.setViewportSize({ width: 1280, height: 720 });
   await input.fill(message);
   await expect(page.locator(".hero-time")).toHaveText(/6:15:30 am/i);
-  await expect(shortcut).toBeHidden();
+  // The settings follow the skies here too.
+  await expect(shortcut).toBeVisible();
 });
 
 test("settings below the results stay put while a change is worked out", async ({
@@ -118,10 +119,12 @@ test("reflows across cover screens, phones, tablets and desktops without losing 
       const output = await page.locator(".result-panel").boundingBox();
       expect(input).not.toBeNull();
       expect(output).not.toBeNull();
-      if (width <= 740)
-        expect(output!.y).toBeGreaterThanOrEqual(input!.y + input!.height - 1);
-      if (width >= 820)
-        expect(output!.x).toBeGreaterThanOrEqual(input!.x + input!.width - 1);
+      expect(output!.y).toBeGreaterThanOrEqual(input!.y + input!.height - 1);
+      // The skies reach both edges of the page.
+      expect(output!.x).toBe(0);
+      expect(output!.width).toBe(
+        await page.evaluate(() => document.documentElement.clientWidth),
+      );
       await page
         .getByRole("button", { name: /^Copy / })
         .scrollIntoViewIfNeeded();
@@ -145,9 +148,7 @@ test("reflows across cover screens, phones, tablets and desktops without losing 
     ).toBe(true);
     const input = await page.locator(".input-panel").boundingBox();
     const output = await page.locator(".result-panel").boundingBox();
-    if (width < 820)
-      expect(output!.y).toBeGreaterThanOrEqual(input!.y + input!.height - 1);
-    else expect(output!.x).toBeGreaterThanOrEqual(input!.x + input!.width - 1);
+    expect(output!.y).toBeGreaterThanOrEqual(input!.y + input!.height - 1);
     if (width === 390) {
       expect((await page.locator(".hero-time").boundingBox())!.y).toBeLessThan(
         844,

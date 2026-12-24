@@ -707,8 +707,19 @@ export default function App({
       setPendingImport({ text: value, source });
       return;
     }
-    edit(value);
-    setFinished(true);
+    const panel = inputPanel.current;
+    const inside = panel?.contains(document.activeElement);
+    flushSync(() => {
+      edit(value);
+      setFinished(true);
+    });
+    // The pressed Paste button gives way to the converted message.
+    if (
+      inside &&
+      (!panel?.contains(document.activeElement) ||
+        document.activeElement?.closest("[hidden]"))
+    )
+      inputHeading.current?.focus({ preventScroll: true });
     if (source === "Shared") setNotice("Shared text received.");
     // Clipboard success must not reopen a mobile keyboard after permission UI.
     // Leave focus where the user (or browser) put it while the read was pending.

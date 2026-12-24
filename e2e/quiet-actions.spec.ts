@@ -96,9 +96,7 @@ test.describe("quiet action native touch", () => {
     const input = page.locator("#message");
     const cdp = await context.newCDPSession(page);
     for (const theme of ["dark", "light"] as const) {
-      if (theme === "light") {
-        await choose(page, "Appearance", "command-light");
-      }
+      await choose(page, "Appearance", `command-${theme}`);
       await input.fill("June 18, 2026 9am UTC");
       for (const name of ["Paste", "Clear"]) {
         const control = page.getByRole("button", { name, exact: true });
@@ -116,7 +114,7 @@ test.describe("quiet action native touch", () => {
           expect(pressed.box).toEqual(before.box);
           expect(Math.abs(pressed.labelCentreError)).toBeLessThanOrEqual(1);
           expect(pressed.background).toBe(
-            theme === "dark" ? "rgb(34, 55, 42)" : "rgb(229, 221, 207)",
+            theme === "dark" ? "rgb(29, 43, 78)" : "rgb(230, 237, 246)",
           );
           expect(pressed.shadow).toContain("inset");
           expect(pressed.radius).toBe("8px");
@@ -158,7 +156,12 @@ test.describe("quiet action native touch", () => {
         await expect(input).toHaveValue(
           name === "Paste" ? "April 9, 2026 3pm UTC" : "",
         );
-        await expect(input).toBeFocused();
+        if (name === "Clear") await expect(input).toBeFocused();
+        else {
+          // The message shows its converted times until it is edited again.
+          await expect(page.locator("#input-title")).toBeFocused();
+          await page.getByRole("button", { name: "Show as sent" }).tap();
+        }
       }
       expect(await page.evaluate(() => (window as any).pasteReads)).toBe(
         theme === "dark" ? 1 : 2,
@@ -180,9 +183,7 @@ for (const theme of ["dark", "light"] as const) {
       page.on("pageerror", (error) => errors.push(error.message));
       await page.goto("/");
       await page.evaluate(() => document.fonts.ready);
-      if (theme === "light") {
-        await choose(page, "Appearance", "command-light");
-      }
+      await choose(page, "Appearance", `command-${theme}`);
       const input = page.locator("#message");
       if (filled) await input.fill("April 9, 2026 3pm UTC");
       const neighbour = page.locator("#input-title");
@@ -230,7 +231,7 @@ for (const theme of ["dark", "light"] as const) {
         expect(samples[`${name}-focus`].focusVisible).toBe(true);
         expect(samples[`${name}-focus`].outline).toBe("2px");
         const soft =
-          theme === "dark" ? "rgb(34, 55, 42)" : "rgb(229, 221, 207)";
+          theme === "dark" ? "rgb(29, 43, 78)" : "rgb(230, 237, 246)";
         expect(samples[`${name}-hover`].background).toBe(soft);
         expect(samples[`${name}-press`].background).toBe(soft);
         expect(samples[`${name}-press`].shadow).toContain("inset");

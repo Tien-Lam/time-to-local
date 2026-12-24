@@ -133,8 +133,8 @@ test("native early touch release, cancel and drag activate once without a compet
       return { background: css.backgroundColor, shadow: css.boxShadow };
     });
     expect(pressed).toEqual({
-      background: "rgb(34, 55, 42)",
-      shadow: "rgb(178, 237, 137) 0px 0px 0px 2px inset",
+      background: "rgb(29, 43, 78)",
+      shadow: "rgb(156, 199, 247) 0px 0px 0px 2px inset",
     });
     await stop(end);
     await expect(paste).not.toHaveAttribute("data-pressed", "true");

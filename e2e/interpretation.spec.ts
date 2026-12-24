@@ -58,9 +58,10 @@ test("ambiguity precedes every result and copy action at desktop and narrow widt
       "1 time · choose an interpretation",
     );
     await expect(page.locator(".hero-time")).toHaveText(["21:00", "07:00"]);
-    const bounds = await page.locator(".result-group").evaluate((group) => {
-      const warning = group
-        .querySelector(".interpretation-warning")!
+    const bounds = await page.locator(".workspace").evaluate((workspace) => {
+      const group = workspace.querySelector(".result-group")!;
+      const warning = workspace
+        .querySelector(".reading-question")!
         .getBoundingClientRect();
       return {
         bottom: warning.bottom,

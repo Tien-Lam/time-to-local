@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import type { Question } from "../engine/choices";
 import { ActionButton } from "./ui/ActionButton";
 import "./Rewritten.css";
@@ -13,14 +14,31 @@ export function ReadingQuestion({
   questions: readonly Question[];
   onAnswer: (id: string, reading: string | undefined) => void;
 }) {
+  const groups = useRef(new Map<string, HTMLDivElement>());
+  // The pressed button gives way to others, which take over its focus.
+  const answered = useRef<string>(undefined);
+  useLayoutEffect(() => {
+    const group = groups.current.get(answered.current ?? "");
+    answered.current = undefined;
+    if (group && !group.contains(document.activeElement))
+      group.querySelector("button")?.focus({ preventScroll: true });
+  });
+  const answerWith = (id: string, reading: string | undefined) => {
+    answered.current = id;
+    onAnswer(id, reading);
+  };
   return questions.map((question) => {
     const { id, subject, places, options, chosen } = question;
     const answer = options.find((option) => option.id === chosen);
     const count = COUNTS[options.length] ?? options.length;
     return (
       <div
-        className="reading-question"
+        className={`reading-question${answer ? "" : " ambiguity"}`}
         key={id}
+        ref={(element) => {
+          if (element) groups.current.set(id, element);
+          else groups.current.delete(id);
+        }}
         role="group"
         aria-label={`What ${subject} means`}
         data-answered={!!answer || undefined}
@@ -35,22 +53,21 @@ export function ReadingQuestion({
         </p>
         {answer ? (
           <ActionButton
-            // The answer's button turns into this one, so focus stays here.
-            key={0}
+            key="change"
             type="button"
             className="change-reading"
             aria-label={`Change what ${subject} means`}
-            onPress={() => onAnswer(id, undefined)}
+            onPress={() => answerWith(id, undefined)}
           >
             Change
           </ActionButton>
         ) : (
-          options.map((option, index) => (
+          options.map((option) => (
             <ActionButton
-              key={index}
+              key={option.id}
               type="button"
               variant="outline"
-              onPress={() => onAnswer(id, option.id)}
+              onPress={() => answerWith(id, option.id)}
             >
               {option.label}
             </ActionButton>

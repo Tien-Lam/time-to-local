@@ -35,7 +35,7 @@ test("initial styles work without a CSS request and date controls load on demand
     }
     expect(
       await page
-        .locator(".input-panel")
+        .locator(".view-tabs")
         .evaluate((el) => getComputedStyle(el).backgroundColor),
     ).not.toBe("rgba(0, 0, 0, 0)");
     const initialRequests = [...dateRequests];

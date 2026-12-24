@@ -237,13 +237,13 @@
   line-height: 1;
 }
 .sky .result-output[data-precision="true"] .hero-time {
-  font-size: min(var(--hero-size), 13cqi);
+  font-size: min(var(--hero-size), 10.5cqi);
 }
 .sky[data-wide] .hero-time {
   --hero-size: clamp(3.75rem, 13cqi, 9.5rem);
 }
 .sky[data-wide] .result-output[data-precision="true"] .hero-time {
-  font-size: min(var(--hero-size), 12cqi);
+  font-size: min(var(--hero-size), 9.5cqi);
 }
 .sky .clock-suffix {
   font-size: max(1rem, 0.36em);

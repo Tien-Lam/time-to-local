@@ -189,7 +189,7 @@ a:focus-visible {
 .appearance button {
   width: max-content;
   /* A late font must not move the button by changing its width. */
-  min-width: 128px;
+  min-width: 140px;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -219,9 +219,10 @@ main > :not(.workspace),
   gap: 24px;
 }
 .view-tabs {
+  min-width: 0;
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: 1fr;
+  grid-auto-columns: minmax(0, 1fr);
   padding: 4px;
   border-radius: 999px;
   background: var(--soft);
@@ -231,8 +232,10 @@ main > :not(.workspace),
   align-items: center;
   justify-content: center;
   min-height: 44px;
-  padding: 8px 22px;
+  min-width: 0;
+  padding: 8px clamp(4px, 2vw, 22px);
   border-radius: 999px;
+  overflow-wrap: anywhere;
   color: var(--ink);
   font-size: var(--text-body);
   font-weight: 600;
@@ -292,6 +295,7 @@ main > :not(.workspace),
 }
 .result-panel {
   container-type: inline-size;
+  min-height: var(--held-height, 0);
   scroll-margin-block: 16px;
 }
 .result-panel > :not(.skies) {
@@ -378,9 +382,6 @@ main > :not(.workspace),
   /* The buttons' height must not push the message down. */
   margin-block: -8px;
 }
-.settings-shortcut.action-button {
-  display: none;
-}
 .settings-panel {
   container: settings / inline-size;
   min-width: 0;
@@ -396,6 +397,12 @@ main > :not(.workspace),
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px 12px;
+}
+.settings-shortcut.action-button {
+  margin-block: -8px;
+  margin-inline-end: -12px;
+  flex-shrink: 0;
+  color: var(--muted);
 }
 .live-indicator {
   display: inline-flex;
@@ -874,13 +881,6 @@ body:has(:is(.detected-editor, .choice-combo:focus-within)) {
   margin: 0;
   overflow-wrap: anywhere;
 }
-.ambiguity {
-  display: inline-block;
-  font-size: var(--text-small);
-  color: var(--accent);
-  font-weight: 500;
-  margin: 0 0 4px;
-}
 .result-context {
   margin: 4px 0 0;
 }
@@ -1145,9 +1145,10 @@ footer p {
 @media (min-width: 820px) {
   .settings-panel {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+    /* The limit follows the text size, which a viewport width cannot. */
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
     align-items: center;
-    gap: 4px 32px;
+    gap: 12px 32px;
   }
   .settings-panel > .segmented-choice {
     margin-top: 0;
@@ -1157,16 +1158,6 @@ footer p {
   }
 }
 @media (max-width: 819px) {
-  .result-panel {
-    min-height: var(--held-height, 0);
-  }
-  .settings-shortcut.action-button {
-    display: inline-flex;
-    margin-block: -8px;
-    margin-inline-end: -12px;
-    flex-shrink: 0;
-    color: var(--muted);
-  }
   /* The jump link takes the place of a status that adds nothing: ambiguity
      has its own notice just below. */
   .result-heading:has(.settings-shortcut)
@@ -1246,7 +1237,9 @@ footer p {
   line-height: 1.6;
 }
 .interpretation-warning .ambiguity {
-  color: inherit;
+  display: inline-block;
+  margin: 0 0 4px;
+  font-weight: 600;
 }
 .interpretation-warning p {
   margin: 0;
@@ -1303,11 +1296,8 @@ footer p {
   .header-tools {
     gap: 8px;
   }
-  .topbar {
-    padding-inline: 12px;
-  }
-  main {
-    padding-inline: 12px;
+  :root {
+    --gutter: 12px;
   }
   .appearance-label {
     display: none;
@@ -1451,22 +1441,27 @@ footer p {
     box-shadow: none;
   }
 }
+/* Across a fold, the message stays on one side and its skies on the other. */
 @media (horizontal-viewport-segments: 2) {
-  .topbar {
-    width: env(viewport-segment-width 0 0);
-    max-width: none;
-    margin: 0;
+  :root {
+    --gutter: max(16px, env(safe-area-inset-left, 0px));
   }
-  main {
-    max-width: none;
-    margin: 0;
-    padding-inline: 0;
-  }
+  .topbar,
   main > :not(.workspace) {
     max-width: env(viewport-segment-width 0 0);
-    padding-inline: max(12px, env(safe-area-inset-left, 0px));
   }
-  .workspace {
+  .topbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .topbar > .view-tabs {
+    grid-area: 2 / 1 / 3 / 3;
+  }
+  main > :not(.workspace) {
+    margin-inline: 0;
+    padding-inline: var(--gutter);
+  }
+  .workspace,
+  .workspace.simple-converter {
     grid-template-columns: minmax(0, env(viewport-segment-width 0 0)) minmax(
         0,
         env(viewport-segment-width 1 0)
@@ -1475,28 +1470,16 @@ footer p {
     column-gap: calc(
       env(viewport-segment-left 1 0) - env(viewport-segment-right 0 0)
     );
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-    background: transparent;
   }
-  .result-panel {
+  .workspace > .result-panel,
+  .workspace.simple-converter > .result-panel {
     grid-column: 2;
     grid-row: 1 / span 2;
   }
-  .settings-panel,
-  .settings-panel:not([data-options-open]) {
-    position: static;
-    padding-inline: max(16px, env(safe-area-inset-left, 0px)) 16px;
-  }
-  .input-panel,
-  .result-panel {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: max(16px, env(safe-area-inset-top, 0px))
-      max(16px, env(safe-area-inset-right, 0px)) 16px
-      max(16px, env(safe-area-inset-left, 0px));
+  .workspace > :is(.input-panel, .settings-panel),
+  .workspace.simple-converter > :is(.input-panel, .settings-panel) {
+    grid-column: 1;
+    margin-inline: var(--gutter);
   }
 }
 @media (vertical-viewport-segments: 2) {

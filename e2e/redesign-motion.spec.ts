@@ -1,5 +1,5 @@
 import { test, expect } from "./fixtures";
-import { choiceTrigger, enterZone, openHelp } from "./choices";
+import { choiceTrigger, enterZone, openHelp, choose } from "./choices";
 import {
   beginMotionProbe,
   captureMotionCheckpoint,
@@ -77,12 +77,10 @@ for (const theme of ["dark", "light"] as const) {
     await expect(input).toBeFocused();
     await expect(page.locator(".hero-time")).toHaveText(/3:00 pm/i);
     const record = await finishMotionProbe(page, info, "entrance-frames");
-    // On one column the settings follow the result, so the first one moves them.
+    // The settings follow the result, so the first one moves them.
     expectStationary(
       record,
-      page.viewportSize()!.width < 820
-        ? anchors.filter((anchor) => anchor !== "#target-zone")
-        : anchors,
+      anchors.filter((anchor) => anchor !== "#target-zone"),
     );
     const entrance = record.events.filter(
       (event) =>
@@ -444,7 +442,6 @@ test("first System selection resolves the OS palette without explicit theme feed
   await beginMotionProbe(page, [
     "#message",
     "#target-zone",
-    ".hero-time",
     ".result .copy-button",
     ".brand-clock",
   ]);
@@ -522,8 +519,8 @@ test("first System selection resolves the OS palette without explicit theme feed
   expect(immediate).toMatchObject({
     theme: "light",
     marker: null,
-    ink: "rgb(41, 37, 30)",
-    page: "rgb(247, 244, 237)",
+    ink: "rgb(10, 26, 58)",
+    page: "rgb(255, 255, 255)",
   });
   expect(feedback.length).toBeGreaterThan(2);
   for (const [index, sample] of feedback.entries()) {
@@ -553,7 +550,7 @@ test("first System selection resolves the OS palette without explicit theme feed
     .flatMap((frame) => frame.elements))
     expect(
       contrast(element.foreground, element.backgrounds, element.layers),
-    ).toBeGreaterThanOrEqual(element.selector === ".hero-time" ? 3 : 4.5);
+    ).toBeGreaterThanOrEqual(4.5);
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.locator("html")).not.toHaveAttribute("data-theme-changing");
@@ -568,6 +565,8 @@ test("explicit theme transitions preserve draft and results; live system resolut
   await installMotionProbe(page);
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/");
+  await choose(page, "Appearance", "command-dark");
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme-changing");
   await enterZone(page, "UTC");
   const input = page.getByLabel("Message with a date or time");
   await input.fill("April 9, 2026 3pm UTC");
@@ -672,7 +671,7 @@ for (const reducedAtStart of [true, false]) {
       .getByRole("button", { name: "Reset preferences", exact: true })
       .click();
     await expect(input).toHaveValue("April 9, 2026 4pm UTC");
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
     await expect(page.locator(".hero-time")).toBeVisible();
     await page.getByRole("button", { name: "Clear", exact: true }).click();
     await expect(input).toHaveValue("");
@@ -709,7 +708,7 @@ for (const reduced of [false, true]) {
     await beginMotionProbe(page, [".ambiguity"], 650);
     await input.fill("July 15, 2026 3pm CST");
     await expect(
-      page.getByText("2 possible interpretations", { exact: true }),
+      page.getByText("CST could mean two places.", { exact: true }),
     ).toBeVisible();
     await expect(page.locator(".hero-time")).toHaveText([
       /9:00 pm/i,
@@ -721,7 +720,7 @@ for (const reduced of [false, true]) {
       "ambiguity-state-frames",
     );
     await expect(
-      page.getByText("2 possible interpretations", { exact: true }),
+      page.getByText("CST could mean two places.", { exact: true }),
     ).toBeVisible();
     for (const [record, target] of [
       [error, "message error"],
@@ -1177,8 +1176,7 @@ test("explicit and live System themes preserve contrast in actual semantic text 
   const selectors = [
     "#message",
     "#target-zone",
-    ".hero-time",
-    ".result-date",
+    // Skies are not themed. tests/skyline.test.ts checks their text by minute.
     ".source-label",
     ".result .copy-button",
     ".appearance button",
@@ -1193,7 +1191,7 @@ test("explicit and live System themes preserve contrast in actual semantic text 
     }
   };
   const theme = choiceTrigger(page, "Appearance");
-  for (const value of ["light", "dark", "system"]) {
+  for (const value of ["dark", "light", "system"]) {
     await theme.click();
     await beginMotionProbe(page, selectors);
     await page
@@ -1273,8 +1271,6 @@ for (const theme of ["light", "dark"] as const)
       "#message",
       "label[for=target-zone]",
       ".source-label",
-      ".result-date",
-      ".hero-time",
       ".result-placeholder p",
     ];
     await installMotionProbe(page, selectors);

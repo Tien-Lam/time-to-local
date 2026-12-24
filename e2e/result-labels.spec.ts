@@ -1,5 +1,4 @@
 import { test, expect } from "./fixtures";
-import { openDetails } from "./choices";
 
 const cases = [
   {
@@ -118,15 +117,10 @@ for (const sample of cases) {
     );
     if (sample.dates)
       await expect(page.locator(".result-date")).toHaveText(sample.dates);
-    // A range is copied whole; its separate ends are among its details.
-    const endpoints = await page.locator(".range-copy").count();
-    if (endpoints) await openDetails(page);
     const names: string[] = [];
     for (let i = 0; i < sample.sources.length; i++) {
       const card = results.nth(i);
-      const button = endpoints
-        ? page.locator(".endpoint-copies button").nth(i)
-        : card.getByRole("button", { name: /^Copy / });
+      const button = card.getByRole("button", { name: /^Copy / });
       const name = (await button.getAttribute("aria-label"))!;
       names.push(name);
       expect(name).toContain(await card.locator(".result-date").innerText());
@@ -198,8 +192,7 @@ for (const width of [280, 320])
           "Thu, 9 Apr 2026",
           "Fri, 10 Apr 2026",
         ]);
-        await openDetails(page);
-        const copies = page.locator(".endpoint-copies button");
+        const copies = page.locator(".result .copy-button");
         await expect(copies).toHaveCount(2);
         for (const [index, label] of ["From", "To"].entries())
           await expect(copies.nth(index)).toHaveAccessibleName(

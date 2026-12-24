@@ -94,6 +94,7 @@ test("keyboard Paste succeeds once without moving focus into the message", async
   await expect(paste).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(input).toHaveValue("April 9, 2026 3pm UTC");
-  await expect(paste).toBeFocused();
+  // Paste gives way to the converted message, which its heading introduces.
+  await expect(page.locator("#input-title")).toBeFocused();
   expect(await page.evaluate(() => (window as any).pasteReads)).toBe(1);
 });

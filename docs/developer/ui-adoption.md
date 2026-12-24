@@ -67,10 +67,10 @@ acceptance remain pending until recorded on the PR/tickets.
 
 ## Preserved product constraints
 
-Preserve the compact clock/name/Appearance header, workspace directly below,
+Preserve the compact clock/name/tabs/Appearance header, message directly below,
 accessible page heading and privacy footer. Preserve the shared editor/result
-hierarchy, plain-text editor, warm Light/forest Dark/live System, locally bundled
-Geist, type/insets/radii and 44px controls with visible keyboard focus specified
+hierarchy, plain-text editor, the skies, white Light/navy Dark/live System, locally bundled
+Familjen Grotesk, type/insets/radii and 44px controls with visible keyboard focus specified
 in [appearance.md](appearance.md). Layout spacing belongs to the parent;
 control geometry belongs to its named variant. Intentional asymmetry or native
 control differences need an explicit documented exception.

@@ -38,7 +38,9 @@ test.beforeEach(async ({ browser }, info) => {
     motion: "reduce",
     colorScheme: "dark",
     fontSha256: createHash("sha256")
-      .update(await readFile("web/src/assets/geist-latin-variable.woff2"))
+      .update(
+        await readFile("web/src/assets/familjen-grotesk-latin-variable.woff2"),
+      )
       .digest("hex"),
     viewports: [280, 390, 960],
     height: 900,
