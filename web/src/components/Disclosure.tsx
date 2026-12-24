@@ -49,7 +49,7 @@ export function Disclosure({
         type="button"
         aria-label={
           id === "interpretation-options"
-            ? `${label} ${note} (More options)`
+            ? [label, note, "(More options)"].filter(Boolean).join(" ")
             : label
         }
       >

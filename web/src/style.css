@@ -257,6 +257,7 @@ main {
   display: none;
 }
 .settings-panel {
+  container: settings / inline-size;
   min-width: 0;
   /* One more than the panels, for their border. */
   padding: 0 25px;
@@ -576,7 +577,7 @@ footer .text-button {
 }
 .target-field {
   display: grid;
-  grid-template-columns: 100px minmax(0, 1fr);
+  grid-template-columns: 6.25rem minmax(0, 1fr);
   gap: 0 12px;
   align-items: center;
 }
@@ -600,6 +601,10 @@ footer .text-button {
   margin-top: 8px;
   color: var(--muted);
   font-size: var(--text-small);
+}
+/* The open editor holds its own place on the screen. */
+.workspace:has(.detected-editor) {
+  overflow-anchor: none;
 }
 .workspace:has(.choice-combo:focus-within) {
   /* Updating the source summary must not scroll the active timezone editor
@@ -751,6 +756,9 @@ footer .text-button {
   flex-wrap: wrap;
   align-items: center;
   gap: 0 8px;
+}
+.target-offset {
+  font-size: var(--text-small);
 }
 .source-assumed {
   color: var(--caution);
@@ -986,7 +994,8 @@ footer p {
   /* A block keeps the native marker and centres its line in a 44px target. */
   width: max-content;
   max-width: 100%;
-  padding-block: 11px;
+  min-height: 44px;
+  padding-block: 12px;
   border-radius: 8px;
   cursor: pointer;
 }
@@ -1041,6 +1050,9 @@ footer p {
   }
 }
 @media (max-width: 819px) {
+  .result-panel {
+    min-height: var(--held-height, 0);
+  }
   .settings-shortcut.action-button {
     display: inline-flex;
     margin-block: -8px;
@@ -1237,7 +1249,7 @@ footer p {
 /* Every alternative stays visible, so the current choice reads as a switch. */
 .segmented-choice {
   display: grid;
-  grid-template-columns: 100px minmax(0, 1fr);
+  grid-template-columns: 6.25rem minmax(0, 1fr);
   align-items: center;
   gap: 0 12px;
   margin-top: 12px;
@@ -1288,6 +1300,7 @@ footer p {
   line-height: 1.4;
   color: var(--muted);
   text-align: center;
+  overflow-wrap: anywhere;
 }
 .segment small {
   font-size: var(--text-small);
@@ -1296,14 +1309,16 @@ footer p {
 }
 @media (max-width: 480px) {
   :is(.target-field, .segmented-choice) {
-    grid-template-columns: 84px minmax(0, 1fr);
+    grid-template-columns: 5.25rem minmax(0, 1fr);
     column-gap: 8px;
   }
   .segment-face {
     padding-inline: 6px;
   }
 }
-@media (max-width: 359px) {
+/* Labels move above when they would squeeze the choices. The limit follows the
+   text size, which a viewport width cannot. */
+@container settings (max-width: 18rem) {
   :is(.target-field, .segmented-choice) {
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;
@@ -1376,7 +1391,8 @@ footer p {
     grid-column: 2;
     grid-row: 1 / span 2;
   }
-  .settings-panel {
+  .settings-panel,
+  .settings-panel:not([data-options-open]) {
     position: static;
     padding-inline: max(16px, env(safe-area-inset-left, 0px)) 16px;
   }

@@ -334,6 +334,16 @@ export function DetectedTime({
   onEdit: (edit: Edit | undefined) => void;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
+  // Turning a wheel can add or settle alternatives above it. Scroll by as much
+  // as they moved it, so it stays under the finger or pointer.
+  const held = useRef<number>(undefined);
+  useLayoutEffect(() => {
+    if (held.current === undefined || !trigger.current) return;
+    const moved = trigger.current.getBoundingClientRect().top - held.current;
+    held.current = undefined;
+    if (Math.abs(moved) > 1)
+      window.scrollBy({ top: moved, behavior: "instant" });
+  }, [entries]);
   const [resets, setResets] = useState(0);
   const [first] = entries;
   const civil = sourceCivil(first);
@@ -395,7 +405,10 @@ export function DetectedTime({
             civil={civil}
             detected={first.edited?.from ?? civil}
             options={options}
-            onChange={onEdit}
+            onChange={(edit) => {
+              held.current = trigger.current?.getBoundingClientRect().top;
+              onEdit(edit);
+            }}
           />
           {!first.dateOnly && !first.exact && (
             <DetectedZone

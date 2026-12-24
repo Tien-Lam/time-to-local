@@ -534,6 +534,26 @@ test("undo returns to a year outside the usual list after reopening", async ({
   await expect.poll(() => centred(page, "Year")).toBe("1950");
 });
 
+test("the wheels hold their place when an edit adds or settles alternatives", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, "Nov 1, 2026 12:30am in New York");
+  const hour = wheel(page, "Hour");
+  await hour.focus();
+  await expect.poll(() => centred(page, "Hour")).toBe("12");
+  const before = (await hour.boundingBox())!.y;
+  // Clocks move back at 2am, so 1:30 happens twice and shows both readings.
+  for (const [key, count] of [
+    ["1", 2],
+    ["3", 1],
+  ] as const) {
+    await hour.press(key);
+    await expect(page.locator(".hero-time")).toHaveCount(count);
+    expect(Math.abs((await hour.boundingBox())!.y - before)).toBeLessThan(2);
+  }
+});
+
 test.describe("other calendars", () => {
   test.use({ locale: "fa-IR" });
   test("the reading and its wheels both use Gregorian dates", async ({

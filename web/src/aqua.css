@@ -450,7 +450,6 @@
 :root[data-design="aqua"] .day-shift {
   border: 1px solid var(--border);
   border-radius: 999px;
-  background: var(--aqua-pearl);
 }
 :root[data-design="aqua"]
   :is(.import-choice, .update-banner, .install-help, .about-page) {

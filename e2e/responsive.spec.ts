@@ -1,5 +1,5 @@
 import { test, expect } from "./fixtures";
-import { choose, enterZone } from "./choices";
+import { choose, enterZone, segment } from "./choices";
 
 test("a phone shows the answer first and links to the settings below it", async ({
   page,
@@ -182,3 +182,87 @@ test("touch-sized controls and keyboard navigation remain usable in a short view
     page.getByRole("heading", { name: "Use it anytime" }),
   ).toBeVisible();
 });
+
+test("a message typed over an invalid timezone gets a link to fix it and no old gap", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const input = page.getByLabel("Message with a date or time");
+  await input.fill(
+    "April 9, 2026 3pm UTC\nApril 10, 2026 3pm UTC\nApril 11, 2026 3pm UTC",
+  );
+  await expect(page.locator(".hero-time")).toHaveCount(3);
+  const panel = page.locator(".result-panel");
+  const full = (await panel.boundingBox())!.height;
+  await enterZone(page, "Nowhere");
+  await expect(page.locator(".result")).toHaveCount(0);
+  await input.fill("April 12, 2026 3pm UTC");
+  await expect
+    .poll(async () => (await panel.boundingBox())!.height)
+    .toBeLessThan(full - 100);
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(page.locator("#target-zone")).toBeInViewport();
+});
+
+test("changing a setting keeps unfolded details open", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const input = page.getByLabel("Message with a date or time");
+  await input.fill("04/09/2026 3pm UTC");
+  const details = page.locator(".provenance").first();
+  await details.locator("summary").click();
+  await expect(details).toHaveAttribute("open", "");
+  const choice = segment(page, "Date order", "dmy");
+  await choice.scrollIntoViewIfNeeded();
+  const before = (await choice.boundingBox())!.y;
+  await choice.click();
+  await expect(page.locator(".numeric-interpretation")).toContainText(
+    "Read as day/month",
+  );
+  await expect(details).toHaveAttribute("open", "");
+  expect(Math.abs((await choice.boundingBox())!.y - before)).toBeLessThan(2);
+  await input.fill("04/09/2026 4pm UTC");
+  await expect(page.locator(".hero-time")).toBeVisible();
+  await expect(details).not.toHaveAttribute("open");
+});
+
+for (const design of ["command", "aqua"])
+  for (const width of [280, 390, 1280])
+    test(`the switches stay readable with large text: ${design} ${width}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.addInitScript(
+        (design) =>
+          localStorage.setItem(
+            "chronoshift.preferences.v1",
+            JSON.stringify({ design }),
+          ),
+        design,
+      );
+      await page.goto("/");
+      for (const size of [16, 24, 32]) {
+        const crowded = await page.evaluate((size) => {
+          document.documentElement.style.fontSize = `${size}px`;
+          const problems: string[] = [];
+          if (document.documentElement.scrollWidth > innerWidth)
+            problems.push("page scrolls sideways");
+          for (const id of ["date-order", "time-format"]) {
+            const labels = document
+              .getElementById(id)!
+              .querySelectorAll<HTMLElement>("label");
+            for (const label of labels) {
+              const box = label.getBoundingClientRect();
+              const text = document.createRange();
+              text.selectNodeContents(label);
+              const ink = text.getBoundingClientRect();
+              if (ink.left < box.left - 1 || ink.right > box.right + 1)
+                problems.push(`${label.textContent} leaves its button`);
+            }
+          }
+          return problems;
+        }, size);
+        expect(crowded, `${size}px text`).toEqual([]);
+      }
+    });

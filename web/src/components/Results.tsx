@@ -11,6 +11,7 @@ import {
   referenceSummary,
   sourceDescription,
   sourceDetails,
+  targetRepeats,
 } from "../engine/presentation";
 import type { ResultGroup } from "../engine/presentation";
 import type { Edit, Edits } from "../engine/edits";
@@ -79,11 +80,13 @@ function Source({
 /** Everything that explains a result, once per result and folded away. */
 function Details({
   group,
+  openDetails,
   options,
   onInterpret,
   children,
 }: {
   group: ResultGroup;
+  openDetails: Set<string>;
   options: ConversionOptions;
   onInterpret: (field: "date-order" | "reference-date") => void;
   children?: ReactNode;
@@ -109,7 +112,14 @@ function Details({
   );
   const occurrences = Math.max(...entries.map((entry) => entry.occurrences));
   return (
-    <details className="provenance">
+    <details
+      className="provenance"
+      open={openDetails.has(group.id)}
+      onToggle={(event) => {
+        if (event.currentTarget.open) openDetails.add(group.id);
+        else openDetails.delete(group.id);
+      }}
+    >
       <summary>{detailsSummary(entries, locale)}</summary>
       <div className="result-source">
         {unique(entries.map((entry) => entry.original)).map((original) => (
@@ -149,6 +159,7 @@ function Details({
 export function ResultCard({
   group,
   only,
+  openDetails,
   options,
   copyState,
   onCopy,
@@ -162,6 +173,8 @@ export function ResultCard({
   group: ResultGroup;
   /** The panel shows no other result, so this one can be larger. */
   only: boolean;
+  /** Ids of the results whose details are unfolded. */
+  openDetails: Set<string>;
   options: ConversionOptions;
   copyState: CopyState;
   onCopy: (result: TimeResult) => void;
@@ -271,7 +284,8 @@ export function ResultCard({
         </p>
       )}
       <div
-        className={pair ? "range-endpoints" : undefined}
+        // The two ends keep their columns when an edit makes one ambiguous.
+        className={mentions.length === 2 ? "range-endpoints" : undefined}
         data-single={(only && !group.range && !group.ambiguous) || undefined}
       >
         {mentions.map((mention) => {
@@ -324,6 +338,14 @@ export function ResultCard({
                                 {d.dateShift} day
                                 {Math.abs(d.dateShift) !== 1 ? "s" : ""}
                               </span>
+                            )}
+                            {/* The offset is the only thing that tells these
+                                clock times apart. */}
+                            {(targetRepeats(result, options.targetZone) ||
+                              (pair &&
+                                formatResult(pair[0], options).zone !==
+                                  formatResult(pair[1], options).zone)) && (
+                              <span className="target-offset">{d.zone}</span>
                             )}
                           </div>
                         </div>
@@ -385,7 +407,12 @@ export function ResultCard({
         })}
       </div>
       {sharedSource && <Source result={pair[0]} shared />}
-      <Details group={group} options={options} onInterpret={onInterpret}>
+      <Details
+        group={group}
+        openDetails={openDetails}
+        options={options}
+        onInterpret={onInterpret}
+      >
         {pair && (
           <div className="endpoint-copies">
             {pair.map((entry) => (

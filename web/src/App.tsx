@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
 } from "react";
 import { flushSync } from "react-dom";
 import type { Conversion, ConversionOptions, TimeResult } from "./engine/types";
@@ -122,12 +123,16 @@ export default function App({
   const installTrigger = useRef<HTMLButtonElement>(null);
   const installTitle = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (installHelp) installTitle.current?.focus();
+    if (!installHelp) return;
+    installTitle.current?.focus({ preventScroll: true });
+    installTitle.current?.parentElement?.scrollIntoView({ block: "nearest" });
   }, [installHelp]);
   const input = useRef<HTMLTextAreaElement>(null),
     copyField = useRef<HTMLTextAreaElement>(null);
   const resultPanel = useRef<HTMLElement>(null);
   const heldHeight = useRef(0);
+  /** Results whose details are unfolded, so a changed setting keeps them so. */
+  const openDetails = useRef(new Set<string>());
   const settingsHeading = useRef<HTMLHeadingElement>(null);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
@@ -147,7 +152,6 @@ export default function App({
   useEffect(() => {
     if (optionsOpen) setDateControlsRequested(true);
   }, [optionsOpen]);
-  const correctionFocus = useRef(false);
   const interpretationIntent = useRef(0);
   const [copyState, setCopyState] = useState<{
     id: string;
@@ -354,12 +358,6 @@ export default function App({
       media.removeEventListener("change", changed);
     };
   }, []);
-  useLayoutEffect(() => {
-    if (optionsOpen && correctionFocus.current) {
-      correctionFocus.current = false;
-      document.getElementById("source-zone")?.focus();
-    }
-  }, [optionsOpen]);
 
   useLayoutEffect(() => {
     if (!optionsOpen || !referenceFocus) return;
@@ -427,6 +425,9 @@ export default function App({
   function edit(value: string) {
     if (!value.trim()) committedGroups.current.clear();
     draft.current = value;
+    // A new message has its own results, so nothing of the old ones stays.
+    heldHeight.current = 0;
+    openDetails.current.clear();
     setText(value);
     invalidate();
   }
@@ -748,16 +749,14 @@ export default function App({
             : conversion.results.length
               ? "ready"
               : "idle";
+  const settingInvalid = !targetZone || !sourceZone || !referenceValid;
+  // Called before a setting changes, while its results are still on the page.
+  const holdHeight = () => {
+    if (groups.length && resultPanel.current)
+      heldHeight.current = resultPanel.current.offsetHeight;
+  };
   const awaitingSetting =
-    !!text.trim() &&
-    !groups.length &&
-    (busy || !targetZone || !sourceZone || !referenceValid);
-  useLayoutEffect(() => {
-    if (awaitingSetting || !resultPanel.current) return;
-    heldHeight.current = groups.length
-      ? resultPanel.current.getBoundingClientRect().height
-      : 0;
-  });
+    !!text.trim() && !groups.length && (busy || settingInvalid);
   const defaultsSummary = initializing
     ? ""
     : !sourceZone
@@ -908,7 +907,13 @@ export default function App({
               ref={resultPanel}
               // The settings follow this panel on one column. Hold its height
               // while a setting being changed has no result to show yet.
-              style={{ minHeight: awaitingSetting ? heldHeight.current : "" }}
+              style={
+                awaitingSetting && heldHeight.current
+                  ? ({
+                      "--held-height": `${heldHeight.current}px`,
+                    } as CSSProperties)
+                  : undefined
+              }
               aria-labelledby="result-title"
               aria-busy={busy}
             >
@@ -939,7 +944,7 @@ export default function App({
                             : summary}
                 </StatusIndicator>
                 {/* On one column the settings follow the results. */}
-                {groups.length > 0 && (
+                {(groups.length > 0 || (!!text.trim() && settingInvalid)) && (
                   <ActionButton
                     type="button"
                     className="text-button settings-shortcut"
@@ -1032,6 +1037,7 @@ export default function App({
                   <ResultCard
                     group={group}
                     only={groups.length === 1}
+                    openDetails={openDetails.current}
                     options={displayOptions}
                     copyState={copyState}
                     onCopy={copy}
@@ -1068,6 +1074,7 @@ export default function App({
                     label="Convert to"
                     value={prefs.target}
                     onChange={(target) => {
+                      holdHeight();
                       setPrefs({ ...prefs, target });
                       invalidateDisplay();
                     }}
@@ -1104,6 +1111,7 @@ export default function App({
                 value={prefs.dateOrder}
                 onChange={(dateOrder) => {
                   setDateOrderHighlighted(false);
+                  holdHeight();
                   setPrefs({ ...prefs, dateOrder });
                   invalidate();
                 }}
@@ -1145,6 +1153,7 @@ export default function App({
                   label="Source timezone"
                   value={prefs.source}
                   onChange={(source) => {
+                    holdHeight();
                     setPrefs({ ...prefs, source });
                     invalidate(true);
                   }}
@@ -1165,6 +1174,7 @@ export default function App({
                     describedBy="reference-date-help"
                     value={referenceDate}
                     onChange={(date) => {
+                      holdHeight();
                       setReferenceDate(date);
                       invalidate();
                     }}

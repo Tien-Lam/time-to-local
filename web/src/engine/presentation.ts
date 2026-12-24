@@ -133,7 +133,8 @@ export function referenceSummary(
     : undefined;
 }
 
-export function assumptionSummary(result: TimeResult, locale: string): string {
+/** What a reader should know without opening the details. */
+function cautions(result: TimeResult, locale: string): string[] {
   // "New York is on EDT on this date, an hour ahead of EST".
   const season = result.assumptions
     .find((value) => value.includes(" on this date, an hour "))
@@ -144,22 +145,34 @@ export function assumptionSummary(result: TimeResult, locale: string): string {
   )
     ? "May mean the next day"
     : undefined;
-  const assumed = assumedSummary(result, locale);
+  const date = assumedSummary(result, locale) ?? countedFrom(result, locale);
+  return [date, season, late].filter((value) => value !== undefined);
+}
+
+export function assumptionSummary(result: TimeResult, locale: string): string {
+  return detailsSummary([result], locale);
+}
+
+/** One line for a whole result, saying what its entries share only once. */
+export function detailsSummary(entries: TimeResult[], locale: string): string {
   return (
-    [assumed, season, late].filter(Boolean).join(" · ") ||
-    countedFrom(result, locale) ||
-    "Details"
+    [...new Set(entries.flatMap((entry) => cautions(entry, locale)))].join(
+      " · ",
+    ) || "Details"
   );
 }
 
-/** One line for a whole result; alternatives with more to say stay folded. */
-export function detailsSummary(entries: TimeResult[], locale: string): string {
-  const summaries = [
-    ...new Set(entries.map((entry) => assumptionSummary(entry, locale))),
-  ];
-  return summaries.length === 1
-    ? summaries[0]
-    : "Details · several assumptions";
+/** Whether clocks move back so that this converted time is shown twice. */
+export function targetRepeats(result: TimeResult, zone: string): boolean {
+  if (!result.instant) return false;
+  const clock = Temporal.Instant.from(result.instant)
+    .toZonedDateTimeISO(zone)
+    .toPlainDateTime();
+  const [earlier, later] = (["earlier", "later"] as const).map(
+    (disambiguation) =>
+      clock.toZonedDateTime(zone, { disambiguation }).epochMilliseconds,
+  );
+  return earlier !== later;
 }
 
 /** Whether the message gave no timezone, so a default stands in for it. */

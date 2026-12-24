@@ -3,11 +3,13 @@ import { convert } from "../web/src/engine/convert";
 import {
   assumptionSummary,
   copyRangeText,
+  detailsSummary,
   rangePair,
   referenceSummary,
   resultGroups,
   resultSummary,
   sourceDescription,
+  targetRepeats,
 } from "../web/src/engine/presentation";
 import type { ConversionOptions } from "../web/src/engine/types";
 const options: ConversionOptions = {
@@ -396,6 +398,29 @@ test("a time after midnight in one day's list says it may be the next day", () =
     "Details",
     "May mean the next day",
   ]);
+});
+
+test("a closed result names each caution it holds once", () => {
+  const summary = (text: string) =>
+    detailsSummary(convert(text, options).results, "en-AU");
+  expect(summary("July 15, 2026 9am PST to 1pm EST")).toBe(
+    "Los Angeles is on PDT on this date · New York is on EDT on this date",
+  );
+  expect(summary("April 9, 2026: 11pm, 1am UTC")).toBe("May mean the next day");
+  expect(summary("3pm ET, 4pm ET")).toBe(
+    "Assuming Mon, 6 Apr 2026 in New York",
+  );
+  expect(summary("April 9, 2026 3pm UTC")).toBe("Details");
+});
+
+test("a converted clock time that happens twice is recognised", () => {
+  const repeats = (text: string) =>
+    targetRepeats(convert(text, options).results[0], "America/New_York");
+  expect(repeats("Nov 1, 2026 5:30am UTC")).toBe(true);
+  expect(repeats("Nov 1, 2026 6:30am UTC")).toBe(true);
+  expect(repeats("Nov 1, 2026 7:30am UTC")).toBe(false);
+  // The skipped hour in March is never shown, so nothing there repeats.
+  expect(repeats("March 8, 2026 7:30am UTC")).toBe(false);
 });
 
 test("a repeating time says which day is shown", () => {
