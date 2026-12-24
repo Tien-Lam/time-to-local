@@ -12,6 +12,8 @@ export interface ConversionOptions {
 export interface Mention {
   index: number;
   length: number;
+  /** Results that share it here are alternatives to each other. */
+  group: string;
 }
 
 export interface TimeResult {

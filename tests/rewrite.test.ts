@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { applyChoices, questions } from "../web/src/engine/choices";
 import { convert } from "../web/src/engine/convert";
-import { clockBehind, shiftClock } from "../web/src/engine/pick";
+import { clockAt, momentAt, shiftClock } from "../web/src/engine/pick";
 import { rewriteMessage, rewrittenText } from "../web/src/engine/rewrite";
 import type { ConversionOptions } from "../web/src/engine/types";
 
@@ -48,6 +48,45 @@ for (const [message, expected] of [
     "Every Monday 5pm UTC on Discord",
     "Every Monday 5pm UTC, next 04:00 Tuesday 29 Dec (Sydney time) on Discord",
   ],
+  // Only the time's own words change.
+  [
+    "Raid is 8pm EST (5pm PST), be early.",
+    "Raid is 12:00 Thursday 24 Dec (Sydney time) (12:00 (Sydney time)), be early.",
+  ],
+  [
+    "Friday 3pm ET, Boston office shut",
+    "07:00 Saturday 26 Dec (Sydney time), Boston office shut",
+  ],
+  [
+    "Friday 3pm Eastern, New York office shut",
+    "07:00 Saturday 26 Dec (Sydney time), New York office shut",
+  ],
+  ["We start at 3pm UTC", "We start at 02:00 Friday 25 Dec (Sydney time)"],
+  ["Raid _3pm UTC_ ok", "Raid _02:00 Friday 25 Dec (Sydney time)_ ok"],
+  [
+    "Raid is now at 3pm UTC",
+    "Raid is now at 02:00 Friday 25 Dec (Sydney time)",
+  ],
+  [
+    "https://x.co/?t=8pm #raid-8pm log-2026-12-24T15:00:00Z.txt",
+    "https://x.co/?t=8pm #raid-8pm log-2026-12-24T15:00:00Z.txt",
+  ],
+  ["At <t:1798124400:F>!", "At 02:00 Friday 25 Dec (Sydney time)!"],
+  // Under a heading for another day, each time says its own.
+  [
+    "Friday 25 December\n- 3pm UTC: a\n- 4pm UTC: b",
+    "Friday 25 December\n- 02:00 Saturday 26 Dec (Sydney time): a\n- 03:00 Saturday 26 Dec (Sydney time): b",
+  ],
+  // Words that say more than was read keep the time as sent.
+  ...[
+    "8pm EST Friday\n9pm EST Saturday",
+    "Moved from Friday 7pm EST to Saturday 8pm EST",
+    "1st Monday of every month 7pm ET",
+    "every other Friday at 5pm PT",
+    "3 or 4pm PT",
+    "Raid 8pm EST may change",
+    "Friday: raid 8pm EST, Saturday: boss 9pm EST",
+  ].map((message) => [message, message] as const),
   // Nothing is guessed.
   ["Vote by Tuesday 3pm CST.", "Vote by Tuesday 3pm CST."],
   ["Nov 1 2026 1:30am in New York", "Nov 1 2026 1:30am in New York"],
@@ -145,6 +184,37 @@ test("a mention with only one reading keeps it, whatever CST means", () => {
   );
 });
 
+test("a time that another one could also mean is still asked about", () => {
+  const message = "Friday 3pm UTC+8, so Friday 3pm CST";
+  const { results } = convert(message, options);
+  expect(questions(results).map(({ subject }) => subject)).toEqual(["CST"]);
+  expect(rewrite(message)).toBe(
+    "18:00 Friday 25 Dec (Sydney time), so Friday 3pm CST",
+  );
+});
+
+test("an hour that repeats in the target timezone names its offset", () => {
+  expect(
+    rewrite(
+      "Nov 1 2027 0:00 UTC. Nov 7 2027 5:30 UTC, then 6:30 UTC",
+      "America/New_York",
+    ),
+  ).toContain("01:30 UTC-04:00");
+});
+
+test("no converted quote opens or closes a bracket alone", () => {
+  for (const message of [
+    "15:00 UTC (8am PDT / 11am EDT)",
+    "Pull (8pm EST) sharp",
+    "Lift 7:27 a.m. PST (10:27 a.m. EST / 1527 UTC) on December 17",
+  ]) {
+    const { results } = convert(message, options);
+    for (const passage of rewriteMessage(message, results, options))
+      if (passage.kind === "converted")
+        expect(passage.original).toMatch(/^[^()]*$/);
+  }
+});
+
 test("an unknown answer leaves every reading in place", () => {
   const { results } = convert("Friday 3pm CST", options);
   expect(applyChoices(results, { other: "x" })).toHaveLength(2);
@@ -152,18 +222,27 @@ test("an unknown answer leaves every reading in place", () => {
   expect(applyChoices(results, { [asked.id]: "x" })).toHaveLength(2);
 });
 
-test("the target clock finds the source clock, and steps cross midnight", () => {
-  expect(
-    clockBehind(
-      "2026-12-25T10:30:00",
-      "Australia/Sydney",
-      "America/Los_Angeles",
-    ),
-  ).toBe("2026-12-24T15:30:00");
-  // Sydney's clocks skip 2:30 on this date.
-  expect(
-    clockBehind("2026-10-04T02:30:00", "Australia/Sydney", "UTC"),
-  ).toBeUndefined();
+test("a clock moves on through a change of the clocks", () => {
+  const move = (clock: string, zone: string, from: string) =>
+    clockAt(momentAt(clock, zone, from), "UTC");
+  const newYork = "America/New_York";
+  // New York skips 2:00 to 3:00 on 8 March, and repeats 1:00 to 2:00 on 1 Nov.
+  const before = "2026-03-08T06:45:00Z";
+  expect(move("2026-03-08T02:00:00", newYork, before)).toBe(
+    "2026-03-08T07:00:00",
+  );
+  expect(move("2026-03-08T02:45:00", newYork, "2026-03-08T07:00:00Z")).toBe(
+    "2026-03-08T06:45:00",
+  );
+  expect(move("2026-11-01T01:45:00", newYork, "2026-11-01T05:30:00Z")).toBe(
+    "2026-11-01T05:45:00",
+  );
+  expect(move("2026-11-01T01:45:00", newYork, "2026-11-01T06:30:00Z")).toBe(
+    "2026-11-01T06:45:00",
+  );
+  expect(move("2026-11-01T01:45:00", newYork, "2026-11-01T07:00:00Z")).toBe(
+    "2026-11-01T06:45:00",
+  );
   expect(shiftClock("2026-12-31T23:50:00", 15)).toBe("2027-01-01T00:05:00");
   expect(shiftClock("2026-03-01T00:05:00", -15)).toBe("2026-02-28T23:50:00");
 });

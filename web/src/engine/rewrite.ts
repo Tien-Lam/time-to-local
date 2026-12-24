@@ -1,3 +1,5 @@
+import { clockAt } from "./pick";
+import { targetRepeats } from "./presentation";
 import { formatResult } from "./time";
 import type { ConversionOptions, TimeResult } from "./types";
 import { zoneName } from "./zones";
@@ -19,29 +21,209 @@ export type Passage =
 interface Span {
   start: number;
   end: number;
-  results: TimeResult[];
+  /** What is read here. Entries of one group are alternatives. */
+  entries: { result: TimeResult; group: string }[];
+  /** Whether replacing these words alone keeps the message true. */
+  safe: boolean;
 }
+
+const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+const WEEKDAY =
+  "(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:days?)?\\b";
+const MONTH =
+  "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\b\\.?";
+const MONTH_DAY = `(?:${MONTH}[ \\t]?\\d{1,2}(?:st|nd|rd|th)?(?![\\d:.]|[ \\t]?[ap]m)|\\b\\d{1,2}(?:st|nd|rd|th)?[ \\t](?:of[ \\t])?${MONTH})`;
+const DATE_WORD = `(?:${WEEKDAY}|${MONTH_DAY}|\\b(?:today|tonight|tomorrow|yesterday)\\b)`;
+const HAS_DATE = new RegExp(`${DATE_WORD}|\\d`, "i");
+const HAS_DATE_WORD = new RegExp(DATE_WORD, "i");
+const DATE_FIRST = new RegExp(
+  `^[ \\t]*,?[ \\t]*(?:(?:(?:on|this|next)[ \\t])?${DATE_WORD}|\\((?:on[ \\t])?${DATE_WORD}[^()]{0,12}\\))`,
+  "i",
+);
+const WEEKDAY_LAST = new RegExp(`\\b${WEEKDAY},[ \\t]*$`, "i");
+const CLOCK = /\d[:.]\d\d|\d[ \t]?[ap]\.?m\b|noon|midnight|midday/i;
+const DATE_LAST = new RegExp(
+  `(?:${DATE_WORD}|\\b(?:week|month))[ \\t]*[,:–—-]?[ \\t]*(?:(?:at|from|by)[ \\t]*)?$`,
+  "i",
+);
+const REPEATS = "every|each|weekly|bi-?weekly|fortnightly|monthly|alternat\\w+";
+const REPEATS_BEFORE = new RegExp(
+  `\\b(?:(?:${REPEATS})\\b|(?:first|second|third|fourth|last|1st|2nd|3rd|4th)[ \\t]${WEEKDAY})[^.!?\\n]{0,30}$`,
+  "i",
+);
+const REPEATS_AFTER = new RegExp(`^[^.!?\\n]{0,4}\\b(?:${REPEATS})\\b`, "i");
+/** Repeats that the next date alone cannot stand for. */
+const SOME_WEEKS =
+  /\b(?:every[ \t]other|every[ \t](?:\d+|two|three|four)[ \t]weeks|alternat\w+|bi-?weekly|fortnightly)\b/i;
+/** "8pm EST may change" is no date in May. */
+const MAY = /(?<!\d(?:st|nd|rd|th)?[ \t](?:of[ \t])?)\bmay\b(?![ \t]*\d)/;
+const DATE_AT_END = new RegExp(`(?<=\\S.*)${DATE_WORD}$`, "i");
+const REPEATS_WITHIN = new RegExp(`\\b(?:${REPEATS})\\b`, "i");
+/** Text that names something rather than giving a time. */
+const NAMES =
+  /(?:[a-z][a-z\d+.-]*:\/\/|www\.)\S+|(?<![\p{L}\p{N}])#[\p{L}\p{N}_-]+|[\w.+-]+@[\w-]+\.\w+/giu;
+/** "raid-8pm" or "8pm-raid", and "3 or 4pm", which this would half convert. */
+const PART_BEFORE =
+  /[\p{L}\p{N}][-_.=]?$|(?:^|[^\d:./-])\d{1,2}(?::\d\d)?[ \t]*(?:[/&–-]|\b(?:or|and|to|through)\b)[ \t]*$/iu;
+const PART_AFTER =
+  /^(?:[-_]?[\p{L}\p{N}]|[ \t]*\([ \t]*\d{1,2}(?::\d\d)?[ \t][A-Z]{2,4}\b|[ \t]*[/|][ \t]*(?:[A-Z]{2,5}\b(?!:)|\d{1,2}(?![\d:.]|[ \t]?[ap]\.?m)))/u;
+
+const repeating = ({ assumptions }: TimeResult) =>
+  assumptions.some((value) => value.startsWith("Repeats "));
+
+/** Whether the days a quote names are the ones its times fall on. A quote that
+ * says more than was read ("from Friday 7pm to Saturday 8pm") must stay. */
+function daysAgree(quote: string, results: readonly TimeResult[]): boolean {
+  const dates = results.flatMap(({ instant, sourceZone }) =>
+    instant ? [new Date(`${clockAt(instant, sourceZone)}Z`)] : [],
+  );
+  const weekdays = quote.match(new RegExp(`\\b${WEEKDAY}`, "gi")) ?? [];
+  const days = quote.match(new RegExp(MONTH_DAY, "gi")) ?? [];
+  return (
+    weekdays.every((word) =>
+      dates.some(
+        (date) => WEEKDAYS[date.getUTCDay()] === word.slice(0, 3).toLowerCase(),
+      ),
+    ) &&
+    days.every((word) =>
+      dates.some((date) => date.getUTCDate() === +word.match(/\d+/)![0]),
+    )
+  );
+}
+
+/** The line that gives the time, where the others only head it with a date.
+ * The date can stay, as the converted time brings its own. */
+function clockLine(quote: string): { start: number; end: number } | undefined {
+  let start = 0;
+  const lines = quote.split("\n").map((text) => {
+    const line = { start, end: start + text.trimEnd().length, text };
+    start += text.length + 1;
+    return line;
+  });
+  const timed = lines.filter(({ text }) => CLOCK.test(text));
+  if (
+    timed.length === 1 &&
+    lines.every(
+      (line) =>
+        line === timed[0] ||
+        !line.text.trim() ||
+        HAS_DATE_WORD.test(line.text) ||
+        /\b\d{4}\b/.test(line.text),
+    )
+  )
+    return timed[0];
+}
+
+/** Whether every opening bracket closes again. */
+const balanced = (text: string) =>
+  text.split("(").length === text.split(")").length;
 
 /** Each place that gives a time. Overlapping quotes share one. */
 function spans(message: string, results: readonly TimeResult[]): Span[] {
+  const names = [...message.matchAll(NAMES)].map((match) => ({
+    start: match.index,
+    end: match.index + match[0].length,
+  }));
   const found = results
     .flatMap((result) =>
-      (result.mentions ?? []).map(({ index, length }) => ({
-        start: index,
-        end: index + length,
-        results: [result],
-      })),
+      (result.mentions ?? []).map(({ index, length, group }): Span => {
+        let [start, end] = [index, index + length];
+        // Discord's own timestamp is one token.
+        const token = message.slice(end).match(/^(?::[a-zA-Z])?>/)?.[0];
+        if (token && message.slice(start - 3, start) === "<t:") {
+          start -= 3;
+          end += token.length;
+        }
+        return { start, end, entries: [{ result, group }], safe: true };
+      }),
     )
-    .filter(({ start, end }) => start >= 0 && end <= message.length)
+    .filter(
+      ({ start, end }) =>
+        start >= 0 &&
+        end <= message.length &&
+        // "Now" says no clock time, so none belongs in its place.
+        /\d|noon|midnight|midday/i.test(message.slice(start, end)) &&
+        !names.some((name) => start < name.end && end > name.start),
+    )
     .sort((a, b) => a.start - b.start || a.end - b.end);
   const merged: Span[] = [];
   for (const span of found) {
     const previous = merged.at(-1);
     if (previous && span.start < previous.end) {
       previous.end = Math.max(previous.end, span.end);
-      previous.results.push(...span.results);
+      previous.entries.push(...span.entries);
     } else merged.push(span);
   }
+  for (const span of merged) {
+    const quote = message.slice(span.start, span.end);
+    const read = span.entries.map(({ result }) => result);
+    if (read.some(repeating)) continue;
+    if (MAY.test(quote) || !daysAgree(quote, read)) span.safe = false;
+    if (!quote.includes("\n")) continue;
+    const line = clockLine(quote);
+    if (line) {
+      span.end = span.start + line.end;
+      span.start += line.start;
+    } else span.safe = false;
+  }
+  merged.forEach((span, index) => {
+    const quote = message.slice(span.start, span.end);
+    const before = message
+      .slice(merged[index - 1]?.end ?? 0, span.start)
+      .replace(/^[^]*\n/, "");
+    const after = message
+      .slice(span.end, merged[index + 1]?.start)
+      .replace(/\n[^]*$/, "");
+    const read = span.entries.map(({ result }) => result);
+    const next = merged[index + 1];
+    if (PART_BEFORE.test(before) || PART_AFTER.test(after) || !balanced(quote))
+      span.safe = false;
+    if (
+      SOME_WEEKS.test(quote) ||
+      SOME_WEEKS.test(before.slice(-40)) ||
+      SOME_WEEKS.test(after.slice(0, 40))
+    )
+      span.safe = false;
+    if (read.some(repeating)) return;
+    if (
+      REPEATS_BEFORE.test(before) ||
+      REPEATS_AFTER.test(after) ||
+      REPEATS_WITHIN.test(quote) ||
+      DATE_FIRST.test(after) ||
+      (DATE_LAST.test(before) &&
+        // "Not Tuesday, Wednesday 3pm ET" names each day by itself.
+        !(WEEKDAY_LAST.test(before) && HAS_DATE_WORD.test(quote)))
+    )
+      span.safe = false;
+    // "8pm EST Friday", newline, "9pm EST": the next quote took this one's day.
+    // "8pm EST, Saturday: boss 9pm EST": that day heads what follows it.
+    if (/^[ \t]*:/.test(after) && DATE_AT_END.test(quote)) {
+      span.safe = false;
+      if (next) next.safe = false;
+    }
+    const dateless = (span: Span) =>
+      !HAS_DATE_WORD.test(message.slice(span.start, span.end)) &&
+      span.entries.some(({ result }) =>
+        result.assumptions.some((value) => value.startsWith("Date assumed: ")),
+      );
+    if (
+      next &&
+      dateless(span) &&
+      /^[ \t]*,?[ \t]*$/.test(message.slice(span.end, next.start)) &&
+      DATE_FIRST.test(message.slice(next.start, next.end))
+    )
+      span.safe = next.safe = false;
+  });
+  // "7am PST (10am EST) on Friday": a day after the bracket is for all of it.
+  merged.forEach((span, index) => {
+    if (balanced(message.slice(span.start, span.end))) return;
+    for (const earlier of merged.slice(0, index))
+      if (
+        !message.slice(earlier.end, span.start).includes("\n") &&
+        !HAS_DATE_WORD.test(message.slice(earlier.start, earlier.end))
+      )
+        earlier.safe = false;
+  });
   return merged;
 }
 
@@ -53,7 +235,8 @@ export function clockName(zone: string): string {
 
 /**
  * The message with its times in the target timezone. Nothing is guessed: a time
- * that still has several readings, or none, stays as it was sent.
+ * stays as it was sent while it has several readings, or none, and where the
+ * words around it say more than was read, such as "every other Friday".
  */
 export function rewriteMessage(
   message: string,
@@ -64,7 +247,13 @@ export function rewriteMessage(
     undefined,
 ): Passage[] {
   const locale = options.locale || "en-AU";
-  const clock = (result: TimeResult) => formatResult(result, options).time;
+  const clock = (result: TimeResult) => {
+    const { time, zone } = formatResult(result, options);
+    // Only the offset tells the two apart when clocks move back.
+    return targetRepeats(result, options.targetZone)
+      ? `${time} ${zone.split(" ")[0]}`
+      : time;
+  };
   const day = (result: TimeResult) => {
     const fixed = /^[+-]/.test(options.targetZone);
     const { date } = formatResult(result, options);
@@ -100,15 +289,19 @@ export function rewriteMessage(
   for (const span of spans(message, results)) {
     const original = message.slice(span.start, span.end);
     plain(span.start);
+    // Another line, or another day named in between, makes a time without its
+    // date read as that day's.
+    const between = message.slice(from, span.start);
+    if (/\n/.test(between) || HAS_DATE.test(between)) said = undefined;
     from = span.end;
     // Alternatives share a group, so each group must settle on one reading.
     const groups = new Map<string, TimeResult[]>();
-    for (const result of new Set(span.results))
-      groups.set(result.group, [...(groups.get(result.group) ?? []), result]);
+    for (const { result, group } of span.entries)
+      groups.set(group, [...(groups.get(group) ?? []), result]);
     const settled = [...groups.values()].map((entries) =>
       entries.length === 1 ? entries[0] : choose(entries),
     );
-    if (settled.some((result) => !result?.instant)) {
+    if (!span.safe || settled.some((result) => !result?.instant)) {
       passages.push({ kind: "open", text: original });
       said = undefined;
       continue;
@@ -131,9 +324,7 @@ export function rewriteMessage(
       return joint + time;
     });
     // "Every Monday" is more than its next date, so those words stay.
-    const repeats = moments.some((result) =>
-      result.assumptions.some((value) => value.startsWith("Repeats ")),
-    );
+    const repeats = moments.some(repeating);
     if (repeats) passages.push({ kind: "text", text: `${original}, next ` });
     passages.push({
       kind: "converted",

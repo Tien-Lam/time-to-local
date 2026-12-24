@@ -14,33 +14,38 @@ export function Rewritten({
   const length = passages.reduce((sum, { text }) => sum + text.length, 0);
   const long = length > 600;
   return (
-    <div
-      className="rewritten"
-      data-length={long ? "long" : length > 220 ? "medium" : "short"}
-      // A long message scrolls by itself, so the skies stay in reach.
-      {...(long
-        ? { tabIndex: 0, role: "group", "aria-label": "Converted message" }
-        : {})}
-    >
-      {passages.map((passage, index) => {
-        if (passage.kind === "text") return passage.text;
-        if (passage.kind === "open")
+    <>
+      <div
+        className="rewritten"
+        data-length={long ? "long" : length > 220 ? "medium" : "short"}
+        // A long message scrolls by itself, so the skies stay in reach.
+        {...(long
+          ? { tabIndex: 0, role: "group", "aria-label": "Converted message" }
+          : {})}
+      >
+        {passages.map((passage, index) => {
+          if (passage.kind === "text") return passage.text;
+          if (passage.kind === "open")
+            return (
+              <span className="passage-open" key={index}>
+                {passage.text}
+              </span>
+            );
+          const { mark, ink } = skyAt(minuteOf(clockAt(passage.instant, zone)));
           return (
-            <span className="passage-open" key={index}>
+            <mark
+              key={index}
+              style={{ background: mark, color: ink }}
+              title={`Sent as “${passage.original}”`}
+            >
               {passage.text}
-            </span>
+            </mark>
           );
-        const { mark, ink } = skyAt(minuteOf(clockAt(passage.instant, zone)));
-        return (
-          <mark
-            key={index}
-            style={{ background: mark, color: ink }}
-            title={`Sent as “${passage.original}”`}
-          >
-            {passage.text}
-          </mark>
-        );
-      })}
-    </div>
+        })}
+      </div>
+      {passages.some(({ kind }) => kind === "open") && (
+        <p className="rewritten-note">Underlined times are as sent.</p>
+      )}
+    </>
   );
 }

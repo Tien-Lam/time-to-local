@@ -30,7 +30,7 @@ import {
 } from "./zones";
 import type { ZoneChoice } from "./zones";
 import { civilInstants } from "./time";
-import { reword, zoneAfter } from "./wording";
+import { reword, endsWithZone, zoneAfter } from "./wording";
 import { LAST_MINUTE } from "./wording-pairs";
 import { noteFor } from "./wording-notes";
 import type { Repeat } from "./wording-repeats";
@@ -477,9 +477,14 @@ export function convert(
         mention.index,
         mention.index + mention.length,
       );
-      const text = written.text
+      const quote = written.text
         .replace(AFTER_ZONE, (tail) => tail.match(TO_LAST_DATE_WORD)?.[0] ?? "")
-        .replace(/[\s,;:]+$/, "");
+        .replace(/[\s,;:([]+$/, "");
+      const lead = written.text.match(/^(?:(?:at|from|by)[ \t]+)?/i)![0].length;
+      const text = withoutStrayClose(
+        withoutNextWords(withoutStrayClose(quote.slice(lead))),
+      );
+      const index = written.index + lead;
       const named = result.assumptions.every(
         (value) =>
           !/^(?:Source timezone assumed|Timezone from message context): /.test(
@@ -487,13 +492,16 @@ export function convert(
           ),
       );
       const place =
-        named && !text.includes(result.sourceLabel.split(" · ")[0])
-          ? zoneAfter(
-              message.slice(written.index + text.length),
-              result.sourceZone,
-            )
+        named &&
+        !text.includes(result.sourceLabel.split(" · ")[0]) &&
+        !endsWithZone(text)
+          ? zoneAfter(message.slice(index + text.length), result.sourceZone)
           : 0;
-      return { index: written.index, length: text.length + place };
+      return {
+        ...mention,
+        index,
+        length: text.length + place,
+      };
     });
   if (wording.text === message)
     return {
@@ -529,6 +537,28 @@ export function convert(
 }
 
 /** Words after a bracket or "AoE", which end a time unless they are a date. */
+/** "5pm PST)" closes a bracket that opened before the time. */
+function withoutStrayClose(text: string): string {
+  const close = text.match(/[)\]]$/)?.[0];
+  if (!close) return text;
+  const count = (bracket: string) => text.split(bracket).length;
+  return count(close) > count(close === ")" ? "(" : "[")
+    ? withoutStrayClose(text.slice(0, -1).trimEnd())
+    : text;
+}
+/** "3pm Eastern, New York office shut" is a time and then more of a sentence. */
+function withoutNextWords(text: string): string {
+  const words = text.match(/(?:[ \t]+\p{Ll}+)+$/u);
+  if (!words || PART_OF_DAY.test(words[0])) return text;
+  const before = text.slice(0, words.index);
+  if (!endsWithZone(before)) return text;
+  // "3pm ET, Boston office": the place after the comma belongs to the office.
+  const own = before.replace(/,[^,]*$/, "");
+  if (own !== before && endsWithZone(own)) return own;
+  return before + (words[0].match(TO_LAST_DATE_WORD)?.[0] ?? "");
+}
+const PART_OF_DAY =
+  /\b(?:morning|noon|afternoon|evening|night|midnight|time)\b/;
 const AFTER_ZONE = /(?<=\)|\bAoE|\bon[ \t-](?:the[ \t])?earth)[^)\d]*$/i;
 const TO_LAST_DATE_WORD = rule(
   `^.*\\b(?:today|tonight|tomorrow|${calendarWord})`,
@@ -2451,14 +2481,21 @@ function convertWording(
     result.original = text.slice(from, Math.max(last, end));
     result.sourceIndex = from;
   }
+  // The same time in two places is one result, unless one of them could also
+  // mean something else: "3pm UTC+8, so 3pm CST".
+  const readings = new Map<string, Set<string>>();
+  for (const { group, instant, dateOnly, sourceZone } of results) {
+    const own = readings.get(group) ?? new Set();
+    readings.set(group, own.add(`${instant || dateOnly} ${sourceZone}`));
+  }
   const merged = new Map<string, TimeResult>();
   for (const r of results.sort((a, b) => a.sourceIndex - b.sourceIndex)) {
     const source = r.sourceZone === "+00:00" ? "UTC" : r.sourceZone;
-    const key = `${r.instant || r.dateOnly}|${source}|${r.endpoint || ""}|${r.rangeId || ""}`;
+    const key = `${r.instant || r.dateOnly}|${source}|${r.endpoint || ""}|${r.rangeId || ""}|${readings.get(r.group)!.size > 1 ? [...readings.get(r.group)!] : ""}`;
     const previous = merged.get(key);
     r.mentions = [
       ...(previous?.mentions ?? []),
-      { index: r.sourceIndex, length: r.original.length },
+      { index: r.sourceIndex, length: r.original.length, group: r.group },
     ];
     if (previous) {
       if (

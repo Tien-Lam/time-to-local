@@ -59,6 +59,7 @@ import { Checkbox } from "./components/ui/Checkbox";
 import { StatusIndicator } from "./components/ui/StatusIndicator";
 import { Disclosure } from "./components/Disclosure";
 import { About, GITHUB_URL } from "./components/About";
+import type { PickedTime } from "./engine/pick";
 import { SimpleConverter, TIME_FORMATS } from "./components/SimpleConverter";
 import { ConverterGuide, ConverterIntro } from "./components/ConverterGuide";
 import { SITE_TITLE } from "./site";
@@ -113,7 +114,7 @@ export default function App({
   /** The tab that any Copy feedback belongs to. */
   const copyTab = useRef(tab.current);
   // Like the message, a picked time stays in memory.
-  const [picked, setPicked] = useState<string>();
+  const [picked, setPicked] = useState<PickedTime>();
   const [entering, setEntering] = useState(
     // Static panels start their CSS-only entrance with the HTML. Hydration
     // retains that presentation instead of hiding/restarting painted content.
@@ -173,6 +174,7 @@ export default function App({
   const pastedWhole = useRef(false);
   const inputPanel = useRef<HTMLElement>(null);
   const inputHeading = useRef<HTMLHeadingElement>(null);
+  const inputFocused = useRef(false);
   /** Results whose details are unfolded, so a changed setting keeps them so. */
   const openDetails = useRef(new Set<string>());
   const settingsHeading = useRef<HTMLHeadingElement>(null);
@@ -248,7 +250,9 @@ export default function App({
       window.scrollTo(0, 0);
     } else if (previous === "about") {
       (view === "message"
-        ? input.current
+        ? input.current?.hidden
+          ? inputHeading.current
+          : input.current
         : document.querySelector<HTMLElement>(".view-tabs [aria-current]")
       )?.focus({ preventScroll: true });
       window.scrollTo(0, 0);
@@ -754,6 +758,7 @@ export default function App({
       receiveImport(value, "Clipboard", version);
     } catch {
       if (importId !== importRequest.current) return;
+      flushSync(() => setFinished(false));
       setNotice(
         "Paste directly into the message box using your keyboard or touch menu.",
       );
@@ -878,6 +883,17 @@ export default function App({
   const passages = rewriting
     ? rewriteMessage(text, results, displayOptions)
     : [];
+  // The field and the buttons that go away hand their focus on.
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    if (
+      inputFocused.current &&
+      (!active || active === document.body || active.closest("[hidden]"))
+    )
+      (rewriting ? inputHeading : input).current?.focus({
+        preventScroll: true,
+      });
+  }, [rewriting]);
   const converted = passages.some((passage) => passage.kind === "converted");
   const settingInvalid = !targetZone || !sourceZone || !referenceValid;
   const awaitingSetting =
@@ -956,7 +972,9 @@ export default function App({
           hidden={aboutOpen}
         >
           <h1 className="sr-only">Time zone converter</h1>
-          {!rewriting && <ConverterIntro picking={tab.current === "time"} />}
+          {(!rewriting || tab.current === "time") && (
+            <ConverterIntro picking={tab.current === "time"} />
+          )}
           <noscript>
             <p className="javascript-notice">
               Enable JavaScript to use the converter.
@@ -967,9 +985,9 @@ export default function App({
             <PopoverVisibilityContext.Provider value>
               <SimpleConverter
                 picked={picked}
-                onPick={(civil) => {
+                onPick={(time) => {
                   clearCopy();
-                  setPicked(civil);
+                  setPicked(time);
                 }}
                 choices={prefs}
                 onChoose={(choices) => {
@@ -997,6 +1015,13 @@ export default function App({
               className="input-panel"
               aria-labelledby="input-title"
               ref={inputPanel}
+              onFocus={() => (inputFocused.current = true)}
+              onBlur={({ target, relatedTarget, currentTarget }) => {
+                // An element that goes away leaves its focus to this panel.
+                inputFocused.current = relatedTarget
+                  ? currentTarget.contains(relatedTarget)
+                  : !!target.closest("[hidden]");
+              }}
             >
               <div className="panel-heading input-heading">
                 <h2 id="input-title" ref={inputHeading} tabIndex={-1}>
@@ -1051,6 +1076,8 @@ export default function App({
                     event.currentTarget;
                   pastedWhole.current =
                     selectionEnd - selectionStart === value.length;
+                  // An image, or the same text again, changes nothing.
+                  setTimeout(() => (pastedWhole.current = false));
                 }}
                 onCompositionStart={() => {
                   composition.current = true;
@@ -1134,7 +1161,11 @@ export default function App({
                     type="button"
                     variant="outline"
                     className={rewriting ? "as-sent" : "send-button"}
-                    onPress={() => (rewriting ? setFinished(false) : send())}
+                    onPress={() => {
+                      if (!rewriting) return send();
+                      clearCopy();
+                      setFinished(false);
+                    }}
                   >
                     {rewriting ? "Show as sent" : "Send"}
                   </ActionButton>
@@ -1458,10 +1489,16 @@ export default function App({
                   type="button"
                   className="text-button"
                   onPress={() => {
-                    edit(pendingImport.text);
-                    setPendingImport(undefined);
-                    setNotice("Imported text received.");
-                    input.current?.focus();
+                    flushSync(() => {
+                      edit(pendingImport.text);
+                      setFinished(true);
+                      setPendingImport(undefined);
+                      setNotice("Imported text received.");
+                    });
+                    (input.current?.hidden
+                      ? inputHeading
+                      : input
+                    ).current?.focus();
                   }}
                 >
                   Replace with imported text

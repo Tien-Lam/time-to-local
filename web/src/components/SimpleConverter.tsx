@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import {
   clockAt,
-  clockBehind,
   describeClock,
+  momentAt,
   pickedTimes,
   shiftClock,
   zoneDifference,
+  type PickedTime,
 } from "../engine/pick";
 import { formatResult } from "../engine/time";
 import type { ConversionOptions, TimeResult } from "../engine/types";
@@ -60,6 +61,10 @@ function ZoneField({
   );
 }
 
+/** "Second occurrence", of an hour that the clocks move back over. */
+const occurrence = (result: TimeResult) =>
+  result.interpretation!.split(" (")[0];
+
 /** Converts one chosen date and time, without a message to read it from. */
 export function SimpleConverter({
   picked,
@@ -71,9 +76,9 @@ export function SimpleConverter({
   copyState,
   onCopy,
 }: {
-  /** The date and time on the source clock. Undefined follows the present. */
-  picked: string | undefined;
-  onPick: (civil: string | undefined) => void;
+  /** Undefined follows the present. */
+  picked: PickedTime | undefined;
+  onPick: (time: PickedTime | undefined) => void;
   choices: Choices;
   onChoose: (choices: Partial<Choices>) => void;
   device: string;
@@ -101,7 +106,7 @@ export function SimpleConverter({
   // The fields keep showing a date while a timezone's name is being typed.
   const lastFrom = useRef(from ?? device);
   if (from) lastFrom.current = from;
-  const civil = picked ?? clockAt(now, lastFrom.current);
+  const civil = picked?.civil ?? clockAt(now, lastFrom.current);
   const options: ConversionOptions = {
     sourceZone: lastFrom.current,
     targetZone: to ?? device,
@@ -114,13 +119,22 @@ export function SimpleConverter({
       ? pickedTimes(civil, options).filter(
           // The present moment is known, even in an hour that repeats.
           ({ instant }, _, all) =>
-            picked !== undefined ||
             all.length < 2 ||
-            Math.abs(Date.parse(instant!) - Date.parse(now)) < 60_000,
+            (picked
+              ? // Another timezone can leave the moment behind.
+                !all.some((other) => other.instant === picked.instant) ||
+                instant === picked.instant
+              : Math.abs(Date.parse(instant!) - Date.parse(now)) < 60_000),
         )
       : [];
   const repeats = results.length > 1;
   const clock = describeClock(civil, options);
+  const pickMoment = (instant: string, slot?: number) =>
+    onPick({
+      civil: clockAt(instant, options.sourceZone),
+      instant,
+      ...(slot === undefined ? {} : { slot }),
+    });
   const sweep = (label: string, at: string, pick: (clock: string) => void) => (
     <DaySlider
       label={label}
@@ -141,12 +155,17 @@ export function SimpleConverter({
               place={0}
               span={2}
               ground={<span>Drag the sun or moon to change the time.</span>}
-              sweep={sweep("Time of day", civil, onPick)}
+              sweep={sweep("Time of day", civil, (source) =>
+                onPick({ civil: source }),
+              )}
             >
               <div className="result-output">
                 <p className="sky-city">{zoneName(lastFrom.current)}</p>
                 <HeroTime time={clock.time} />
                 <p className="result-date">{clock.date}</p>
+                {!repeats && results[0]?.interpretation && (
+                  <p className="range-label">{occurrence(results[0])}</p>
+                )}
               </div>
             </Sky>
           </div>
@@ -154,21 +173,21 @@ export function SimpleConverter({
             {to ? `In ${zoneName(to)}` : "Converted time"}
           </h2>
           {results.map((result, index) => {
+            // The sky being dragged stays when the other one goes.
+            const slot = repeats ? index : (picked?.slot ?? 0);
             const shown = formatResult(result, options);
             const there = clockAt(result.instant!, options.targetZone);
             return (
-              <div className="result picked-result" key={result.id}>
+              <div className="result picked-result" key={slot}>
                 <Sky
                   minute={minuteOf(there)}
                   place={index * 2 + 2}
                   span={2}
                   sweep={sweep(
-                    `Time in ${zoneName(to!)}${repeats ? `, ${result.interpretation!.split(" (")[0].toLowerCase()}` : ""}`,
+                    `Time in ${zoneName(to!)}${repeats ? `, ${occurrence(result).toLowerCase()}` : ""}`,
                     there,
-                    (target) => {
-                      const source = clockBehind(target, to!, from!);
-                      if (source) onPick(source);
-                    },
+                    (target) =>
+                      pickMoment(momentAt(target, to!, result.instant!), slot),
                   )}
                   ground={
                     <ActionButton
@@ -193,9 +212,7 @@ export function SimpleConverter({
                       <DayShift days={shown.dateShift} />
                     </div>
                     {repeats && (
-                      <p className="range-label">
-                        {result.interpretation!.split(" (")[0]}
-                      </p>
+                      <p className="range-label">{occurrence(result)}</p>
                     )}
                   </div>
                 </Sky>
@@ -237,7 +254,16 @@ export function SimpleConverter({
                 variant="iconAction"
                 className={minutes < 0 ? "step-back" : "step-on"}
                 aria-label={`15 minutes ${minutes < 0 ? "earlier" : "later"}`}
-                onPress={() => onPick(shiftClock(civil, minutes))}
+                onPress={() => {
+                  // Through the hour that repeats, rather than over it.
+                  if (results.length === 1)
+                    pickMoment(
+                      new Date(
+                        Date.parse(results[0].instant!) + minutes * 60_000,
+                      ).toISOString(),
+                    );
+                  else onPick({ civil: shiftClock(civil, minutes) });
+                }}
               >
                 <ControlIcon name="chevron" size={20} />
               </ActionButton>
@@ -259,11 +285,12 @@ export function SimpleConverter({
           hourCycle={choices.hourCycle}
           sliderless
           onChange={(part) =>
-            onPick(
-              "date" in part
-                ? part.date + civil.slice(10)
-                : `${civil.slice(0, 10)}T${part.time}`,
-            )
+            onPick({
+              civil:
+                "date" in part
+                  ? part.date + civil.slice(10)
+                  : `${civil.slice(0, 10)}T${part.time}`,
+            })
           }
         />
       </section>
@@ -292,7 +319,10 @@ export function SimpleConverter({
               // The same moment, now read from the other side. A repeated or
               // skipped time names no one moment, so its clock stays instead.
               if (picked !== undefined && results.length === 1)
-                onPick(clockAt(results[0].instant!, options.targetZone));
+                onPick({
+                  civil: clockAt(results[0].instant!, options.targetZone),
+                  instant: results[0].instant!,
+                });
               onChoose({ pickFrom: choices.pickTo, pickTo: choices.pickFrom });
             }}
           >

@@ -83,6 +83,14 @@ function phraseZone(written: string): Phrase | undefined {
   const zones = cityZones(place, true);
   return zones.length === 1 ? known(zones[0]) : undefined;
 }
+/** Whether the words that give a time already name a timezone at their end. */
+export function endsWithZone(text: string): boolean {
+  const words = text.replace(/[)\]]$/, "").split(/[ \t([]+/);
+  return [1, 2, 3, 4].some((count) => {
+    const last = words.slice(-count).join(" ");
+    return count <= words.length && !/^\d/.test(last) && !!phraseZone(last);
+  });
+}
 /** The length of a timezone or place named straight after a time, if it is this
  * one: " Tokyo", ", London time", " (Paris)". */
 export function zoneAfter(text: string, zone: string): number {

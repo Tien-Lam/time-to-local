@@ -183,6 +183,178 @@ test("either sky's sun or moon sets the time", async ({ page }) => {
   ]);
 });
 
+test("keyboard focus stays with the message as its view turns", async ({
+  page,
+}) => {
+  await open(page);
+  const input = page.locator("#message");
+  const heading = page.locator("#input-title");
+  // The browser's own paste, from this page's own text.
+  const pasteText = (text: string) =>
+    input.evaluate((element: HTMLTextAreaElement, text) => {
+      element.focus();
+      element.select();
+      element.dispatchEvent(new ClipboardEvent("paste", { bubbles: true }));
+      document.execCommand("insertText", false, text);
+    }, text);
+  await pasteText("April 9, 2026 3pm UTC");
+  await expect(rewritten(page)).toBeVisible();
+  await expect(heading).toBeFocused();
+  await page.evaluate(() => ((window as any).__clipboard = "nothing here"));
+  await button(page, "Paste another").focus();
+  await page.keyboard.press("Enter");
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("nothing here");
+
+  await pasteText("April 9, 2026 3pm UTC");
+  await expect(heading).toBeFocused();
+  await page.goto("/#about");
+  await expect(page.locator("#about-title")).toBeFocused();
+  await page.goBack();
+  await expect(heading).toBeFocused();
+
+  // Without clipboard access the message box is where to paste.
+  await page.evaluate(() => {
+    navigator.clipboard.readText = async () => {
+      throw new DOMException("denied", "NotAllowedError");
+    };
+  });
+  await button(page, "Paste another").click();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("April 9, 2026 3pm UTC");
+});
+
+test("a paste that changes nothing leaves the message box open", async ({
+  page,
+}) => {
+  await open(page);
+  const input = page.locator("#message");
+  await input.focus();
+  // An image: a paste event, and no input after it.
+  await input.evaluate((element) =>
+    element.dispatchEvent(new ClipboardEvent("paste", { bubbles: true })),
+  );
+  await page.keyboard.type("April 9, 2026 3pm UTC");
+  await expect(input).toHaveValue("April 9, 2026 3pm UTC");
+  await expect(page.locator(".hero-time")).toHaveCount(1);
+  await expect(input).toBeFocused();
+});
+
+test("answers about am or pm outlive a corrected date", async ({ page }) => {
+  await open(page);
+  await page.locator("#message").fill("Raid from 9 to 11 EST April 20 2026");
+  await button(page, "Starting pm").click();
+  await expect(page.locator(".hero-time")).toHaveCount(2);
+  await page
+    .getByRole("button", { name: /^Edit date, time/ })
+    .first()
+    .click();
+  await page.locator('[role="spinbutton"][data-type="day"]').first().focus();
+  await page.keyboard.type("21");
+  await expect(page.locator(".result-date").first()).toContainText("22 Apr");
+  await expect(page.locator(".hero-time")).toHaveCount(2);
+});
+
+test("a picked time moves through both changes of the clocks", async ({
+  page,
+}) => {
+  await open(page, { pickFrom: "America/New_York", pickTo: "UTC" });
+  await page.goto("/#time");
+  const there = page.getByRole("slider", { name: /^Time in UTC/ });
+  const times = page.locator(".simple-converter .hero-time");
+  const setDate = async (day: string, month: string) => {
+    await page.locator('[role="spinbutton"][data-type="day"]').focus();
+    await page.keyboard.type(day);
+    await page.locator('[role="spinbutton"][data-type="month"]').focus();
+    await page.keyboard.type(month);
+  };
+  // New York's clocks move back at 06:00 UTC on 1 November 2026.
+  await setDate("01", "11");
+  await page.getByRole("slider", { name: "Time of day" }).fill("0");
+  await expect(times).toHaveText(["00:00", "04:00"]);
+  await there.fill("345");
+  await expect(times).toHaveText(["01:45", "05:45"]);
+  await expect(page.getByText("First occurrence")).toBeVisible();
+  await there.focus();
+  for (const [here, utc] of [
+    ["01:00", "06:00"],
+    ["01:15", "06:15"],
+    ["01:30", "06:30"],
+    ["01:45", "06:45"],
+    ["02:00", "07:00"],
+  ]) {
+    await page.keyboard.press("ArrowRight");
+    await expect(times).toHaveText([here, utc]);
+    await expect(there).toBeFocused();
+  }
+  // Leaving the repeated hour from its second sky keeps that slider's focus.
+  await page.getByRole("slider", { name: "Time of day" }).fill("105");
+  await expect(times).toHaveText(["01:45", "05:45", "06:45"]);
+  await there.nth(1).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(times).toHaveText(["02:00", "07:00"]);
+  await expect(there).toBeFocused();
+
+  // They skip 2:00 to 3:00 on 8 March.
+  await page.getByRole("button", { name: "Swap timezones" }).click();
+  await setDate("08", "03");
+  const newYork = page.getByRole("slider", { name: "Time in New York" });
+  await page.getByRole("slider", { name: "Time of day" }).fill("405");
+  await expect(times).toHaveText(["06:45", "01:45"]);
+  await newYork.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(times).toHaveText(["07:00", "03:00"]);
+  await page.keyboard.press("ArrowLeft");
+  await expect(times).toHaveText(["06:45", "01:45"]);
+});
+
+test("the sun and moon keep clear of the text at every width", async ({
+  page,
+}) => {
+  await open(page);
+  await page
+    .locator("#message")
+    .fill(
+      "April 9, 2026 2am UTC, April 9, 2026 5am UTC, April 9, 2026 3pm UTC",
+    );
+  await expect(page.locator(".hero-time")).toHaveCount(3);
+  for (const [width, size] of [
+    [280, 16],
+    [320, 16],
+    [390, 32],
+    [480, 16],
+    [640, 16],
+    [780, 16],
+    [820, 16],
+    [1280, 32],
+  ]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.evaluate((size) => {
+      document.documentElement.style.fontSize = `${size}px`;
+    }, size);
+    const covered = await page.locator(".sky").evaluateAll((skies) =>
+      skies.flatMap((sky) => {
+        const body = sky.querySelector(".sky-body")!.getBoundingClientRect();
+        const air = sky.querySelector(".sky-air")!.getBoundingClientRect();
+        const text = document.createRange();
+        text.selectNodeContents(sky.querySelector(".sky-text")!);
+        const hit = [...text.getClientRects()].some(
+          (rect) =>
+            rect.width > 0 &&
+            rect.right > body.left &&
+            rect.left < body.right &&
+            rect.bottom > body.top &&
+            rect.top < body.bottom,
+        );
+        return hit || body.top < air.top || body.right > air.right
+          ? [sky.textContent]
+          : [];
+      }),
+    );
+    expect(covered, `${width}px wide, ${size}px text`).toEqual([]);
+  }
+});
+
 for (const design of ["command", "aqua"])
   for (const theme of ["light", "dark"])
     test(`the converted message is accessible and contained: ${design} ${theme}`, async ({

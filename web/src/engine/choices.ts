@@ -18,7 +18,7 @@ export interface Question {
 const zoneWord = (result: TimeResult) => result.sourceLabel.split(" · ")[0];
 
 const reading = (result: TimeResult) =>
-  `${result.sourceZone}|${result.interpretation ?? ""}|${result.edited?.civil ?? ""}`;
+  `${result.sourceZone}|${result.interpretation ?? ""}`;
 
 /** The entries of one mention, which are alternatives to each other. */
 function mentions(group: ResultGroup): TimeResult[][] {
@@ -112,31 +112,7 @@ export function applyChoices(
         (entry) =>
           (asked.places ? entry.sourceZone : reading(entry)) === asked.chosen,
       );
-      if (!kept.length) return entries;
-      // "3pm CST, so 3pm in China": the second mention gives only one of the
-      // readings of the first, and keeps it whatever the first turns out to be.
-      const own = entries
-        .filter((entry) => !kept.includes(entry))
-        .flatMap((entry) => {
-          const alone = (entry.mentions ?? []).filter((mention) =>
-            entries.every(
-              (other) =>
-                other === entry ||
-                !other.mentions?.some(({ index }) => index === mention.index),
-            ),
-          );
-          return alone.length
-            ? [
-                {
-                  ...entry,
-                  group: `${entry.group}-${entry.sourceZone}`,
-                  mentions: alone,
-                  occurrences: alone.length,
-                },
-              ]
-            : [];
-        });
-      return [...kept, ...own];
+      return kept.length ? kept : entries;
     });
   });
 }

@@ -63,3 +63,8 @@
     color: MarkText;
   }
 }
+.rewritten-note {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+}

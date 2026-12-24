@@ -89,6 +89,12 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+@media (max-width: 819px) {
+  /* A phone stacks the skies, so each one stays low. */
+  .sky-heaven {
+    min-height: 0;
+  }
+}
 /* Skies side by side are narrow, so the sun gets a strip above the text. */
 @container sky (max-width: 21rem) {
   .sky-air {
@@ -104,12 +110,6 @@
   }
   .sky-ground {
     padding-inline: 1.375rem 0.75rem;
-  }
-}
-@media (max-width: 819px) {
-  /* A phone stacks the skies, so each one stays low. */
-  .sky-heaven {
-    min-height: 0;
   }
 }
 /* Here the sun or moon is a handle, and stands at its minute of the day. */
@@ -204,6 +204,9 @@
   }
   .sky-gap {
     flex-basis: 7rem;
+  }
+  .sky:has(:is(.reading-label, .range-label)) .sky-gap {
+    flex-basis: 4.75rem;
   }
 }
 
