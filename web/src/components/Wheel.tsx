@@ -386,11 +386,17 @@ export function Wheel({
       }}
       onPointerDown={(event) => {
         if (event.pointerType !== "mouse" || event.button !== 0) return;
+        // A wheel still on its way to a chosen row is dragged from that row:
+        // Safari can show another one for a moment.
+        const top =
+          target.current === undefined
+            ? event.currentTarget.scrollTop
+            : target.current * rowHeight();
         interrupt();
         drag.current = {
           y: event.clientY,
-          top: event.currentTarget.scrollTop,
-          at: event.currentTarget.scrollTop,
+          top,
+          at: top,
           moved: false,
         };
         event.currentTarget.setPointerCapture(event.pointerId);
