@@ -749,6 +749,10 @@ input::placeholder {
   font-weight: 500;
   overflow-wrap: anywhere;
 }
+/* A line may not break at the minus sign. */
+.source-offset {
+  white-space: nowrap;
+}
 .copy-button {
   padding: 8px 12px;
   border: 1px solid var(--primary);
