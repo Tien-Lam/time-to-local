@@ -242,7 +242,7 @@ test("a finger can drag along the day without scrolling the page", async ({
   const y = box.y + box.height / 2;
   const touch = await context(page);
   const at = (hour: number) =>
-    box.x + 12 + ((box.width - 24) * hour) / (1439 / 60);
+    box.x + 24 + ((box.width - 48) * hour) / (1439 / 60);
   await touch("touchStart", [{ x: at(0), y }]);
   for (let hour = 1; hour <= 12; hour++)
     await touch("touchMove", [{ x: at(hour), y }]);

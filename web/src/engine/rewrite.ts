@@ -180,8 +180,8 @@ function spans(message: string, results: readonly TimeResult[]): Span[] {
       span.safe = false;
     if (
       SOME_WEEKS.test(quote) ||
-      SOME_WEEKS.test(before.slice(-40)) ||
-      SOME_WEEKS.test(after.slice(0, 40))
+      SOME_WEEKS.test(before.match(/[^.!?]{0,40}$/)![0]) ||
+      SOME_WEEKS.test(after.match(/^[^.!?]{0,40}/)![0])
     )
       span.safe = false;
     if (read.some(repeating)) return;

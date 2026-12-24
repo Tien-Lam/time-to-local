@@ -30,6 +30,7 @@ import {
 } from "./zones";
 import type { ZoneChoice } from "./zones";
 import { civilInstants } from "./time";
+import { withoutStrayClose } from "./quote";
 import { reword, endsWithZone, zoneAfter } from "./wording";
 import { LAST_MINUTE } from "./wording-pairs";
 import { noteFor } from "./wording-notes";
@@ -537,15 +538,6 @@ export function convert(
 }
 
 /** Words after a bracket or "AoE", which end a time unless they are a date. */
-/** "5pm PST)" closes a bracket that opened before the time. */
-function withoutStrayClose(text: string): string {
-  const close = text.match(/[)\]]$/)?.[0];
-  if (!close) return text;
-  const count = (bracket: string) => text.split(bracket).length;
-  return count(close) > count(close === ")" ? "(" : "[")
-    ? withoutStrayClose(text.slice(0, -1).trimEnd())
-    : text;
-}
 /** "3pm Eastern, New York office shut" is a time and then more of a sentence. */
 function withoutNextWords(text: string): string {
   const words = text.match(/(?:[ \t]+\p{Ll}+)+$/u);

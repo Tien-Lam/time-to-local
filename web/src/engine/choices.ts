@@ -1,4 +1,5 @@
 import { resultGroups, type ResultGroup } from "./presentation";
+import { withoutStrayClose } from "./quote";
 import type { TimeResult } from "./types";
 
 /** Readings chosen by the user, keyed by the question each one answers. */
@@ -78,7 +79,9 @@ export function question(
     : `${group.id}|${options.map((option) => option.id).join("|")}`;
   return {
     id,
-    subject: places ? zoneWord(all[0]) : `“${all[0].original}”`,
+    subject: places
+      ? zoneWord(all[0])
+      : `“${withoutStrayClose(all[0].original)}”`,
     places,
     options,
     ...(choices[id] ? { chosen: choices[id] } : {}),

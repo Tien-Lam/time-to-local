@@ -21,6 +21,7 @@ import {
   sourceDetails,
   targetRepeats,
 } from "../engine/presentation";
+import { withoutStrayClose } from "../engine/quote";
 import type { ResultGroup } from "../engine/presentation";
 import type { Edit, Edits } from "../engine/edits";
 import { sourceCivil } from "../engine/edits";
@@ -259,7 +260,7 @@ export function ResultCard({
                             <>
                               {copyButton(result)}
                               <span className="sky-quote">
-                                “{result.original}”
+                                “{withoutStrayClose(result.original)}”
                               </span>
                             </>
                           }

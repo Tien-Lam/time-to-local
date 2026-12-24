@@ -60,11 +60,14 @@ for (const focused of [false, true]) {
         });
       }
       await expect(input).toHaveValue("April 9, 2026 3pm UTC");
-      if (focused && !delayed) await expect(input).toBeFocused();
-      else await expect(input).not.toBeFocused();
-      expect(await page.evaluate(() => (window as any).messageFocus)).toEqual(
-        [],
-      );
+      // The message box gives way to the converted message, and so does its
+      // focus. Nothing brings the keyboard back up.
+      await expect(input).toBeHidden();
+      if (focused && !delayed)
+        await expect(page.locator("#input-title")).toBeFocused();
+      expect(
+        await page.evaluate(() => (window as any).messageFocus),
+      ).not.toContain("focusin");
       expect(await page.evaluate(() => (window as any).pasteReads)).toBe(1);
       await expect(page.locator(".result")).toHaveCount(1);
     });
