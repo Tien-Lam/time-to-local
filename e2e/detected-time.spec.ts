@@ -113,6 +113,10 @@ test("scrolling, tapping and dragging a wheel choose the centred row", async ({
   await hour.evaluate((element) => {
     const row = parseFloat(getComputedStyle(element.children[0]).height);
     element.scrollTop += row;
+    // Nor does Safari snapping back to the row it rested on before the drag.
+    element.addEventListener("click", () => (element.scrollTop += row * 2), {
+      once: true,
+    });
   });
   await page.mouse.up();
   await expect(page.locator(".hero-time")).toHaveText("15:00");

@@ -10,6 +10,8 @@ export interface WheelItem {
 // Enough turns that a hard flick cannot reach the end before it recenters.
 const TURNS = 5;
 const SETTLE_MS = 120;
+/** How often a wheel is put back on its row before its position is accepted. */
+const MAX_RETURNS = 5;
 
 const modulo = (value: number, size: number) => ((value % size) + size) % size;
 
@@ -39,6 +41,7 @@ export function Wheel({
   const target = useRef<number>(undefined);
   /** Row a press stopped the user's own movement on, not committed yet. */
   const stopped = useRef<number>(undefined);
+  const returns = useRef(0);
   const animate = useRef(false);
   const touching = useRef(false);
   /** A pointer is down somewhere on the page. */
@@ -106,14 +109,19 @@ export function Wheel({
       if (Math.abs(wheel.scrollTop - top) >= 1) {
         scrollToRow(target.current, false);
         // On a busy page the browser's animation can still move the wheel after
-        // this. Keep the target until it rests there, so that is not a choice.
-        if (Math.abs(wheel.scrollTop - top) < 1) {
+        // this, or hold it a moment longer. Keep the target until it rests there,
+        // so that is not a choice.
+        if (
+          Math.abs(wheel.scrollTop - top) < 1 ||
+          returns.current++ < MAX_RETURNS
+        ) {
           awaitRest();
           return;
         }
       }
       target.current = undefined;
     }
+    returns.current = 0;
     const row = Math.round(wheel.scrollTop / height);
     const next = modulo(row, count);
     // Moving the rows under a resting finger would interrupt its gesture.
@@ -412,7 +420,11 @@ export function Wheel({
         // pointer decides the row and not where the wheel is now.
         const row = Math.round(at / rowHeight());
         scrollToRow(row, true);
+        // Safari can snap back to the row it rested on before the drag, which
+        // is not a choice either, even when the wheel is already in place.
+        target.current = row;
         commit(modulo(row, count));
+        awaitRest();
       }}
       onClick={(event) => {
         const height = rowHeight();
