@@ -45,7 +45,13 @@ export function Wheel({
   const pressing = useRef(false);
   /** The wheel moved and its row is not committed yet. */
   const pending = useRef(false);
-  const drag = useRef<{ y: number; top: number; moved: boolean }>(undefined);
+  const drag = useRef<{
+    y: number;
+    top: number;
+    /** Where the pointer has put the wheel. */
+    at: number;
+    moved: boolean;
+  }>(undefined);
   const typed = useRef({ text: "", at: 0 });
   const latest = useRef({ index, count, onChange });
   latest.current = { index, count, onChange };
@@ -376,6 +382,7 @@ export function Wheel({
         drag.current = {
           y: event.clientY,
           top: event.currentTarget.scrollTop,
+          at: event.currentTarget.scrollTop,
           moved: false,
         };
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -387,16 +394,23 @@ export function Wheel({
         if (!start.moved && Math.abs(distance) < 4) return;
         start.moved = true;
         event.currentTarget.dataset.dragging = "true";
-        event.currentTarget.scrollTop = start.top - distance;
+        const { scrollHeight, clientHeight } = event.currentTarget;
+        start.at = Math.max(
+          0,
+          Math.min(scrollHeight - clientHeight, start.top - distance),
+        );
+        event.currentTarget.scrollTop = start.at;
       }}
       onLostPointerCapture={(event) => {
         const wheel = event.currentTarget;
-        const moved = drag.current?.moved;
+        const { moved, at = 0 } = drag.current ?? {};
         // The click that ends a drag still needs to know it was one.
         setTimeout(() => (drag.current = undefined));
         if (!moved) return;
         delete wheel.dataset.dragging;
-        const row = Math.round(wheel.scrollTop / rowHeight());
+        // An earlier animation can still move the wheel on a busy page, so the
+        // pointer decides the row and not where the wheel is now.
+        const row = Math.round(at / rowHeight());
         scrollToRow(row, true);
         commit(modulo(row, count));
       }}

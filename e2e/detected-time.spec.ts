@@ -106,6 +106,17 @@ test("scrolling, tapping and dragging a wheel choose the centred row", async ({
   await page.mouse.up();
   await expect(page.locator(".hero-time")).toHaveText("17:00");
   await expect.poll(() => centred(page, "Hour")).toBe("17");
+  // A late frame of an earlier animation does not change the dragged row.
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 72, { steps: 4 });
+  await hour.evaluate((element) => {
+    const row = parseFloat(getComputedStyle(element.children[0]).height);
+    element.scrollTop += row;
+  });
+  await page.mouse.up();
+  await expect(page.locator(".hero-time")).toHaveText("15:00");
+  await expect.poll(() => centred(page, "Hour")).toBe("15");
 });
 
 test("days follow the month and a skipped hour is explained", async ({
