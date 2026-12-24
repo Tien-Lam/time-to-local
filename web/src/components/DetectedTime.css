@@ -1,6 +1,8 @@
 .detected-time {
   container-type: inline-size;
   margin-top: 4px;
+  /* Holds the open editor in place when an edit settles alternatives above. */
+  padding-block: var(--held-above, 0) var(--held-below, 0);
 }
 .detected-reading .result-context {
   margin: 0;

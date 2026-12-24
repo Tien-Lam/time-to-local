@@ -205,6 +205,64 @@ test("a message typed over an invalid timezone gets a link to fix it and no old 
   await expect(page.locator("#target-zone")).toBeInViewport();
 });
 
+test("typing does not move the page under the message or the date field", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  // Not every browser corrects a shift by itself.
+  await page.evaluate(() =>
+    document.body.style.setProperty("overflow-anchor", "none"),
+  );
+  const watch = (selector: string) =>
+    page.evaluate((selector) => {
+      const element = document.querySelector(selector)!;
+      const state = { seen: [] as number[], done: false };
+      Object.assign(window, { watched: state });
+      (function sample() {
+        state.seen.push(element.getBoundingClientRect().y);
+        if (!state.done) requestAnimationFrame(sample);
+      })();
+    }, selector);
+  const travel = () =>
+    page.evaluate(() => {
+      const { watched } = window as unknown as {
+        watched: { seen: number[]; done: boolean };
+      };
+      watched.done = true;
+      return Math.max(...watched.seen) - Math.min(...watched.seen);
+    });
+  const input = page.getByLabel("Message with a date or time");
+  const status = page.locator(".result-panel");
+  await input.fill("Dinner tomorrow 3pm UTC");
+  await expect(page.locator(".hero-time")).toBeVisible();
+  await input.evaluate((node) => {
+    scrollTo(0, 150);
+    node.focus({ preventScroll: true });
+  });
+  await watch("#message");
+  for (const letter of " ok") {
+    await page.keyboard.type(letter);
+    await expect(status).toHaveAttribute("aria-busy", "true");
+    await expect(status).toHaveAttribute("aria-busy", "false");
+  }
+  expect(await travel()).toBeLessThan(2);
+
+  await input.fill("tomorrow 3pm UTC\ntomorrow 4pm UTC\ntomorrow 5pm UTC");
+  await expect(page.locator(".hero-time")).toHaveCount(3);
+  await page.getByRole("button", { name: /More options/ }).click();
+  const day = page.locator(
+    '#reference-date [data-type="day"][role="spinbutton"]',
+  );
+  await day.click();
+  await watch("#reference-date");
+  await day.press("4");
+  // An unfinished date has no result.
+  await expect(page.locator(".result")).toHaveCount(0);
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)));
+  expect(await travel()).toBeLessThan(2);
+});
+
 test("changing a setting keeps unfolded details open", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");

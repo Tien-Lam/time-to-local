@@ -271,11 +271,6 @@ function DetectedZone({
   const resolved = resolveZone(text, "");
   /** In use before typing began. Unfinished text must not leave its own. */
   const before = useRef(zone);
-  // Each new timezone can change the lines above this field while its list is
-  // open. The list follows its field on resize, but not when the field moves.
-  useLayoutEffect(() => {
-    window.dispatchEvent(new Event("resize"));
-  }, [current]);
   return (
     <div
       className="detected-zone"
@@ -334,16 +329,60 @@ export function DetectedTime({
   onEdit: (edit: Edit | undefined) => void;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
-  // Turning a wheel can add or settle alternatives above it. Scroll by as much
-  // as they moved it, so it stays under the finger or pointer.
-  const held = useRef<number>(undefined);
+  const root = useRef<HTMLDivElement>(null);
+  // An edit can add or settle alternatives above the editor. Keep the editor
+  // under the finger or pointer, by scrolling after a wheel turns and with gaps
+  // where the page cannot scroll. Scrolling would dismiss the timezone
+  // suggestions, so that field uses only the gaps.
+  const held = useRef<{ top: number; page: number; scroll: boolean }>(
+    undefined,
+  );
+  const gaps = useRef({ above: 0, below: 0 });
+  const triggerTop = () => trigger.current?.getBoundingClientRect().top ?? 0;
+  function edit(value: Edit | undefined, scroll: boolean) {
+    held.current = { top: triggerTop(), page: window.scrollY, scroll };
+    onEdit(value);
+  }
   useLayoutEffect(() => {
-    if (held.current === undefined || !trigger.current) return;
-    const moved = trigger.current.getBoundingClientRect().top - held.current;
+    const setGap = (side: "above" | "below", height: number) => {
+      gaps.current[side] = Math.max(0, height);
+      root.current?.style.setProperty(
+        `--held-${side}`,
+        `${gaps.current[side]}px`,
+      );
+    };
+    const before = held.current;
     held.current = undefined;
-    if (Math.abs(moved) > 1)
-      window.scrollBy({ top: moved, behavior: "instant" });
-  }, [entries]);
+    if (!open) {
+      if (gaps.current.above) setGap("above", 0);
+      if (gaps.current.below) setGap("below", 0);
+      return;
+    }
+    if (!before) return;
+    // Measured within the page, which may have scrolled itself on shrinking.
+    const moved = () =>
+      triggerTop() + window.scrollY - before.top - before.page;
+    if (moved() > 1 && gaps.current.above)
+      setGap("above", gaps.current.above - moved());
+    // Scrolling reaches no further up than the top of the page.
+    const up = before.scroll ? before.page : 0;
+    if (moved() < -1 - up) setGap("above", gaps.current.above - moved() - up);
+    const page = before.page + (before.scroll ? moved() : 0);
+    const scroll = () => {
+      if (Math.abs(page - window.scrollY) > 1)
+        window.scrollTo({ top: page, behavior: "instant" });
+    };
+    scroll();
+    // The first gap can go to filling the screen, and only the next to scrolling.
+    for (let tries = 0; tries < 3; tries++) {
+      const missing = page - window.scrollY;
+      if (missing <= 1) break;
+      setGap("below", gaps.current.below + missing);
+      scroll();
+    }
+    // An open timezone list follows its field on resize, but not when it moves.
+    window.dispatchEvent(new Event("resize"));
+  }, [entries, open]);
   const [resets, setResets] = useState(0);
   const [first] = entries;
   const civil = sourceCivil(first);
@@ -359,6 +398,7 @@ export function DetectedTime({
   return (
     <div
       className="detected-time"
+      ref={root}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || !open) return;
         // The first Escape belongs to an open timezone list.
@@ -405,10 +445,7 @@ export function DetectedTime({
             civil={civil}
             detected={first.edited?.from ?? civil}
             options={options}
-            onChange={(edit) => {
-              held.current = trigger.current?.getBoundingClientRect().top;
-              onEdit(edit);
-            }}
+            onChange={(value) => edit(value, true)}
           />
           {!first.dateOnly && !first.exact && (
             <DetectedZone
@@ -420,7 +457,7 @@ export function DetectedTime({
                 ...new Set(entries.map((entry) => entry.sourceLabel)),
               ].join(" or ")}
               zone={zone}
-              onChange={(zone) => onEdit({ zone })}
+              onChange={(zone) => edit({ zone }, false)}
             />
           )}
           <div className="detected-actions">
@@ -429,7 +466,7 @@ export function DetectedTime({
                 type="button"
                 className="muted"
                 onPress={() => {
-                  onEdit(undefined);
+                  edit(undefined, true);
                   setResets((count) => count + 1);
                   trigger.current?.focus();
                 }}

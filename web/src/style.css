@@ -602,14 +602,11 @@ footer .text-button {
   color: var(--muted);
   font-size: var(--text-small);
 }
-/* The open editor holds its own place on the screen. */
-.workspace:has(.detected-editor) {
-  overflow-anchor: none;
-}
-.workspace:has(.choice-combo:focus-within) {
-  /* Updating the source summary must not scroll the active timezone editor
-     through browser anchoring and dismiss its suggestions. User scrolling
-     still dismisses the popup through React Aria's normal scroll handling. */
+body:has(:is(.detected-editor, .choice-combo:focus-within)) {
+  /* The open editor holds its own place. Updating the source summary must not
+     scroll the active timezone field either, which dismisses its suggestions.
+     This covers the whole page, or browsers would anchor to the footer. User
+     scrolling still dismisses the popup through React Aria's normal handling. */
   overflow-anchor: none;
 }
 :is(.options-trigger, .settings-trigger) {
@@ -1300,7 +1297,6 @@ footer p {
   line-height: 1.4;
   color: var(--muted);
   text-align: center;
-  overflow-wrap: anywhere;
 }
 .segment small {
   font-size: var(--text-small);
@@ -1325,6 +1321,11 @@ footer p {
   }
   .target-field > .field-note {
     grid-column: 1;
+  }
+}
+@container settings (max-width: 11rem) {
+  .segments {
+    grid-auto-flow: row;
   }
 }
 @media (hover: hover) {

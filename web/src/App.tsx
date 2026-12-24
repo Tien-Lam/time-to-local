@@ -425,8 +425,9 @@ export default function App({
   function edit(value: string) {
     if (!value.trim()) committedGroups.current.clear();
     draft.current = value;
-    // A new message has its own results, so nothing of the old ones stays.
-    heldHeight.current = 0;
+    // The old results' height lasts only until the new message is converted.
+    // With an invalid setting that is not yet possible.
+    if (!busy || settingInvalid) heldHeight.current = 0;
     openDetails.current.clear();
     setText(value);
     invalidate();
@@ -442,9 +443,15 @@ export default function App({
     setCopyState(undefined);
     setNotice("");
   }
+  /** Remembers the panel's height while its results are still on the page. */
+  function holdHeight() {
+    if (resultPanel.current?.querySelector(".result-group"))
+      heldHeight.current = resultPanel.current.offsetHeight;
+  }
   /** A new source timezone keeps corrections: they name a local date and time.
    * Any other change can move or reread the mentions they belong to. */
   function invalidate(keepEdits = false) {
+    holdHeight();
     invalidateDisplay();
     if (!keepEdits) {
       setEdits({});
@@ -750,11 +757,6 @@ export default function App({
               ? "ready"
               : "idle";
   const settingInvalid = !targetZone || !sourceZone || !referenceValid;
-  // Called before a setting changes, while its results are still on the page.
-  const holdHeight = () => {
-    if (groups.length && resultPanel.current)
-      heldHeight.current = resultPanel.current.offsetHeight;
-  };
   const awaitingSetting =
     !!text.trim() && !groups.length && (busy || settingInvalid);
   const defaultsSummary = initializing
@@ -905,8 +907,8 @@ export default function App({
             <section
               className="result-panel"
               ref={resultPanel}
-              // The settings follow this panel on one column. Hold its height
-              // while a setting being changed has no result to show yet.
+              // On one column the settings follow this panel. Hold its height
+              // while a changed setting or message has no result to show yet.
               style={
                 awaitingSetting && heldHeight.current
                   ? ({
@@ -1111,7 +1113,6 @@ export default function App({
                 value={prefs.dateOrder}
                 onChange={(dateOrder) => {
                   setDateOrderHighlighted(false);
-                  holdHeight();
                   setPrefs({ ...prefs, dateOrder });
                   invalidate();
                 }}
@@ -1153,7 +1154,6 @@ export default function App({
                   label="Source timezone"
                   value={prefs.source}
                   onChange={(source) => {
-                    holdHeight();
                     setPrefs({ ...prefs, source });
                     invalidate(true);
                   }}
@@ -1174,7 +1174,6 @@ export default function App({
                     describedBy="reference-date-help"
                     value={referenceDate}
                     onChange={(date) => {
-                      holdHeight();
                       setReferenceDate(date);
                       invalidate();
                     }}
