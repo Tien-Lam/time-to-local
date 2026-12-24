@@ -182,7 +182,7 @@ test("DST gap recovery respects explicit message-zone precedence", () => {
       ...options,
       sourceZone: "America/New_York",
     }).warnings[0],
-  ).toContain("change Source timezone in Message interpretation");
+  ).toContain("change Source timezone under “No timezone or date?”");
 });
 test("reference summary explains the source-local day", () => {
   const result = convert("Tomorrow at 3pm PT", {
@@ -393,7 +393,7 @@ test("a standard-time label in summer says what the region uses", () => {
 test("a time after midnight in one day's list says it may be the next day", () => {
   const { results } = convert("April 9, 2026: 11pm, 1am UTC", options);
   expect(results.map((entry) => assumptionSummary(entry, "en-AU"))).toEqual([
-    "Interpretation details",
+    "Details",
     "May mean the next day",
   ]);
 });

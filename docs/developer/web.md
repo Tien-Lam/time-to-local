@@ -42,11 +42,10 @@ must replace a different active or controlling worker before the prompt appears.
 The production build embeds the small initial stylesheet into HTML to avoid a
 render-blocking CSS request. Both response and offline-shell CSP permit its exact
 SHA-256 hash; the preview reads that generated response policy from `_headers`.
-Static style attributes permit only the exact hashes of React Aria's hidden
-select geometry and the initially hidden result shortcut, scoped to
-`style-src-attr`. Arbitrary inline styles and scripts remain blocked.
+Static style attributes permit only the exact hash of React Aria's hidden
+select geometry, scoped to `style-src-attr`. Arbitrary inline styles and scripts remain blocked.
 The original hashed CSS remains in the integrity precache. Date controls load
-when Message interpretation first opens and stay mounted after closing so partial date
+when “No timezone or date?” first opens and stay mounted after closing so partial date
 edits and validation survive. Their styles are included initially, and a failed
 code request exposes a retry without replacing the converter or its draft.
 Loading, failure and retry reserve the date field's height so the controls

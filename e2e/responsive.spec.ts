@@ -1,7 +1,7 @@
 import { test, expect } from "./fixtures";
 import { choose, enterZone } from "./choices";
 
-test("a phone exposes the result shortcut while optional defaults stay collapsed", async ({
+test("a phone shows the answer first and links to the settings below it", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 568 });
@@ -13,38 +13,70 @@ test("a phone exposes the result shortcut while optional defaults stay collapsed
   });
   await page.goto("/");
   const input = page.getByLabel("Message with a date or time");
-  const shortcut = page.getByRole("button", { name: "View result" });
+  const shortcut = page.getByRole("button", { name: "Settings" });
   const options = page.getByRole("button", { name: /More options/ });
-  await expect(shortcut).toBeHidden();
+  await expect(shortcut).toHaveCount(0);
   await expect(options).toHaveAttribute("aria-expanded", "false");
-  await expect(page.locator(".message-defaults")).toHaveCount(0);
   const message = "April 9, 2026 3:15:30pm in Tokyo";
   await input.fill(message);
   await expect(page.locator(".hero-time")).toHaveText(/6:15:30 am/i);
   await expect(input).toBeFocused();
+  // The converted time needs no scrolling, even on a small phone.
   expect(await page.evaluate(() => scrollY)).toBe(0);
-  const bounds = await shortcut.boundingBox();
-  expect(bounds!.y).toBeGreaterThanOrEqual(0);
-  expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(568);
-  expect(bounds!.height).toBeGreaterThanOrEqual(44);
+  await expect(page.locator(".hero-time")).toBeInViewport({ ratio: 1 });
+  expect((await shortcut.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await shortcut.click();
-  await expect(page.locator("#result-title")).toBeFocused();
-  await expect(page.locator(".hero-time")).toBeInViewport();
+  await expect(page.locator("#settings-title")).toBeFocused();
+  await expect(page.locator("#target-zone")).toBeInViewport();
+  await expect(page.locator("#date-order")).toBeInViewport();
+  await expect(page.locator("#time-format")).toBeInViewport();
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#target-zone")).toBeFocused();
   await expect(input).toHaveValue(message);
-  await expect(options).toHaveAttribute("aria-expanded", "false");
-  // A failed interpretation is still discoverable through the same shortcut.
   await input.fill("no time in this message");
   await expect(page.getByRole("alert")).toContainText("No time found");
-  await shortcut.focus();
-  await shortcut.press("Enter");
-  await expect(page.locator("#result-title")).toBeFocused();
   await expect(page.getByRole("alert")).toBeInViewport();
-  await input.fill("");
-  await expect(shortcut).toBeHidden();
   await page.setViewportSize({ width: 1280, height: 720 });
   await input.fill(message);
   await expect(page.locator(".hero-time")).toHaveText(/6:15:30 am/i);
   await expect(shortcut).toBeHidden();
+});
+
+test("settings below the results stay put while a change is worked out", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page
+    .getByLabel("Message with a date or time")
+    .fill("04/09/2026 3pm UTC\n04/10/2026 3pm UTC\n04/11/2026 3pm UTC");
+  await expect(page.locator(".hero-time")).toHaveCount(3);
+  await page.getByRole("button", { name: "Settings" }).click();
+  const positions = await page.evaluate(async () => {
+    const choice = document.querySelector<HTMLInputElement>(
+      '#date-order input[value="dmy"]',
+    )!;
+    const seen: number[] = [choice.getBoundingClientRect().y];
+    choice.click();
+    // Longer than the pause before converting, so every state is sampled.
+    for (const end = performance.now() + 900; performance.now() < end;) {
+      await new Promise(requestAnimationFrame);
+      seen.push(choice.getBoundingClientRect().y);
+    }
+    return seen;
+  });
+  await expect(page.locator(".numeric-interpretation").first()).toContainText(
+    "Read as day/month",
+  );
+  for (const y of positions)
+    expect(Math.abs(y - positions[0])).toBeLessThanOrEqual(1);
+  // A timezone being typed has no result either.
+  const target = page.locator("#target-zone");
+  await target.click();
+  const before = (await target.boundingBox())!.y;
+  await target.pressSequentially("Tok");
+  await expect(page.locator(".result")).toHaveCount(0);
+  expect(Math.abs((await target.boundingBox())!.y - before)).toBeLessThan(2);
 });
 
 test("reflows across cover screens, phones, tablets and desktops without losing work", async ({

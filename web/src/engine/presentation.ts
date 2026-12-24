@@ -127,9 +127,7 @@ export function referenceSummary(
   result: TimeResult,
   locale: string,
 ): string | undefined {
-  const date = result.assumptions
-    .find((value) => value.startsWith("Reference date used: "))
-    ?.slice(21);
+  const date = referenceDate(result);
   return date
     ? `Reference: ${humanDate(date, locale)} in ${contextZone(result) ?? (result.dateOnly ? zoneName(result.sourceZone) : result.sourceLabel)}`
     : undefined;
@@ -149,8 +147,38 @@ export function assumptionSummary(result: TimeResult, locale: string): string {
   const assumed = assumedSummary(result, locale);
   return (
     [assumed, season, late].filter(Boolean).join(" · ") ||
-    "Interpretation details"
+    countedFrom(result, locale) ||
+    "Details"
   );
+}
+
+/** One line for a whole result; alternatives with more to say stay folded. */
+export function detailsSummary(entries: TimeResult[], locale: string): string {
+  const summaries = [
+    ...new Set(entries.map((entry) => assumptionSummary(entry, locale))),
+  ];
+  return summaries.length === 1
+    ? summaries[0]
+    : "Details · several assumptions";
+}
+
+/** Whether the message gave no timezone, so a default stands in for it. */
+export function assumesZone(result: TimeResult): boolean {
+  return result.assumptions.some((value) =>
+    value.startsWith("Source timezone assumed:"),
+  );
+}
+
+/** "Tomorrow" in an older message counts from the wrong day. */
+function countedFrom(result: TimeResult, locale: string): string | undefined {
+  const date = referenceDate(result);
+  return date && `Counted from ${humanDate(date, locale)}`;
+}
+
+function referenceDate(result: TimeResult): string | undefined {
+  return result.assumptions
+    .find((value) => value.startsWith("Reference date used: "))
+    ?.slice(21);
 }
 
 const repeated = /^Repeats (.+): next on (\d{4}-\d\d-\d\d)$/;
@@ -169,10 +197,4 @@ function assumedSummary(
   if (date)
     // A corrected timezone did not choose the date.
     return `Assuming ${humanDate(date, locale)} in ${(result.edited && contextZone(result)) || result.sourceLabel}`;
-  if (
-    result.assumptions.some((value) =>
-      value.startsWith("Source timezone assumed:"),
-    )
-  )
-    return `Assuming ${result.sourceLabel} as the source`;
 }

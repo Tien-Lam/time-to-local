@@ -368,7 +368,6 @@ export function DetectedTime({
         <ActionButton
           ref={trigger}
           type="button"
-          variant="outline"
           className="detected-trigger"
           aria-expanded={open}
           aria-controls={open ? panel : undefined}

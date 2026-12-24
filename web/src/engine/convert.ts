@@ -2253,7 +2253,7 @@ function convertWording(
             if (resolved.nonexistent) {
               invalidEndpoint = true;
               warnings.push(
-                `${civil.toString().replace("T", " ")} doesn't exist in ${choice.label} because the clocks move forward. Edit the time or timezone in your message${choice.assumption?.startsWith("Source timezone assumed:") ? ", or change Source timezone in Message interpretation" : ""}.`,
+                `${civil.toString().replace("T", " ")} doesn't exist in ${choice.label} because the clocks move forward. Edit the time or timezone in your message${choice.assumption?.startsWith("Source timezone assumed:") ? ", or change Source timezone under “No timezone or date?”" : ""}.`,
               );
               continue;
             }

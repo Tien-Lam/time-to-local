@@ -11,13 +11,16 @@ export function Disclosure({
   open,
   onOpenChange,
   children,
-  label = "Message interpretation",
+  label,
+  note,
   id = "interpretation-options",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   children: ReactNode;
-  label?: string;
+  label: string;
+  /** What the hidden fields currently do. */
+  note?: string;
   id?: string;
 }) {
   const content = useRef<HTMLDivElement>(null);
@@ -45,13 +48,15 @@ export function Disclosure({
         }
         type="button"
         aria-label={
-          label === "Message interpretation"
-            ? "Message interpretation (More options)"
+          id === "interpretation-options"
+            ? `${label} ${note} (More options)`
             : label
         }
       >
         <ControlIcon name="chevron" className="disclosure-chevron" />
-        {label}
+        <span>
+          {label} {note && <span className="disclosure-note">{note}</span>}
+        </span>
       </CollapsibleTrigger>
       <CollapsibleContent
         ref={content}

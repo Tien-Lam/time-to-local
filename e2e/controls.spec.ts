@@ -1,10 +1,11 @@
-import { test, expect } from "./fixtures";
+import { test, expect, stillBox } from "./fixtures";
 import {
   segment,
   choose,
   choiceTrigger,
   enterReferenceDate,
   enterZone,
+  openHelp,
 } from "./choices";
 import type { Locator, Page } from "@playwright/test";
 
@@ -325,6 +326,7 @@ test("choice menus support keyboard selection, Escape and pointer dismissal", as
   await expect(page.getByRole("alert")).toHaveText(
     "Complete or clear the reference date to continue.",
   );
+  await openHelp(page);
   await page
     .getByRole("button", { name: "Reset preferences", exact: true })
     .click();
@@ -409,7 +411,7 @@ test("focusing a displayed city preserves its text and replacing the zone keeps 
   await expect(target).toHaveValue("Tokyo!");
   await enterZone(page, "Pacific/Chatham");
   await expect(target).toHaveValue("Chatham");
-  await page.getByRole("button", { name: /Message interpretation/ }).click();
+  await page.getByRole("button", { name: /More options/ }).click();
   await enterZone(page, "UTC", "Source timezone");
   await page
     .getByLabel("Message with a date or time")
@@ -471,7 +473,13 @@ test("timezone search preserves freeform offsets and recovers from empty and inv
   await expect(source).toHaveValue("UTC");
 
   await target.fill("");
+  // Clearing the text can open every suggestion. Leave that list first, then
+  // open it from its button once nothing is left to scroll: a phone brings a
+  // focused field into view, and scrolling dismisses suggestions by design.
   await target.press("Escape");
+  await target.press("Tab");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await stillBox(target);
   await page
     .getByRole("button", { name: "Show target timezones", exact: true })
     .click();
@@ -480,11 +488,14 @@ test("timezone search preserves freeform offsets and recovers from empty and inv
   await expectPopup(page, target, 280);
   await expect(target).toHaveValue("");
   await target.press("Escape");
+  await stillBox(target);
   await target.fill("Tokyo");
   await page.getByRole("option", { name: /Tokyo/ }).click();
   await expect(target).toBeFocused();
   await expect(target).toHaveValue("Asia/Tokyo");
   await expect(page.locator(".hero-time")).toHaveText(/12:00 am/i);
+  await stillBox(source);
+  await source.click();
   await source.fill("New York");
   await page.getByRole("option", { name: /New York/ }).click();
   await expect(source).toHaveValue("America/New_York");

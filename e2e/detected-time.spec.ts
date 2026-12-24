@@ -147,7 +147,7 @@ test("a new message discards edits, and a new source timezone keeps them", async
   await open(page, "April 9, 2026 3pm", "24");
   await wheel(page, "Hour").press("ArrowDown");
   await expect(page.locator(".hero-time")).toHaveText("06:00");
-  await page.getByRole("button", { name: /^Message interpretation/ }).click();
+  await page.getByRole("button", { name: /More options/ }).click();
   await page.getByRole("combobox", { name: "Source timezone" }).fill("UTC");
   await page.keyboard.press("Tab");
   await expect(page.locator(".hero-time")).toHaveText("16:00");
@@ -215,7 +215,7 @@ test("a range's end says that it follows its start's timezone", async ({
   await fitEditor(page);
   await open(page, "April 9, 2026 9am-11am UTC", "24");
   await zoneField(page).fill("Tokyo");
-  await expect(page.locator(".source-label")).toHaveText(["Tokyo", "Tokyo"]);
+  await expect(page.locator(".source-label")).toHaveText(["Tokyo"]);
   await zoneField(page).press("Escape");
   await page
     .getByRole("button", { name: /^Edit date/ })

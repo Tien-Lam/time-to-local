@@ -32,12 +32,12 @@
   --focus: #b2ed89;
   --primary: #b2ed89;
   --primary-ink: #10200e;
+  --caution: #f0d7a0;
   --shadow: #00000030;
   --control-height: max(44px, 2.75rem);
   --control-radius: 10px;
   --control-inset: 12px;
   --motion-fast: 140ms;
-  --motion-enter: 320ms;
   --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
   color: var(--ink);
   background: var(--page);
@@ -50,12 +50,13 @@
   --ink: #29251e;
   --muted: #6d6559;
   --border: #d4cbbd;
-  --control-border: #9a8d79;
+  --control-border: #8a7d69;
   --soft: #e5ddcf;
   --accent: #8e4029;
   --focus: #8e4029;
   --primary: #8e4029;
   --primary-ink: #fff;
+  --caution: #755324;
   --shadow: #29251e08;
 }
 * {
@@ -114,13 +115,12 @@ a:focus-visible {
   outline: 2px solid var(--focus);
 }
 .topbar {
-  min-height: 65px;
+  min-height: 64px;
   max-width: 1240px;
   margin: auto;
   padding: max(10px, env(safe-area-inset-top, 0px))
     max(40px, env(safe-area-inset-right, 0px)) 10px
     max(40px, env(safe-area-inset-left, 0px));
-  border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -137,8 +137,7 @@ a:focus-visible {
   text-decoration: none;
   border-radius: 8px;
 }
-.brand-clock,
-.large-clock {
+.brand-clock {
   display: block;
   border: 1.5px solid currentColor;
   border-radius: 50%;
@@ -150,8 +149,7 @@ a:focus-visible {
   height: 17px;
   color: var(--accent);
 }
-.brand-clock:before,
-.large-clock:before {
+.brand-clock:before {
   content: "";
   position: absolute;
   left: 48%;
@@ -161,8 +159,7 @@ a:focus-visible {
   background: currentColor;
   transform-origin: bottom;
 }
-.brand-clock:after,
-.large-clock:after {
+.brand-clock:after {
   content: "";
   position: absolute;
   left: 48%;
@@ -180,21 +177,24 @@ a:focus-visible {
 }
 .appearance {
   position: relative;
+  /* The label ends on the page margin. */
+  margin-inline-end: -12px;
   font-size: var(--text-small);
   z-index: 2;
 }
 .appearance button {
   width: max-content;
-  min-width: 124px;
+  /* A late font must not move the button by changing its width. */
+  min-width: 128px;
   cursor: pointer;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
   gap: 8px;
   min-height: 44px;
   padding: 8px 12px;
-  border: 1px solid var(--control-border);
-  border-radius: 999px;
+  border: 1px solid transparent;
+  border-radius: var(--control-radius);
   background: transparent;
 }
 @media (hover: hover) {
@@ -212,17 +212,16 @@ main {
 .workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 28px;
-  align-items: start;
+  gap: 16px;
 }
 .converter-intro {
   /* This early-painted paragraph must not move the editor when Geist loads. */
   font-family: Arial, sans-serif;
-  margin: 0 0 24px;
+  margin: 0 0 16px;
   color: var(--muted);
 }
 .converter-guide {
-  margin-top: 32px;
+  max-width: 68ch;
   color: var(--muted);
   font-size: var(--text-label);
   overflow-wrap: anywhere;
@@ -239,7 +238,7 @@ main {
 .result-panel {
   min-width: 0;
   padding: 24px;
-  border-radius: 24px;
+  border-radius: 16px;
   overflow-wrap: anywhere;
 }
 .input-panel {
@@ -249,19 +248,21 @@ main {
 .result-panel {
   container-type: inline-size;
   background: var(--surface);
-  padding: 30px 32px;
   box-shadow: inset 0 1px 0 #ffffff15;
 }
 .panel-heading {
-  margin-bottom: 20px;
+  margin-bottom: 12px;
 }
-.action-button.result-shortcut {
+.settings-shortcut.action-button {
   display: none;
 }
-#result-title {
+.settings-panel {
+  min-width: 0;
+  /* One more than the panels, for their border. */
+  padding: 0 25px;
   scroll-margin-top: 16px;
 }
-#result-title:focus-visible {
+#settings-title:focus-visible + .target-field {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
@@ -328,7 +329,7 @@ select {
   position: relative;
 }
 .choice-control input {
-  padding-inline-end: calc(var(--control-height) + 12px);
+  padding-inline-end: var(--control-height);
 }
 .choice-trigger {
   width: 100%;
@@ -495,13 +496,18 @@ select {
 #message {
   display: block;
   resize: vertical;
-  min-height: 174px;
-  height: 174px;
+  /* The panel is this field's box, so its text starts on the panel's edge. */
+  width: calc(100% + 24px);
+  max-width: none;
+  margin-inline: -12px;
+  min-height: 128px;
+  height: 128px;
   border-color: transparent;
   background: transparent;
-  border-radius: 16px;
+  border-radius: var(--control-radius);
   line-height: 1.65;
-  padding: 12px;
+  padding: 4px 12px;
+  outline-offset: -2px;
 }
 textarea::placeholder,
 input::placeholder {
@@ -514,7 +520,24 @@ input::placeholder {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  margin-top: 4px;
+  margin-top: 8px;
+}
+.input-tools > div {
+  display: flex;
+  gap: 4px;
+}
+/* Borderless buttons line their text up with the content around them. */
+.input-tools > .text-button,
+.numeric-interpretation .text-button,
+.reference-summary .text-button,
+footer .text-button,
+.preferences .text-button,
+:is(.options-trigger, .settings-trigger) {
+  margin-inline-start: -12px;
+}
+.input-tools > div > .text-button,
+footer .text-button {
+  margin-inline-end: -12px;
 }
 .text-button {
   display: inline-flex;
@@ -553,15 +576,13 @@ input::placeholder {
 }
 .target-field {
   display: grid;
-  grid-template-columns: minmax(100px, max-content) minmax(0, 1fr);
-  gap: 8px 12px;
+  grid-template-columns: 100px minmax(0, 1fr);
+  gap: 0 12px;
   align-items: center;
-  border-top: 1px solid var(--border);
-  padding-top: 20px;
-  margin-top: 20px;
 }
 .target-field > label {
   margin: 0;
+  font-size: var(--text-label);
   color: var(--ink);
 }
 .target-field > .field-note {
@@ -576,32 +597,15 @@ input::placeholder {
   overflow-wrap: anywhere;
 }
 :is(.options, .settings-disclosure) {
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
+  margin-top: 8px;
   color: var(--muted);
   font-size: var(--text-small);
-}
-.message-defaults {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  margin-top: 12px;
-  color: var(--muted);
-  font-size: var(--text-small);
-  line-height: 1.5;
-  overflow-wrap: anywhere;
 }
 .workspace:has(.choice-combo:focus-within) {
   /* Updating the source summary must not scroll the active timezone editor
      through browser anchoring and dismiss its suggestions. User scrolling
      still dismisses the popup through React Aria's normal scroll handling. */
   overflow-anchor: none;
-}
-.message-defaults .text-button {
-  min-height: 44px;
-  text-align: left;
 }
 :is(.options-trigger, .settings-trigger) {
   cursor: pointer;
@@ -610,8 +614,22 @@ input::placeholder {
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: var(--muted);
+  color: var(--ink);
+  font-weight: 500;
   text-align: left;
+}
+.options-trigger > span {
+  min-width: 0;
+}
+/* Always one line of its own. Typing a timezone changes it, and a rewrap would
+   move the field being typed in and dismiss its suggestions. */
+.disclosure-note {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-weight: 400;
 }
 :is(.options-trigger, .settings-trigger) {
   display: flex;
@@ -674,12 +692,6 @@ input::placeholder {
   gap: 8px;
   color: var(--muted);
 }
-.large-clock {
-  width: 24px;
-  height: 24px;
-  color: var(--muted);
-  margin-bottom: 4px;
-}
 .result-placeholder h3 {
   font-size: var(--text-label);
   font-weight: 500;
@@ -692,19 +704,11 @@ input::placeholder {
   line-height: 1.6;
   margin: 0;
 }
+/* The only line in the panel separates one result from the next. */
 .result-group + .result-group {
   border-top: 1px solid var(--border);
-  margin-top: 24px;
-  padding-top: 24px;
-}
-.result-group {
-  border-top: 1px solid var(--border);
-  padding-top: 22px;
-}
-.result-source {
-  margin-top: 18px;
-  padding-top: 13px;
-  border-top: 1px solid var(--border);
+  margin-top: 8px;
+  padding-top: 20px;
 }
 .result-source p,
 .result-context p {
@@ -722,21 +726,35 @@ input::placeholder {
   margin: 0 0 4px;
 }
 .result-context {
-  margin: 0 0 12px;
+  margin: 4px 0 0;
 }
-.result + .result {
-  border-top: 1px solid var(--border);
-  margin-top: 20px;
-  padding-top: 20px;
+.result + .result,
+.mention + .mention {
+  margin-top: 16px;
 }
 .result-top {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 14px;
 }
+/* Copy sits beside the time until larger text or a narrow panel needs the
+   whole width. The basis follows the text size, so no breakpoint is needed. */
 .result-output {
   container-type: inline-size;
+  flex: 1 1 9.5rem;
+  min-width: 0;
+}
+.result-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+}
+.source-assumed {
+  color: var(--caution);
+  font-weight: 500;
 }
 .range-label {
   font-size: var(--text-small);
@@ -767,29 +785,49 @@ input::placeholder {
   min-height: 44px;
   white-space: nowrap;
 }
+/* The same action, when another button or several results share the panel. */
+.copy-button.quiet-copy {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--control-border);
+  --pressed-background: var(--soft);
+  --pressed-ink: var(--ink);
+  --pressed-ring: var(--accent);
+}
 @media (hover: hover) {
-  .copy-button:hover {
+  .copy-button.quiet-copy:hover {
+    background: var(--soft);
+    box-shadow: none;
+  }
+}
+@media (hover: hover) {
+  .copy-button:not(.quiet-copy):hover {
     box-shadow: inset 0 0 0 2px var(--primary-ink);
   }
 }
 .hero-time {
-  font-size: clamp(2.25rem, 5vw, 3.5rem);
+  --hero-size: 2rem;
+  font-size: var(--hero-size);
   font-weight: 500;
   letter-spacing: -0.035em;
   line-height: 1.2;
-  margin: 0 0 8px;
+  margin: 0 0 2px;
   font-variant-numeric: tabular-nums;
   white-space: normal;
+}
+/* A lone answer is the page's headline; several read as a list. */
+[data-single] .hero-time {
+  --hero-size: clamp(2.5rem, 5vw, 3.5rem);
 }
 /* Keep the numeric clock intact when a larger text preference meets a narrow
    panel. Reserve room for every digit in seconds and millisecond formats. */
 .result-top[data-precision="true"] .hero-time {
-  font-size: min(clamp(2.25rem, 5vw, 3.5rem), 12cqi);
+  font-size: min(var(--hero-size), 12cqi);
 }
 .result-date {
   font-size: var(--text-body);
   font-weight: 500;
-  margin: 0 0 4px;
+  margin: 0;
   line-height: 1.5;
 }
 .hero-date {
@@ -799,16 +837,15 @@ input::placeholder {
 }
 .result-zone {
   font-size: var(--text-small);
-  margin: 0;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
+  color: var(--muted);
+  line-height: 1.6;
+  margin: 8px 0;
 }
 .day-shift {
   background: var(--soft);
   border-radius: 4px;
-  padding: 3px 6px;
+  padding: 1px 6px;
+  font-size: var(--text-small);
   color: var(--accent);
   font-weight: 500;
 }
@@ -894,15 +931,16 @@ input::placeholder {
 footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 0 20px;
   border-top: 1px solid var(--border);
-  padding-top: 18px;
+  padding-top: 8px;
   margin-top: 24px;
   font-size: var(--text-small);
   color: var(--muted);
 }
 footer p {
+  margin-inline-end: auto !important;
   line-height: 1.6;
   margin: 0;
 }
@@ -940,9 +978,29 @@ footer p {
 .about-page footer {
   margin-top: 24px;
 }
+.help {
+  font-size: var(--text-small);
+  color: var(--muted);
+}
+.help > summary {
+  /* A block keeps the native marker and centres its line in a 44px target. */
+  width: max-content;
+  max-width: 100%;
+  padding-block: 11px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.help .converter-guide {
+  margin-block: 8px 16px;
+}
+.reset-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
 .install-help {
-  border-top: 1px solid var(--border);
-  padding-top: 24px;
+  max-width: 68ch;
+  padding-block: 12px;
   font-size: var(--text-small);
   line-height: 1.8;
 }
@@ -962,28 +1020,46 @@ footer p {
 }
 @media (min-width: 820px) {
   .workspace {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.13fr);
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    grid-template-rows: auto 1fr;
+    gap: 20px 24px;
   }
-  .result-placeholder {
-    min-height: 255px;
+  .result-panel {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .settings-panel {
+    align-self: start;
+  }
+}
+/* Settings stay beside the times they change. Taller content must be free to
+   scroll, or its end could never be reached. */
+@media (min-width: 820px) and (min-height: 640px) {
+  .settings-panel:not([data-options-open]) {
+    position: sticky;
+    top: 16px;
   }
 }
 @media (max-width: 819px) {
-  .input-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 8px;
-    min-height: 44px;
-  }
-  .action-button.result-shortcut {
+  .settings-shortcut.action-button {
     display: inline-flex;
+    margin-block: -8px;
+    margin-inline-end: -12px;
     flex-shrink: 0;
-    color: var(--accent);
+    color: var(--muted);
+  }
+  /* The jump link takes the place of a status that adds nothing: ambiguity
+     has its own notice just below. */
+  .result-heading:has(.settings-shortcut)
+    .live-indicator:is([data-state="ready"], [data-state="ambiguous"]) {
+    display: none;
   }
 }
 @media (max-width: 760px) {
+  /* No closer to the edge than the menu it opens can be. */
+  .appearance {
+    margin-inline-end: -4px;
+  }
   .topbar {
     min-height: 64px;
     padding: max(12px, env(safe-area-inset-top, 0px))
@@ -1003,7 +1079,7 @@ footer p {
     padding: 8px 12px;
   }
   main {
-    padding: 22px max(16px, env(safe-area-inset-right, 0px))
+    padding: 8px max(16px, env(safe-area-inset-right, 0px))
       max(20px, env(safe-area-inset-bottom, 0px))
       max(16px, env(safe-area-inset-left, 0px));
   }
@@ -1011,21 +1087,15 @@ footer p {
   .result-panel {
     padding: 16px;
   }
+  .settings-panel {
+    padding: 0 17px;
+  }
   .panel-heading {
-    margin-bottom: 12px;
+    margin-bottom: 8px;
   }
   #message {
-    min-height: 104px;
-    height: 104px;
-  }
-  .hero-time {
-    font-size: 2.25rem;
-  }
-  .result-top {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .copy-button {
-    justify-self: start;
+    min-height: 84px;
+    height: 84px;
   }
   .update-banner {
     align-items: flex-start;
@@ -1034,11 +1104,6 @@ footer p {
   }
 }
 
-.live-help {
-  color: var(--muted);
-  font-size: var(--text-small);
-  margin: 8px 0 0;
-}
 .interpretation-warning {
   padding: 12px;
   border-radius: 8px;
@@ -1057,8 +1122,8 @@ footer p {
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 18px;
+  gap: 8px 12px;
+  margin-bottom: 8px;
 }
 .range-copy.copy-button {
   width: max(116px, 7.5rem);
@@ -1068,24 +1133,22 @@ footer p {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
 }
-.range-endpoints .result + .result {
+.range-endpoints .mention + .mention {
   margin: 0;
-  padding: 0;
-  border: 0;
-}
-.range-endpoints .result-top {
-  grid-template-columns: minmax(0, 1fr);
 }
 .range-endpoints .hero-time {
-  font-size: min(2rem, 16cqi);
+  font-size: min(var(--hero-size), 16cqi);
 }
 .range-endpoints .result-top[data-precision="true"] .hero-time {
-  font-size: min(2rem, 12cqi);
+  font-size: min(var(--hero-size), 12cqi);
 }
-.range-endpoints .endpoint-copy {
-  background: transparent;
-  color: var(--ink);
-  border-color: var(--border);
+.endpoint-copies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.endpoint-copies .copy-button {
   width: max(104px, 6.5rem);
 }
 .numeric-interpretation,
@@ -1095,21 +1158,25 @@ footer p {
   color: var(--muted);
   line-height: 1.6;
 }
-.numeric-interpretation {
-  margin-bottom: 12px;
+.numeric-interpretation,
+.reference-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 20px;
 }
 .numeric-interpretation p,
 .reference-summary p {
   margin: 0;
 }
-.reference-summary,
-.provenance {
-  margin-top: 12px;
-}
 .provenance summary {
   cursor: pointer;
-  padding-block: 10px;
+  padding-block: 12px;
   min-height: 44px;
+}
+.provenance .result-source,
+.provenance > p {
+  margin: 0 0 6px;
 }
 .reset-preferences {
   margin-top: 8px;
@@ -1128,27 +1195,10 @@ footer p {
     gap: 16px;
   }
   .range-endpoints .hero-time {
-    font-size: 2rem;
-  }
-  .range-endpoints .result + .result {
-    padding-top: 16px;
-    border-top: 1px solid var(--border);
-  }
-}
-@media (max-width: 480px) {
-  footer {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 0;
+    font-size: var(--hero-size);
   }
 }
 @media (max-width: 359px) {
-  .result-top {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .copy-button {
-    justify-self: start;
-  }
   .header-tools {
     gap: 8px;
   }
@@ -1161,22 +1211,14 @@ footer p {
   .appearance-label {
     display: none;
   }
+  .appearance {
+    margin-inline-end: 0;
+  }
   .appearance button {
     width: 44px;
     min-width: 44px;
+    justify-content: center;
     padding: 8px;
-  }
-  .target-field {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .target-field > .field-note {
-    grid-column: 1;
-  }
-  .segments {
-    width: 100%;
-  }
-  .hero-time {
-    font-size: 1.875rem;
   }
   .brand {
     font-size: var(--text-input);
@@ -1194,17 +1236,11 @@ footer p {
 }
 /* Every alternative stays visible, so the current choice reads as a switch. */
 .segmented-choice {
-  display: flex;
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-}
-.input-panel .segmented-choice {
-  margin-top: 20px;
-}
-.result-panel .segmented-choice {
-  margin-bottom: 20px;
+  gap: 0 12px;
+  margin-top: 12px;
 }
 .segmented-label {
   font-size: var(--text-label);
@@ -1212,16 +1248,13 @@ footer p {
   color: var(--ink);
 }
 .segments {
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   min-width: 0;
-  max-width: 100%;
   border: 1px solid var(--control-border);
   border-radius: var(--control-radius);
   background: var(--well);
-}
-#date-order .segments {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .segment {
   position: relative;
@@ -1251,8 +1284,9 @@ footer p {
   min-height: 44px;
   padding: 3px 12px;
   border-radius: calc(var(--control-radius) - 1px);
+  font-size: var(--text-label);
   line-height: 1.4;
-  color: var(--ink);
+  color: var(--muted);
   text-align: center;
 }
 .segment small {
@@ -1260,60 +1294,41 @@ footer p {
   font-weight: 400;
   color: var(--muted);
 }
-@media (max-width: 819px) {
-  /* With one column, the converted time comes first: on a phone it must be
-     visible without scrolling past its display setting. */
-  .result-panel {
-    display: flex;
-    flex-direction: column;
-  }
-  .result-panel .segmented-choice {
-    order: 1;
-    margin: 16px 0 0;
-    padding-top: 16px;
-    border-top: 1px solid var(--border);
-  }
-  .input-panel .segmented-choice {
-    margin-top: 12px;
-  }
-  .result-group:first-of-type {
-    padding-top: 16px;
-  }
-  .workspace {
-    gap: 16px;
-  }
-  .target-field {
-    margin-top: 12px;
-    padding-top: 12px;
-  }
-  .target-field > .field-note {
-    margin-top: 0;
-  }
-  .options {
-    margin-top: 8px;
-    padding-top: 4px;
+@media (max-width: 480px) {
+  :is(.target-field, .segmented-choice) {
+    grid-template-columns: 84px minmax(0, 1fr);
+    column-gap: 8px;
   }
   .segment-face {
-    padding-inline: 8px;
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 359px) {
+  :is(.target-field, .segmented-choice) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .target-field > .field-note {
+    grid-column: 1;
   }
 }
 @media (hover: hover) {
   .segment:hover .segment-face {
     background: var(--soft);
+    color: var(--ink);
   }
 }
+/* A ring and tint show the choice. A solid fill would compete with Copy. */
 .segment input:checked + .segment-face {
-  background: var(--primary);
-  color: var(--primary-ink);
+  background: var(--soft);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 .segment input:checked + .segment-face small {
   color: inherit;
 }
 .segment input:active + .segment-face {
-  box-shadow: inset 0 0 0 2px var(--accent);
-}
-.segment input:checked:active + .segment-face {
-  box-shadow: inset 0 0 0 3px var(--primary-ink);
+  box-shadow: inset 0 0 0 3px var(--accent);
 }
 .segment input:focus-visible + .segment-face,
 .segmented-choice[data-highlighted] input:checked + .segment-face {
@@ -1325,6 +1340,7 @@ footer p {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
+    box-shadow: none;
   }
 }
 @media (horizontal-viewport-segments: 2) {
@@ -1338,15 +1354,6 @@ footer p {
     margin: 0;
     padding-inline: 0;
   }
-  /* Side by side again, so Time format returns to the top of the results. */
-  .result-panel {
-    display: block;
-  }
-  .result-panel .segmented-choice {
-    margin: 0 0 20px;
-    padding-top: 0;
-    border-top: 0;
-  }
   main > :not(.workspace) {
     max-width: env(viewport-segment-width 0 0);
     padding-inline: max(12px, env(safe-area-inset-left, 0px));
@@ -1356,6 +1363,7 @@ footer p {
         0,
         env(viewport-segment-width 1 0)
       );
+    grid-template-rows: auto 1fr;
     column-gap: calc(
       env(viewport-segment-left 1 0) - env(viewport-segment-right 0 0)
     );
@@ -1364,11 +1372,19 @@ footer p {
     box-shadow: none;
     background: transparent;
   }
+  .result-panel {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .settings-panel {
+    position: static;
+    padding-inline: max(16px, env(safe-area-inset-left, 0px)) 16px;
+  }
   .input-panel,
   .result-panel {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 24px;
+    border-radius: 16px;
     padding: max(16px, env(safe-area-inset-top, 0px))
       max(16px, env(safe-area-inset-right, 0px)) 16px
       max(16px, env(safe-area-inset-left, 0px));
@@ -1419,7 +1435,6 @@ footer p {
 /* A single typeface keeps heading geometry stable when the palette changes. */
 .result-heading h2 {
   min-width: 0;
-  font-size: 1.625rem;
 }
 :root[data-theme="dark"] .hero-time {
   color: var(--accent);
@@ -1499,13 +1514,6 @@ footer p {
   white-space: nowrap;
 }
 
-.input-tools {
-  margin-top: 10px;
-}
-.input-tools > div {
-  display: flex;
-  gap: 4px;
-}
 .result-placeholder,
 .ambiguity {
   animation: surface-fade 180ms var(--motion-ease);
@@ -1562,15 +1570,6 @@ footer p {
   white-space: pre;
   font-size: 0.5em;
   letter-spacing: 0;
-}
-
-@container (max-width: 520px) {
-  .result-top[data-precision="true"] {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .result-top[data-precision="true"] .copy-button {
-    justify-self: start;
-  }
 }
 
 /* Owned variants adapted from the selected shadcn React Aria recipes. */

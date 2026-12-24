@@ -15,12 +15,11 @@ const styleHashes = trustedInteractionStyles
   )
   .join(" ");
 
-// The static React Aria hidden selects and result shortcut use these two fixed
-// attributes. Attribute hashes are scoped separately from stylesheet hashes.
+// The static React Aria hidden selects use this fixed
+// attribute. Attribute hashes are scoped separately from stylesheet hashes.
 // Arbitrary style attributes and inline scripts remain forbidden.
 const initialStyleAttributes = [
   "border:0;clip:rect(0 0 0 0);clip-path:inset(50%);height:1px;margin:-1px;overflow:hidden;padding:0;position:fixed;width:1px;white-space:nowrap;top:0;left:0",
-  "visibility:hidden",
 ];
 const attributeHashes = initialStyleAttributes
   .map(

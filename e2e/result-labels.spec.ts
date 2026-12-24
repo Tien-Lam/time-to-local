@@ -1,4 +1,5 @@
 import { test, expect } from "./fixtures";
+import { openDetails } from "./choices";
 
 const cases = [
   {
@@ -13,6 +14,8 @@ const cases = [
     text: "April 9, 2026 9am-11am UTC",
     times: ["09:00", "11:00"],
     labels: ["From", "To"],
+    // Both ends share it, so it is shown once.
+    shown: ["UTC"],
     sources: ["UTC", "UTC"],
   },
   {
@@ -20,6 +23,8 @@ const cases = [
     text: "April 9, 2026 11pm-1am UTC",
     times: ["23:00", "01:00"],
     labels: ["From", "To"],
+    // Both ends share it, so it is shown once.
+    shown: ["UTC"],
     sources: ["UTC", "UTC"],
     dates: ["Thu, 9 Apr 2026", "Fri, 10 Apr 2026"],
   },
@@ -105,16 +110,23 @@ for (const sample of cases) {
     await expect(results).toHaveCount(sample.sources.length);
     await expect(page.locator(".hero-time")).toHaveText(sample.times);
     await expect(page.locator(".range-label")).toHaveText(sample.labels);
-    await expect(page.locator(".source-label")).toHaveText(sample.sources);
+    await expect(page.locator(".source-label")).toHaveText(
+      sample.shown || sample.sources,
+    );
     await expect(page.locator(".ambiguity")).toHaveCount(
       sample.alternatives || 0,
     );
     if (sample.dates)
       await expect(page.locator(".result-date")).toHaveText(sample.dates);
+    // A range is copied whole; its separate ends are among its details.
+    const endpoints = await page.locator(".range-copy").count();
+    if (endpoints) await openDetails(page);
     const names: string[] = [];
     for (let i = 0; i < sample.sources.length; i++) {
       const card = results.nth(i);
-      const button = card.getByRole("button", { name: /^Copy / });
+      const button = endpoints
+        ? page.locator(".endpoint-copies button").nth(i)
+        : card.getByRole("button", { name: /^Copy / });
       const name = (await button.getAttribute("aria-label"))!;
       names.push(name);
       expect(name).toContain(await card.locator(".result-date").innerText());
@@ -186,12 +198,13 @@ for (const width of [280, 320])
           "Thu, 9 Apr 2026",
           "Fri, 10 Apr 2026",
         ]);
-        for (const card of await page.locator(".result").all()) {
-          const button = card.getByRole("button", { name: /^Copy / });
-          expect(await button.getAttribute("aria-label")).toContain(
-            await card.locator(".range-label").innerText(),
+        await openDetails(page);
+        const copies = page.locator(".endpoint-copies button");
+        await expect(copies).toHaveCount(2);
+        for (const [index, label] of ["From", "To"].entries())
+          await expect(copies.nth(index)).toHaveAccessibleName(
+            new RegExp(`^Copy ${label}: `),
           );
-        }
         await page.screenshot({
           path: info.outputPath(`range-${width}-${theme}-${hourCycle}.png`),
           fullPage: true,

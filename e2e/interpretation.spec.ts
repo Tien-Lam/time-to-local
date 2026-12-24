@@ -1,5 +1,5 @@
 import { test, expect, disconnect } from "./fixtures";
-import { choose, enterZone, segment } from "./choices";
+import { choose, enterZone, segment, openHelp, openDetails } from "./choices";
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -33,12 +33,12 @@ test("reference summaries name date-heading zones while clock sources stay indep
   await input.fill("JST tomorrow noon to UTC midnight");
   await expect(page.locator(".hero-time")).toHaveText(["03:00", "00:00"]);
   await expect(page.locator(".source-label")).toHaveText(["JST", "UTC"]);
-  await expect(page.locator(".reference-summary")).toHaveText([
-    /Reference: Tue, 7 Apr 2026 in JST/,
-    /Reference: Tue, 7 Apr 2026 in JST/,
+  // Both ends count from the same date, so it is said once.
+  await expect(page.locator(".reference-summary p")).toHaveText([
+    "Reference: Tue, 7 Apr 2026 in JST",
   ]);
   await input.fill("CST today; UTC noon");
-  await expect(page.locator(".reference-summary")).toHaveText([
+  await expect(page.locator(".reference-summary p")).toHaveText([
     /Reference: Mon, 6 Apr 2026 in CST · US Central Standard/,
     /Reference: Tue, 7 Apr 2026 in CST · China Standard/,
   ]);
@@ -90,7 +90,7 @@ test("numeric interpretation has a working contextual correction without changin
   const input = page.getByLabel("Message with a date or time");
   await input.fill("04/09/2026 3pm UTC");
   await expect(page.locator(".numeric-interpretation")).toContainText(
-    "Read as 9 April 2026 · Month/day",
+    "Read as month/day",
   );
   await page
     .getByRole("button", { name: "Change date order", exact: true })
@@ -107,7 +107,7 @@ test("numeric interpretation has a working contextual correction without changin
     "data-highlighted",
   );
   await expect(page.locator(".numeric-interpretation")).toContainText(
-    "Read as 4 September 2026 · Day/month",
+    "Read as day/month",
   );
   await expect(input).toHaveValue("04/09/2026 3pm UTC");
   await expect(page.locator(".result-date")).toContainText(/4 Sep(?:t)? 2026/);
@@ -116,7 +116,7 @@ test("numeric interpretation has a working contextual correction without changin
   await choose(page, "Date order", "mdy");
   await input.fill("April 9, 2026 3pm UTC\n04/09/2026 3pm UTC");
   await expect(page.locator(".numeric-interpretation")).toContainText(
-    "Read as 9 April 2026 · Month/day",
+    "Read as month/day",
   );
   await expect(page.locator(".result")).toHaveCount(1);
   await page
@@ -125,7 +125,7 @@ test("numeric interpretation has a working contextual correction without changin
   await choose(page, "Date order", "dmy");
   await expect(page.locator(".result")).toHaveCount(2);
   await expect(page.locator(".numeric-interpretation")).toContainText(
-    "Read as 4 September 2026 · Day/month",
+    "Read as day/month",
   );
 });
 
@@ -133,11 +133,9 @@ test("keyboard disclosure controls identify their actual preference panels", asy
   page,
 }) => {
   await page.goto("/");
-  for (const name of [
-    "Message interpretation (More options)",
-    "Support diagnostics",
-  ]) {
-    const trigger = page.getByRole("button", { name, exact: true });
+  await openHelp(page);
+  for (const name of [/More options/, "Support diagnostics"]) {
+    const trigger = page.getByRole("button", { name });
     await trigger.press("Enter");
     await expect(trigger).toHaveAttribute("aria-expanded", "true");
     const panelId = await trigger.getAttribute("aria-controls");
@@ -165,7 +163,7 @@ test("DST error and source-picker alternatives guide deliberate recovery", async
   await expect(page.getByRole("alert")).toContainText(
     "Edit the time or timezone in your message.",
   );
-  await page.getByRole("button", { name: /Message interpretation/ }).click();
+  await page.getByRole("button", { name: /More options/ }).click();
   await enterZone(page, "Asia/Tokyo", "Source timezone");
   await expect(page.getByRole("alert")).toContainText("New York");
   await input.fill("March 8, 2026 3:30am in New York");
@@ -224,9 +222,6 @@ test("first-use guidance and contextual reference date coexist with separate pre
 }) => {
   await page.setViewportSize({ width: 320, height: 844 });
   await page.goto("/");
-  await expect(
-    page.getByText("Results update as you type.", { exact: true }),
-  ).toBeVisible();
   await page.getByRole("button", { name: "Try example", exact: true }).click();
   const input = page.getByLabel("Message with a date or time");
   await expect(input).toHaveValue("April 9, 2026 3pm in Tokyo");
@@ -238,6 +233,7 @@ test("first-use guidance and contextual reference date coexist with separate pre
   await expect(page.locator(".reference-summary")).toContainText(
     "in Los Angeles",
   );
+  await openDetails(page);
   await page
     .getByRole("button", { name: "Change reference date", exact: true })
     .click();
@@ -284,6 +280,7 @@ test("a delayed first reference editor respects newer message focus and typing",
     await page.goto(baseURL!);
     const input = page.getByLabel("Message with a date or time");
     await input.fill("Tomorrow at 3pm PT");
+    await openDetails(page);
     await page
       .getByRole("button", { name: "Change reference date", exact: true })
       .click();

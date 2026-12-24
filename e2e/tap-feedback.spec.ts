@@ -5,7 +5,7 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
-import { choose, enterReferenceDate } from "./choices";
+import { choose, enterReferenceDate, openHelp } from "./choices";
 
 test.use({ hasTouch: true, viewport: { width: 393, height: 851 } });
 test.beforeEach(async ({ browserName }) => {
@@ -163,6 +163,7 @@ test("touch presses use rounded palette feedback immediately across task control
     );
     await probe(page.locator(".calendar-clear-choice"));
     await page.keyboard.press("Escape");
+    await openHelp(page);
     await probe(page.getByRole("button", { name: "Reset preferences" }));
     await page.locator(".options-trigger").tap();
   }
