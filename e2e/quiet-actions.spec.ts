@@ -47,8 +47,7 @@ test("quiet actions activate once by keyboard and preserve the message focus aft
   await page.goto("/");
   const input = page.locator("#message");
   await input.fill("April 9, 2026 3pm UTC");
-  await input.press("Tab");
-  await page.keyboard.press("Tab");
+  await input.press("Shift+Tab");
   await expect(
     page.getByRole("button", { name: "Paste", exact: true }),
   ).toBeFocused();
@@ -61,9 +60,8 @@ test("quiet actions activate once by keyboard and preserve the message focus aft
   expect(await page.evaluate(() => (window as any).pasteReads)).toBe(1);
   await input.press("ControlOrMeta+A");
   await page.keyboard.insertText("June 18, 2026 9am UTC");
-  await input.press("Tab");
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Tab");
+  await input.press("Shift+Tab");
+  await page.keyboard.press("Shift+Tab");
   await expect(
     page.getByRole("button", { name: "Clear", exact: true }),
   ).toBeFocused();
@@ -122,7 +120,7 @@ test.describe("quiet action native touch", () => {
           );
           expect(pressed.shadow).toContain("inset");
           expect(pressed.radius).toBe("8px");
-          await page.locator(".input-tools").screenshot({
+          await page.locator(".input-heading").screenshot({
             path: info.outputPath(`${theme}-${name}-${cancel}-pressed.png`),
           });
           if (cancel === "drag") {
@@ -187,7 +185,7 @@ for (const theme of ["dark", "light"] as const) {
       }
       const input = page.locator("#message");
       if (filled) await input.fill("April 9, 2026 3pm UTC");
-      const neighbour = page.getByRole("button", { name: "Try example" });
+      const neighbour = page.locator("#input-title");
       const samples: Record<string, Awaited<ReturnType<typeof geometry>>> = {};
       for (const name of filled ? ["Paste", "Clear"] : ["Paste"]) {
         const control = page.getByRole("button", { name, exact: true });
@@ -196,30 +194,28 @@ for (const theme of ["dark", "light"] as const) {
         const before = await geometry(control);
         const neighbourBefore = await neighbour.boundingBox();
         samples[`${name}-rest`] = before;
-        await page.locator(".input-tools").screenshot({
+        await page.locator(".input-heading").screenshot({
           path: info.outputPath(`${name}-rest.png`),
         });
         await control.hover();
         samples[`${name}-hover`] = await geometry(control);
-        await page.locator(".input-tools").screenshot({
+        await page.locator(".input-heading").screenshot({
           path: info.outputPath(`${name}-hover.png`),
         });
         await page.mouse.down();
         samples[`${name}-press`] = await geometry(control);
-        await page.locator(".input-tools").screenshot({
+        await page.locator(".input-heading").screenshot({
           path: info.outputPath(`${name}-press.png`),
         });
         // Release outside the button so the press does not activate Paste/Clear.
         await page.mouse.move(0, 0);
         await page.mouse.up();
         await input.focus();
-        await page.keyboard.press("Tab");
-        await expect(neighbour).toBeFocused();
-        await page.keyboard.press("Tab");
-        if (name === "Clear") await page.keyboard.press("Tab");
+        await page.keyboard.press("Shift+Tab");
+        if (name === "Clear") await page.keyboard.press("Shift+Tab");
         await expect(control).toBeFocused();
         samples[`${name}-focus`] = await geometry(control);
-        await page.locator(".input-tools").screenshot({
+        await page.locator(".input-heading").screenshot({
           path: info.outputPath(`${name}-focus.png`),
         });
         expect(await neighbour.boundingBox()).toEqual(neighbourBefore);

@@ -47,8 +47,11 @@ Outline shares control borders; iconAction is a 44px square with a required
 accessible name from its caller. Variant CSS preserves immediate focus and finite
 approved motion. It does not decide domain wording, outcomes or clipboard state.
 
-In the message tools, Paste uses the outline variant to emphasize importing the
-user's message. Random example is a muted quiet action, and Clear remains quiet.
+Below the message, Send uses the outline variant in the corner where people expect
+to submit. Conversion is already live, so Send closes a touch keyboard, brings the
+result into view and retries after an error. Try example is a muted quiet action.
+Paste and Clear are quiet actions beside the Message heading: both replace the
+message, so neither belongs in Send's corner.
 
 React Aria owns gesture state (`data-pressed`) for migrated ActionButton and
 CollapsibleTrigger. The existing delegated early-touch hook explicitly excludes

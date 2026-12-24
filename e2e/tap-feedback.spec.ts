@@ -129,7 +129,8 @@ test("touch presses use rounded palette feedback immediately across task control
     for (const selector of [
       ".appearance button",
       ".input-tools button.example-button",
-      ".input-tools button:has-text('Paste')",
+      ".input-heading button:has-text('Paste')",
+      ".send-button",
       ".text-button:has-text('Clear')",
       ".options-trigger",
       ".choice-toggle",
