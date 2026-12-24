@@ -3,7 +3,6 @@
   grid-template-columns: auto minmax(0, 1fr) 44px;
   align-items: center;
   gap: 8px;
-  margin-top: 16px;
 }
 .zone-pair > label {
   margin: 0;
@@ -16,14 +15,58 @@
   margin-inline-end: -14px;
   color: var(--accent);
 }
-.simple-converter .result-zone {
-  margin-bottom: 0;
+.simple-converter .result > .result-zone {
+  margin: 10px 1rem 0;
 }
-.simple-converter .segmented-choice {
-  margin-top: 0;
+@media (min-width: 820px) {
+  .simple-converter .result > .result-zone {
+    margin-inline: 2rem;
+  }
 }
-.simple-converter .result-panel {
-  align-self: start;
+.simple-converter .skies {
+  gap: 0;
+}
+.simple-converter .message {
+  margin-block: 12px 0;
+}
+.sky-city {
+  margin: 0;
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.step-back svg {
+  rotate: 90deg;
+}
+.step-on svg {
+  rotate: -90deg;
+}
+:dir(rtl) > :is(.step-back, .step-on) svg {
+  scale: -1 1;
+}
+.simple-converter .result {
+  flex-basis: 19rem;
+}
+.simple-converter .hero-time {
+  --hero-size: clamp(4rem, 17cqi, 6.5rem);
+}
+@media (min-width: 820px) {
+  .workspace.simple-converter {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .simple-converter > .result-panel {
+    grid-column: 1 / -1;
+  }
+  .simple-converter > .input-panel {
+    margin-inline-end: 0;
+  }
+  .workspace.simple-converter > .settings-panel {
+    display: block;
+    margin-inline-start: 0;
+  }
+  .workspace.simple-converter .segmented-choice {
+    margin-top: 16px;
+  }
 }
 .simple-converter .input-panel {
   container-type: inline-size;

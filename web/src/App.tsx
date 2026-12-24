@@ -17,7 +17,17 @@ import {
   resultGroups,
   resultSummary,
 } from "./engine/presentation";
+import {
+  applyChoices,
+  question,
+  questions,
+  type Choices as Readings,
+} from "./engine/choices";
+import { clockName, rewriteMessage, rewrittenText } from "./engine/rewrite";
 import { ResultCard } from "./components/Results";
+import { Rewritten } from "./components/Rewritten";
+import { ReadingQuestion } from "./components/ReadingQuestion";
+import { CopyFeedback } from "./components/ConvertedTime";
 import { resolveZone, zoneName } from "./engine/zones";
 import {
   DEFAULTS,
@@ -75,6 +85,7 @@ const examples = [
   "April 9, 2026 9am–11am UTC",
   "Tomorrow at 3pm in Tokyo",
 ];
+const MESSAGE_COPY = "message";
 const RESET_NOTICE = "Preferences reset.";
 const UPDATE_STORAGE_WARNING =
   "Copy your message somewhere safe, then clear it before updating. This browser cannot preserve it during a reload.";
@@ -132,6 +143,10 @@ export default function App({
   // Corrections to detected readings. Like the message, they stay in memory.
   const [edits, setEdits] = useState<Edits>({});
   const [editing, setEditing] = useState<string>();
+  // What an unclear part of the message, such as "CST", was said to mean.
+  const [readings, setReadings] = useState<Readings>({});
+  /** A finished message is shown with its times converted in place. */
+  const [finished, setFinished] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -155,6 +170,9 @@ export default function App({
     copyField = useRef<HTMLTextAreaElement>(null);
   const resultPanel = useRef<HTMLElement>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
+  const pastedWhole = useRef(false);
+  const inputPanel = useRef<HTMLElement>(null);
+  const inputHeading = useRef<HTMLHeadingElement>(null);
   /** Results whose details are unfolded, so a changed setting keeps them so. */
   const openDetails = useRef(new Set<string>());
   const settingsHeading = useRef<HTMLHeadingElement>(null);
@@ -342,8 +360,8 @@ export default function App({
               ? "#102d50"
               : "#b8d9ee"
             : theme === "dark"
-              ? "#0c120f"
-              : "#f7f4ed",
+              ? "#0a1226"
+              : "#ffffff",
         );
       if (immediate) {
         // Resolve all palette styles while control feedback is suppressed.
@@ -467,6 +485,7 @@ export default function App({
     if (settingInvalid) releaseHeight();
     openDetails.current.clear();
     setText(value);
+    setFinished(false);
     invalidate();
   }
   function invalidateDisplay() {
@@ -507,6 +526,7 @@ export default function App({
     if (!keepEdits) {
       setEdits({});
       setEditing(undefined);
+      setReadings({});
     }
     request.current++;
     setConversionRevision((version) => version + 1);
@@ -688,20 +708,30 @@ export default function App({
       return;
     }
     edit(value);
+    setFinished(true);
     if (source === "Shared") setNotice("Shared text received.");
     // Clipboard success must not reopen a mobile keyboard after permission UI.
     // Leave focus where the user (or browser) put it while the read was pending.
   }
   /** Conversion is already live. Sending finishes the message: it closes a
-   * touch keyboard, shows the result and tries again after an error. */
+   * touch keyboard, shows the message with its times converted, and tries again
+   * after an error. */
   function send() {
     if (!draft.current.trim()) {
       input.current?.focus();
       return;
     }
-    if (error) invalidate(true);
-    resultHeading.current?.focus({ preventScroll: true });
-    resultPanel.current?.scrollIntoView({ block: "nearest" });
+    flushSync(() => {
+      if (error) invalidate(true);
+      setFinished(true);
+    });
+    const rewritten = inputPanel.current?.querySelector(".rewritten");
+    (rewritten ? inputHeading : resultHeading).current?.focus({
+      preventScroll: true,
+    });
+    (rewritten ? inputPanel : resultPanel).current?.scrollIntoView({
+      block: "nearest",
+    });
   }
   async function paste() {
     const importId = ++importRequest.current,
@@ -789,9 +819,17 @@ export default function App({
     );
     pending.postMessage({ type: "ACTIVATE_UPDATE" });
   }
-  const results = useMemo(
+  const corrected = useMemo(
     () => applyEdits(conversion.results, edits),
     [conversion.results, edits],
+  );
+  const asked = useMemo(
+    () => questions(corrected, readings),
+    [corrected, readings],
+  );
+  const results = useMemo(
+    () => applyChoices(corrected, readings),
+    [corrected, readings],
   );
   const groups = targetZone ? resultGroups(results) : [];
   const skipped = groups.some((group) =>
@@ -818,6 +856,18 @@ export default function App({
             : conversion.results.length
               ? "ready"
               : "idle";
+  // The same message can only be shown rewritten once its times are known. Any
+  // problem brings the message back, so that it can be corrected.
+  const rewriting =
+    finished &&
+    !!text.trim() &&
+    !!targetZone &&
+    !visibleError &&
+    (busy || conversion.results.length > 0);
+  const passages = rewriting
+    ? rewriteMessage(text, results, displayOptions)
+    : [];
+  const converted = passages.some((passage) => passage.kind === "converted");
   const settingInvalid = !targetZone || !sourceZone || !referenceValid;
   const awaitingSetting =
     !!text.trim() && !groups.length && (busy || settingInvalid);
@@ -860,6 +910,17 @@ export default function App({
           <span className="brand-clock" aria-hidden="true" />
           Time to Local
         </a>
+        <nav className="view-tabs" aria-label="Ways to convert">
+          {(["message", "time"] as const).map((name) => (
+            <a
+              key={name}
+              href={VIEWS[name].hash}
+              aria-current={view === name ? "page" : undefined}
+            >
+              {name === "message" ? "Message" : "Pick a time"}
+            </a>
+          ))}
+        </nav>
         <div className="header-tools">
           <div className="appearance" inert={initializing}>
             <AppearanceChoice
@@ -884,18 +945,7 @@ export default function App({
           hidden={aboutOpen}
         >
           <h1 className="sr-only">Time zone converter</h1>
-          <nav className="view-tabs" aria-label="Ways to convert">
-            {(["message", "time"] as const).map((name) => (
-              <a
-                key={name}
-                href={VIEWS[name].hash}
-                aria-current={tab.current === name ? "page" : undefined}
-              >
-                {name === "message" ? "Message" : "Pick a time"}
-              </a>
-            ))}
-          </nav>
-          <ConverterIntro picking={tab.current === "time"} />
+          {!rewriting && <ConverterIntro picking={tab.current === "time"} />}
           <noscript>
             <p className="javascript-notice">
               Enable JavaScript to use the converter.
@@ -928,15 +978,24 @@ export default function App({
             className="workspace"
             hidden={tab.current !== "message"}
             data-entering={entering}
+            data-rewriting={rewriting || undefined}
             inert={initializing}
             aria-busy={initializing}
           >
-            <section className="input-panel" aria-labelledby="input-title">
+            <section
+              className="input-panel"
+              aria-labelledby="input-title"
+              ref={inputPanel}
+            >
               <div className="panel-heading input-heading">
-                <h2 id="input-title">Message</h2>
+                <h2 id="input-title" ref={inputHeading} tabIndex={-1}>
+                  {rewriting
+                    ? `Your message in ${clockName(targetZone)}`
+                    : "Message"}
+                </h2>
                 {/* Kept away from Send's corner, where a press by habit would
                   replace or erase the message. */}
-                <div>
+                <div hidden={rewriting}>
                   {text && (
                     <ActionButton
                       type="button"
@@ -958,15 +1017,30 @@ export default function App({
                   </ActionButton>
                 </div>
               </div>
+              {rewriting && <Rewritten passages={passages} zone={targetZone} />}
               <label className="sr-only" htmlFor="message">
                 Message with a date or time
               </label>
               <textarea
                 ref={input}
+                hidden={rewriting}
                 id="message"
                 value={text}
                 placeholder="e.g. April 9, 2026 3pm in Tokyo"
-                onChange={(e) => edit(e.target.value)}
+                onChange={(e) => {
+                  const pasted = pastedWhole.current;
+                  pastedWhole.current = false;
+                  edit(e.target.value);
+                  if (pasted) setFinished(true);
+                }}
+                onPaste={(event) => {
+                  // A whole message arrives finished. Text added to one being
+                  // written does not.
+                  const { selectionStart, selectionEnd, value } =
+                    event.currentTarget;
+                  pastedWhole.current =
+                    selectionEnd - selectionStart === value.length;
+                }}
                 onCompositionStart={() => {
                   composition.current = true;
                   setComposing(true);
@@ -991,40 +1065,92 @@ export default function App({
                 spellCheck={false}
                 aria-describedby="input-help"
               />
-              <div className="input-tools">
-                <ActionButton
-                  type="button"
-                  className="example-button muted"
-                  onPress={() => {
-                    edit(examples[exampleIndex % examples.length]);
-                    setExampleIndex(exampleIndex + 1);
-                    input.current?.focus();
-                  }}
-                >
-                  {exampleIndex ? "Next example" : "Try example"}
-                </ActionButton>
-                <ActionButton
-                  type="button"
-                  variant="outline"
-                  className="send-button"
-                  onPress={send}
-                >
-                  Send
-                </ActionButton>
-                <span
-                  id="input-help"
-                  className={
-                    text.length > MAX_INPUT
-                      ? "limit exceeded"
-                      : text.length > 8000
-                        ? "limit"
-                        : "sr-only"
-                  }
-                >
-                  {text.length > 8000
-                    ? `${text.length.toLocaleString()} / ${MAX_INPUT.toLocaleString("en")}`
-                    : "Converts as you type"}
-                </span>
+              <div className="message-actions">
+                {targetZone && (
+                  <ReadingQuestion
+                    questions={asked}
+                    onAnswer={(id, reading) => {
+                      invalidateDisplay();
+                      setReadings(({ [id]: _, ...others }) =>
+                        reading ? { ...others, [id]: reading } : others,
+                      );
+                    }}
+                  />
+                )}
+                <div className="input-tools">
+                  {rewriting ? (
+                    <ActionButton
+                      key="copy-message"
+                      type="button"
+                      variant="primary"
+                      className="copy-message"
+                      isDisabled={!converted}
+                      data-copy-state={
+                        copyState?.id === MESSAGE_COPY
+                          ? copyState.state
+                          : "idle"
+                      }
+                      onPress={() =>
+                        copyValue(
+                          rewrittenText(passages, targetZone),
+                          MESSAGE_COPY,
+                        )
+                      }
+                    >
+                      <CopyFeedback
+                        id={MESSAGE_COPY}
+                        state={copyState}
+                        label="Copy message"
+                      />
+                    </ActionButton>
+                  ) : (
+                    <ActionButton
+                      key="example"
+                      type="button"
+                      className="example-button muted"
+                      onPress={() => {
+                        edit(examples[exampleIndex % examples.length]);
+                        setExampleIndex(exampleIndex + 1);
+                        input.current?.focus();
+                      }}
+                    >
+                      {exampleIndex ? "Next example" : "Try example"}
+                    </ActionButton>
+                  )}
+                  {/* One button turns between the two views of a message. */}
+                  <ActionButton
+                    key="turn"
+                    type="button"
+                    variant="outline"
+                    className={rewriting ? "as-sent" : "send-button"}
+                    onPress={() => (rewriting ? setFinished(false) : send())}
+                  >
+                    {rewriting ? "Show as sent" : "Send"}
+                  </ActionButton>
+                  {rewriting && (
+                    <ActionButton
+                      type="button"
+                      variant="outline"
+                      onPress={paste}
+                    >
+                      Paste another
+                    </ActionButton>
+                  )}
+                  <span
+                    id="input-help"
+                    className={
+                      text.length > MAX_INPUT
+                        ? "limit exceeded"
+                        : text.length > 8000
+                          ? "limit"
+                          : "sr-only"
+                    }
+                  >
+                    {text.length > 8000
+                      ? `${text.length.toLocaleString()} / ${MAX_INPUT.toLocaleString("en")}`
+                      : "Converts as you type"}
+                  </span>
+                </div>
               </div>
             </section>
             <section
@@ -1113,63 +1239,71 @@ export default function App({
                     <p>Date, time and timezone appear here.</p>
                   </div>
                 )}
-              {groups.map((group, groupIndex) => (
-                <article
-                  aria-label={
-                    groups.length > 1
-                      ? `Result ${groupIndex + 1} of ${groups.length}`
-                      : "Result"
-                  }
-                  className={`result-group${group.entries.some((entry) => newGroups.has(entry.group)) ? " is-new-group" : ""}`}
-                  key={group.id}
-                  style={{
-                    animationDelay: `${Math.min(groupIndex, 2) * 30}ms`,
-                  }}
-                  onAnimationEnd={(event) => {
-                    if (
-                      event.target !== event.currentTarget ||
-                      event.animationName !== "surface-fade" ||
-                      event.currentTarget
-                        .getAnimations()
-                        .some(
-                          (animation) =>
-                            animation instanceof CSSAnimation &&
-                            animation.animationName === "surface-fade" &&
-                            animation.playState !== "finished",
-                        )
-                    )
-                      return;
-                    // A queued event from an older animation must not consume
-                    // a replacement still running on this same DOM surface.
-                    const completed = new Set(
-                      group.entries.map((entry) => entry.group),
-                    );
-                    setNewGroups(
-                      (current) =>
-                        new Set(
-                          [...current].filter((id) => !completed.has(id)),
-                        ),
-                    );
-                  }}
-                >
-                  <ResultCard
-                    group={group}
-                    only={groups.length === 1}
-                    openDetails={openDetails.current}
-                    options={displayOptions}
-                    copyState={copyState}
-                    onCopy={copy}
-                    onCopyRange={(pair, id) =>
-                      copyValue(copyRangeText(pair, displayOptions), id)
+              <div className="skies">
+                {groups.map((group, groupIndex) => (
+                  <article
+                    aria-label={
+                      groups.length > 1
+                        ? `Result ${groupIndex + 1} of ${groups.length}`
+                        : "Result"
                     }
-                    onInterpret={openInterpretation}
-                    edits={edits}
-                    editing={editing}
-                    onEditingChange={setEditing}
-                    onEdit={editReading}
-                  />
-                </article>
-              ))}
+                    data-skies={Math.min(4, group.entries.length)}
+                    className={`result-group${group.entries.some((entry) => newGroups.has(entry.group)) ? " is-new-group" : ""}`}
+                    key={group.id}
+                    style={{
+                      animationDelay: `${Math.min(groupIndex, 2) * 30}ms`,
+                    }}
+                    onAnimationEnd={(event) => {
+                      if (
+                        event.target !== event.currentTarget ||
+                        event.animationName !== "surface-fade" ||
+                        event.currentTarget
+                          .getAnimations()
+                          .some(
+                            (animation) =>
+                              animation instanceof CSSAnimation &&
+                              animation.animationName === "surface-fade" &&
+                              animation.playState !== "finished",
+                          )
+                      )
+                        return;
+                      // A queued event from an older animation must not consume
+                      // a replacement still running on this same DOM surface.
+                      const completed = new Set(
+                        group.entries.map((entry) => entry.group),
+                      );
+                      setNewGroups(
+                        (current) =>
+                          new Set(
+                            [...current].filter((id) => !completed.has(id)),
+                          ),
+                      );
+                    }}
+                  >
+                    <ResultCard
+                      group={group}
+                      place={groups
+                        .slice(0, groupIndex)
+                        .reduce((sum, { entries }) => sum + entries.length, 0)}
+                      asked={asked.some(({ id }) => id === question(group)?.id)}
+                      only={groups.length === 1}
+                      few={results.length < 3}
+                      openDetails={openDetails.current}
+                      options={displayOptions}
+                      copyState={copyState}
+                      onCopy={copy}
+                      onCopyRange={(pair, id) =>
+                        copyValue(copyRangeText(pair, displayOptions), id)
+                      }
+                      onInterpret={openInterpretation}
+                      edits={edits}
+                      editing={editing}
+                      onEditingChange={setEditing}
+                      onEdit={editReading}
+                    />
+                  </article>
+                ))}
+              </div>
             </section>
             <section
               className="settings-panel"

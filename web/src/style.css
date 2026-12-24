@@ -1,63 +1,70 @@
 @import "./aqua.css";
 
 @font-face {
-  font-family: Geist;
-  src: url("./assets/geist-latin-variable.woff2") format("woff2");
-  font-weight: 100 900;
+  font-family: "Familjen Grotesk";
+  src: url("./assets/familjen-grotesk-latin-variable.woff2") format("woff2");
+  font-weight: 400 700;
   font-style: normal;
   font-display: swap;
 }
 :root {
   font-family:
-    Geist,
+    "Familjen Grotesk",
     -apple-system,
     BlinkMacSystemFont,
     "Segoe UI",
     sans-serif;
   font-synthesis: none;
-  --text-small: 0.8125rem;
-  --text-label: 0.875rem;
-  --text-body: 0.9375rem;
+  --text-small: 0.875rem;
+  --text-label: 0.9375rem;
+  --text-body: 1rem;
   --text-input: 1rem;
-  color-scheme: dark;
-  --page: #0c120f;
-  --surface: #141e18;
-  --well: #101a14;
-  --ink: #e7eee8;
-  --muted: #a1b3a5;
-  --border: #31473a;
-  --control-border: #537360;
-  --soft: #22372a;
-  --accent: #b2ed89;
-  --focus: #b2ed89;
-  --primary: #b2ed89;
-  --primary-ink: #10200e;
-  --caution: #f0d7a0;
-  --shadow: #00000030;
+  color-scheme: light;
+  --page: #ffffff;
+  --surface: #ffffff;
+  --well: #ffffff;
+  --ink: #0a1a3a;
+  --muted: #42506b;
+  --border: #ccd7e6;
+  --control-border: #6f7f99;
+  --soft: #e6edf6;
+  --accent: #1b55b0;
+  --focus: #1c6fe0;
+  --primary: #0a1a3a;
+  --primary-ink: #ffffff;
+  --caution: #a63409;
+  --shadow: #0a1a3a24;
   --control-height: max(44px, 2.75rem);
-  --control-radius: 10px;
+  --control-radius: 12px;
   --control-inset: 12px;
+  /* Text keeps to a readable middle, while the skies reach both edges. */
+  --gutter: max(
+    32px,
+    env(safe-area-inset-left, 0px),
+    env(safe-area-inset-right, 0px),
+    calc((100vw - 1216px) / 2)
+  );
   --motion-fast: 140ms;
   --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
   color: var(--ink);
   background: var(--page);
 }
-:root[data-theme="light"] {
-  color-scheme: light;
-  --page: #f7f4ed;
-  --surface: #eee8dd;
-  --well: #fffdf8;
-  --ink: #29251e;
-  --muted: #6d6559;
-  --border: #d4cbbd;
-  --control-border: #8a7d69;
-  --soft: #e5ddcf;
-  --accent: #8e4029;
-  --focus: #8e4029;
-  --primary: #8e4029;
-  --primary-ink: #fff;
-  --caution: #755324;
-  --shadow: #29251e08;
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0a1226;
+  --surface: #131d3a;
+  --well: #0e1830;
+  --ink: #f2f5fb;
+  --muted: #a9b6cf;
+  --border: #2b3a5e;
+  --control-border: #667ca9;
+  --soft: #1d2b4e;
+  --accent: #9cc7f7;
+  --focus: #8fc2ff;
+  --primary: #f2f5fb;
+  --primary-ink: #0a1a3a;
+  --caution: #ffb48a;
+  --shadow: #00000066;
 }
 * {
   box-sizing: border-box;
@@ -115,26 +122,22 @@ a:focus-visible {
   outline: 2px solid var(--focus);
 }
 .topbar {
-  min-height: 64px;
-  max-width: 1240px;
-  margin: auto;
-  padding: max(10px, env(safe-area-inset-top, 0px))
-    max(40px, env(safe-area-inset-right, 0px)) 10px
-    max(40px, env(safe-area-inset-left, 0px));
-  display: flex;
+  min-height: 76px;
+  padding: max(12px, env(safe-area-inset-top, 0px)) var(--gutter) 12px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 16px;
+  gap: 8px 16px;
 }
 .brand {
   display: flex;
   align-items: center;
   gap: 10px;
   font-weight: 600;
-  letter-spacing: -0.025em;
-  font-size: 1.125rem;
+  letter-spacing: -0.01em;
+  font-size: 1.1875rem;
   text-decoration: none;
+  justify-self: start;
   border-radius: 8px;
 }
 .brand-clock {
@@ -171,6 +174,7 @@ a:focus-visible {
   transform-origin: left;
 }
 .header-tools {
+  justify-self: end;
   display: flex;
   align-items: center;
   gap: 20px;
@@ -203,47 +207,65 @@ a:focus-visible {
   }
 }
 main {
-  max-width: 1240px;
-  margin: auto;
-  padding: 24px max(40px, env(safe-area-inset-right, 0px))
-    max(24px, env(safe-area-inset-bottom, 0px))
-    max(40px, env(safe-area-inset-left, 0px));
+  padding: 12px 0 max(24px, env(safe-area-inset-bottom, 0px));
+}
+main > :not(.workspace),
+.workspace > :not(.result-panel) {
+  margin-inline: var(--gutter);
 }
 .workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  gap: 24px;
 }
 .view-tabs {
-  display: flex;
-  gap: 24px;
-  margin-bottom: 16px;
-  border-bottom: 1px solid var(--border);
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--soft);
 }
 .view-tabs a {
   display: flex;
   align-items: center;
+  justify-content: center;
   min-height: 44px;
-  margin-bottom: -1px;
-  border-bottom: 2px solid transparent;
-  color: var(--muted);
+  padding: 8px 22px;
+  border-radius: 999px;
+  color: var(--ink);
   font-size: var(--text-body);
-  font-weight: 500;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
   text-decoration: none;
 }
 .view-tabs a[aria-current] {
-  border-color: var(--accent);
-  color: var(--ink);
+  background: var(--primary);
+  color: var(--primary-ink);
+  --pressed-background: var(--primary);
+  --pressed-ink: var(--primary-ink);
+  --pressed-ring: var(--primary-ink);
 }
 @media (hover: hover) {
-  .view-tabs a:hover {
-    color: var(--ink);
+  .view-tabs a:not([aria-current]):hover {
+    box-shadow: inset 0 0 0 2px var(--control-border);
+  }
+}
+@media (forced-colors: active) {
+  .view-tabs {
+    border: 1px solid CanvasText;
+  }
+  .view-tabs a[aria-current] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
   }
 }
 .converter-intro {
-  /* This early-painted paragraph must not move the editor when Geist loads. */
+  /* This early-painted paragraph must not move the editor when the font loads. */
   font-family: Arial, sans-serif;
-  margin: 0 0 16px;
+  margin-block: 0 12px;
   color: var(--muted);
 }
 .converter-guide {
@@ -263,19 +285,80 @@ main {
 .input-panel,
 .result-panel {
   min-width: 0;
-  padding: 24px;
-  border-radius: 16px;
   overflow-wrap: anywhere;
 }
 .input-panel {
-  background: var(--well);
-  border: 1px solid var(--border);
+  scroll-margin-top: 16px;
 }
 .result-panel {
   container-type: inline-size;
   scroll-margin-block: 16px;
-  background: var(--surface);
-  box-shadow: inset 0 1px 0 #ffffff15;
+}
+.result-panel > :not(.skies) {
+  margin-inline: var(--gutter);
+}
+/* As many skies stand side by side as fit whole. The basis follows the text
+   size, and a result with several readings takes several places. */
+.skies,
+.mentions,
+.readings {
+  display: flex;
+  flex-wrap: wrap;
+}
+.skies {
+  gap: 20px 0;
+}
+.result-group {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.mention {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.result {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 14.5rem;
+  min-width: 0;
+}
+:is(.result-group, .mention) {
+  --skies: 1;
+  flex: var(--skies) 1 min(100%, calc(var(--skies) * 14.5rem));
+}
+:is(.result-group, .mention)[data-skies="2"] {
+  --skies: 2;
+}
+:is(.result-group, .mention)[data-skies="3"] {
+  --skies: 3;
+}
+:is(.result-group, .mention)[data-skies="4"] {
+  --skies: 4;
+}
+.result > .result-context {
+  margin-block: 8px 12px;
+}
+/* What explains a sky starts below its text. */
+.result > :not(.sky),
+.mention > :not(.readings),
+.result-group > :not(.mentions) {
+  margin-inline: 1.375rem 0.75rem;
+}
+.result-group:has(.sky[data-wide]) {
+  .result > :not(.sky),
+  .mention > :not(.readings),
+  > :not(.mentions) {
+    margin-inline: var(--gutter);
+  }
+}
+@media (max-width: 819px) {
+  .result > :not(.sky),
+  .mention > :not(.readings),
+  .result-group > :not(.mentions) {
+    margin-inline: 1rem;
+  }
 }
 .panel-heading {
   margin-bottom: 12px;
@@ -301,8 +384,6 @@ main {
 .settings-panel {
   container: settings / inline-size;
   min-width: 0;
-  /* One more than the panels, for their border. */
-  padding: 0 25px;
   scroll-margin-top: 16px;
 }
 #settings-title:focus-visible + .target-field {
@@ -330,7 +411,7 @@ h2 {
   font-size: 1.375rem;
   font-weight: 600;
   line-height: 1.3;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.01em;
   margin: 0;
 }
 label {
@@ -539,18 +620,14 @@ select {
 #message {
   display: block;
   resize: vertical;
-  /* The panel is this field's box, so its text starts on the panel's edge. */
-  width: calc(100% + 24px);
-  max-width: none;
-  margin-inline: -12px;
   min-height: 128px;
   height: 128px;
-  border-color: transparent;
-  background: transparent;
-  border-radius: var(--control-radius);
-  line-height: 1.65;
-  padding: 4px 12px;
-  outline-offset: -2px;
+  border-color: var(--control-border);
+  background: var(--well);
+  border-radius: 16px;
+  font-size: 1.1875rem;
+  line-height: 1.5;
+  padding: 12px 16px;
 }
 textarea::placeholder,
 input::placeholder {
@@ -598,8 +675,50 @@ footer .text-button {
     background: var(--soft);
   }
 }
-.send-button {
-  min-inline-size: 92px;
+.send-button.action-outline {
+  min-inline-size: 104px;
+  background: var(--primary);
+  color: var(--primary-ink);
+  --pressed-background: var(--primary);
+  --pressed-ink: var(--primary-ink);
+  --pressed-ring: var(--primary-ink);
+  --pressed-width: 3px;
+}
+.copy-button.copy-message {
+  /* Reserve the longest label's space, as with every Copy button. */
+  width: max(148px, 9.5rem);
+}
+[data-rewriting] {
+  .message-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px 24px;
+    margin-top: 18px;
+  }
+  .input-tools,
+  .reading-question {
+    margin-top: 0;
+  }
+  .input-tools {
+    justify-content: flex-start;
+  }
+  .panel-heading.input-heading {
+    margin-bottom: 8px;
+  }
+  .input-heading h2 {
+    color: var(--muted);
+    font-size: var(--text-body);
+  }
+  /* The message says where and when, and the skies follow it at once. */
+  .result-heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 .muted {
   color: var(--muted);
@@ -747,12 +866,6 @@ body:has(:is(.detected-editor, .choice-combo:focus-within)) {
   line-height: 1.6;
   margin: 0;
 }
-/* The only line in the panel separates one result from the next. */
-.result-group + .result-group {
-  border-top: 1px solid var(--border);
-  margin-top: 8px;
-  padding-top: 20px;
-}
 .result-source p,
 .result-context p {
   font-size: var(--text-small);
@@ -771,19 +884,6 @@ body:has(:is(.detected-editor, .choice-combo:focus-within)) {
 .result-context {
   margin: 4px 0 0;
 }
-.result + .result,
-.mention + .mention {
-  margin-top: 16px;
-}
-.result-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px 14px;
-}
-/* Copy sits beside the time until larger text or a narrow panel needs the
-   whole width. The basis follows the text size, so no breakpoint is needed. */
 .result-output {
   container-type: inline-size;
   flex: 1 1 9.5rem;
@@ -825,29 +925,14 @@ body:has(:is(.detected-editor, .choice-combo:focus-within)) {
   min-width: 92px;
   /* Reserve the success label's space so feedback cannot move the target. */
   width: max(92px, 5.75rem);
-  border-radius: 8px;
-  font-size: var(--text-small);
-  font-weight: 500;
+  border-radius: 999px;
+  font-size: var(--text-body);
+  font-weight: 600;
   min-height: 44px;
   white-space: nowrap;
 }
-/* The same action, when another button or several results share the panel. */
-.copy-button.quiet-copy {
-  background: transparent;
-  color: var(--ink);
-  border-color: var(--control-border);
-  --pressed-background: var(--soft);
-  --pressed-ink: var(--ink);
-  --pressed-ring: var(--accent);
-}
 @media (hover: hover) {
-  .copy-button.quiet-copy:hover {
-    background: var(--soft);
-    box-shadow: none;
-  }
-}
-@media (hover: hover) {
-  .copy-button:not(.quiet-copy):hover {
+  .copy-button:hover {
     box-shadow: inset 0 0 0 2px var(--primary-ink);
   }
 }
@@ -860,15 +945,6 @@ body:has(:is(.detected-editor, .choice-combo:focus-within)) {
   margin: 0 0 2px;
   font-variant-numeric: tabular-nums;
   white-space: normal;
-}
-/* A lone answer is the page's headline; several read as a list. */
-[data-single] .hero-time {
-  --hero-size: clamp(2.5rem, 5vw, 3.5rem);
-}
-/* Keep the numeric clock intact when a larger text preference meets a narrow
-   panel. Reserve room for every digit in seconds and millisecond formats. */
-.result-top[data-precision="true"] .hero-time {
-  font-size: min(var(--hero-size), 12cqi);
 }
 .result-date {
   font-size: var(--text-body);
@@ -1065,26 +1141,19 @@ footer p {
   white-space: nowrap;
   border: 0;
 }
+/* The settings share one row, each as wide as its choices need. */
 @media (min-width: 820px) {
-  .workspace {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-    grid-template-rows: auto 1fr;
-    gap: 20px 24px;
-  }
-  .result-panel {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-  }
   .settings-panel {
-    align-self: start;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 4px 32px;
   }
-}
-/* Settings stay beside the times they change. Taller content must be free to
-   scroll, or its end could never be reached. */
-@media (min-width: 820px) and (min-height: 640px) {
-  .settings-panel:not([data-options-open]) {
-    position: sticky;
-    top: 16px;
+  .settings-panel > .segmented-choice {
+    margin-top: 0;
+  }
+  .settings-panel > .options {
+    grid-column: 1 / -1;
   }
 }
 @media (max-width: 819px) {
@@ -1105,52 +1174,67 @@ footer p {
     display: none;
   }
 }
-@media (max-width: 760px) {
+@media (max-width: 819px) {
+  :root {
+    --gutter: max(
+      16px,
+      env(safe-area-inset-left, 0px),
+      env(safe-area-inset-right, 0px)
+    );
+  }
   /* No closer to the edge than the menu it opens can be. */
   .appearance {
     margin-inline-end: -4px;
   }
   .topbar {
-    min-height: 64px;
-    padding: max(12px, env(safe-area-inset-top, 0px))
-      max(16px, env(safe-area-inset-right, 0px)) 8px
-      max(16px, env(safe-area-inset-left, 0px));
-    gap: 8px;
+    min-height: 0;
+    padding-block: max(8px, env(safe-area-inset-top, 0px)) 8px;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .topbar > .view-tabs {
+    grid-area: 2 / 1 / 3 / 3;
   }
   .brand {
-    font-size: 1.0625rem;
+    font-size: 1.125rem;
     gap: 8px;
   }
-  .header-tools {
-    gap: 12px;
-  }
-
-  .appearance button {
-    padding: 8px 12px;
-  }
   main {
-    padding: 8px max(16px, env(safe-area-inset-right, 0px))
-      max(20px, env(safe-area-inset-bottom, 0px))
-      max(16px, env(safe-area-inset-left, 0px));
-  }
-  .input-panel,
-  .result-panel {
-    padding: 16px;
-  }
-  .settings-panel {
-    padding: 0 17px;
+    padding-block: 8px max(20px, env(safe-area-inset-bottom, 0px));
   }
   .panel-heading {
     margin-bottom: 8px;
   }
+  .skies {
+    gap: 12px 0;
+  }
   #message {
-    min-height: 84px;
-    height: 84px;
+    min-height: 108px;
+    height: 108px;
+    padding: 10px 14px;
+    font-size: 1.125rem;
   }
   .update-banner {
     align-items: flex-start;
     flex-direction: column;
     gap: 12px;
+  }
+}
+/* On a phone the one main button is as wide as the message. */
+@media (max-width: 540px) {
+  .copy-button.copy-message {
+    width: 100%;
+    min-height: 50px;
+  }
+  [data-rewriting] .input-tools {
+    flex: 1 0 100%;
+  }
+  [data-rewriting] .input-tools > .action-outline,
+  .reading-question > .action-outline {
+    flex: 1 1 40%;
+    padding-inline: 12px;
+  }
+  .reading-question:not([data-answered]) p {
+    flex: 1 0 100%;
   }
 }
 
@@ -1170,36 +1254,12 @@ footer p {
 .range-heading {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px 12px;
-  margin-bottom: 8px;
+  gap: 8px 14px;
+  margin-block: 8px;
 }
 .range-copy.copy-button {
   width: max(116px, 7.5rem);
-}
-.range-endpoints {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-}
-.range-endpoints .mention + .mention {
-  margin: 0;
-}
-.range-endpoints .hero-time {
-  font-size: min(var(--hero-size), 16cqi);
-}
-.range-endpoints .result-top[data-precision="true"] .hero-time {
-  font-size: min(var(--hero-size), 12cqi);
-}
-.endpoint-copies {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
-}
-.endpoint-copies .copy-button {
-  width: max(104px, 6.5rem);
 }
 .numeric-interpretation,
 .reference-summary,
@@ -1238,15 +1298,6 @@ footer p {
   font-size: var(--text-small);
   line-height: 1.5;
   color: var(--muted);
-}
-@container (max-width: 360px) {
-  .range-endpoints {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-  }
-  .range-endpoints .hero-time {
-    font-size: var(--hero-size);
-  }
 }
 @media (max-width: 359px) {
   .header-tools {
@@ -1494,9 +1545,6 @@ footer p {
 .result-heading h2 {
   min-width: 0;
 }
-:root[data-theme="dark"] .hero-time {
-  color: var(--accent);
-}
 /* Semantic palette pairs switch atomically; finite theme feedback stays decorative. */
 .workspace[data-entering="true"] .input-panel,
 .workspace[data-entering="true"] .result-panel {
@@ -1655,11 +1703,13 @@ footer p {
 }
 .action-outline {
   padding: 10px 12px;
-  border: 1px solid var(--control-border);
-  border-radius: 8px;
-  background: var(--well);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--soft);
   color: var(--ink);
-  font-size: var(--text-small);
+  padding-inline: 20px;
+  font-size: var(--text-body);
+  font-weight: 600;
 }
 .action-icon {
   inline-size: 44px;

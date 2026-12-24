@@ -286,15 +286,6 @@
 :root[data-design="aqua"] .segment-face {
   border-radius: calc(var(--aqua-popup-radius) - 1px);
 }
-:root[data-design="aqua"] .copy-button.quiet-copy {
-  color: var(--aqua-chrome-ink);
-  border-color: var(--control-border);
-  background: var(--aqua-pearl);
-  box-shadow:
-    inset 0 1px 1px var(--aqua-glint),
-    0 1px 2px var(--aqua-inset);
-  text-shadow: none;
-}
 :root[data-design="aqua"] .copy-button {
   border: 1px solid var(--aqua-gel-border);
   border-radius: 999px;
@@ -403,10 +394,6 @@
     inset 0 1px 0 var(--aqua-glint),
     0 1px 1px var(--aqua-inset);
 }
-:root[data-design="aqua"] .hero-time {
-  color: var(--accent);
-  text-shadow: 0 1px 1px var(--aqua-inset);
-}
 :root[data-design="aqua"] .live-indicator::before {
   content: "";
   width: 9px;
@@ -478,7 +465,7 @@
       inset 0 1px 1px var(--aqua-glint),
       0 0 0 1px var(--control-border);
   }
-  :root[data-design="aqua"] .copy-button:not(.quiet-copy):hover {
+  :root[data-design="aqua"] .copy-button:hover {
     box-shadow:
       inset 0 1px 2px #fff,
       inset 0 -1px 1px #ffffffb0,
@@ -636,5 +623,20 @@
   }
   :root[data-design="aqua"] :is(.hero-time, .brand, h2) {
     text-shadow: none;
+  }
+}
+
+/* Panels frame their contents here, while the skies still reach both edges. */
+:root[data-design="aqua"] :is(.input-panel, .settings-panel) {
+  padding: 16px 20px;
+}
+:root[data-design="aqua"] .result-panel {
+  border-inline: 0;
+  border-radius: 0;
+}
+@media (max-width: 819px) {
+  :root[data-design="aqua"] :is(.input-panel, .settings-panel) {
+    margin-inline: 8px;
+    padding: 12px;
   }
 }

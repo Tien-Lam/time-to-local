@@ -1,0 +1,65 @@
+.rewritten {
+  font-size: clamp(1.375rem, 2.3vw, 1.75rem);
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+  max-width: 64rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.workspace:has(.sky[data-wide]) .rewritten[data-length="short"] {
+  font-size: clamp(1.625rem, 3.4vw, 2.5rem);
+  line-height: 1.4;
+}
+.rewritten[data-length="medium"] {
+  font-size: clamp(1.1875rem, 1.8vw, 1.375rem);
+}
+.rewritten[data-length="long"] {
+  max-height: 50svh;
+  overflow: auto;
+  font-size: 1.0625rem;
+  line-height: 1.65;
+}
+.rewritten mark {
+  padding: 1px 0.3em 2px;
+  border-radius: 6px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.passage-open {
+  text-decoration: underline dashed var(--caution) 2px;
+  text-underline-offset: 0.2em;
+}
+.reading-question {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 12px;
+  font-size: 1.0625rem;
+}
+.reading-question p {
+  margin: 0;
+  color: var(--caution);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.reading-question[data-answered] p {
+  color: var(--ink);
+  font-weight: 400;
+}
+.text-button.change-reading {
+  margin-inline-start: -6px;
+  padding-inline: 8px;
+  font-size: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (forced-colors: active) {
+  .rewritten mark {
+    background: Mark;
+    color: MarkText;
+  }
+}

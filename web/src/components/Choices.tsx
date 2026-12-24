@@ -77,7 +77,7 @@ function ChoiceItems({
 type Appearance = Pick<Preferences, "design" | "theme">;
 const appearanceOptions: (Option & Appearance)[] = (
   [
-    ["command", "Original"],
+    ["command", "Skyline"],
     ["aqua", "Aqua"],
   ] as const
 ).flatMap(([design, designLabel]) =>

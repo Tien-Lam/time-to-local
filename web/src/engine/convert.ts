@@ -30,7 +30,7 @@ import {
 } from "./zones";
 import type { ZoneChoice } from "./zones";
 import { civilInstants } from "./time";
-import { reword } from "./wording";
+import { reword, zoneAfter } from "./wording";
 import { LAST_MINUTE } from "./wording-pairs";
 import { noteFor } from "./wording-notes";
 import type { Repeat } from "./wording-repeats";
@@ -44,7 +44,12 @@ import {
   weekday,
 } from "./wording-patterns";
 import { zoneIdentity } from "./zone-aliases";
-import type { Conversion, ConversionOptions, TimeResult } from "./types";
+import type {
+  Conversion,
+  ConversionOptions,
+  Mention,
+  TimeResult,
+} from "./types";
 
 import { MAX_INPUT } from "./limits";
 export { MAX_INPUT } from "./limits";
@@ -464,7 +469,40 @@ export function convert(
   if (!message.trim()) return { results: [], warnings: [] };
   const wording = reword(message);
   const conversion = convertWording(wording, options);
-  if (wording.text === message) return conversion;
+  /** Exactly the words that give a time, as they can be replaced. "3pm Tokyo"
+   * quotes only "3pm", and "9am (Tokyo) bring food" quotes too much. */
+  const mentioned = (result: TimeResult): Mention[] =>
+    result.mentions!.map((mention) => {
+      const written = wording.written(
+        mention.index,
+        mention.index + mention.length,
+      );
+      const text = written.text
+        .replace(AFTER_ZONE, (tail) => tail.match(TO_LAST_DATE_WORD)?.[0] ?? "")
+        .replace(/[\s,;:]+$/, "");
+      const named = result.assumptions.every(
+        (value) =>
+          !/^(?:Source timezone assumed|Timezone from message context): /.test(
+            value,
+          ),
+      );
+      const place =
+        named && !text.includes(result.sourceLabel.split(" · ")[0])
+          ? zoneAfter(
+              message.slice(written.index + text.length),
+              result.sourceZone,
+            )
+          : 0;
+      return { index: written.index, length: text.length + place };
+    });
+  if (wording.text === message)
+    return {
+      ...conversion,
+      results: conversion.results.map((result) => ({
+        ...result,
+        mentions: mentioned(result),
+      })),
+    };
   // Quote the message as it was written, not the wording that was parsed.
   return {
     ...conversion,
@@ -480,6 +518,7 @@ export function convert(
         ...result,
         sourceIndex: written.index,
         original: written.text,
+        mentions: mentioned(result),
         assumptions:
           lastMinute && !written.text.includes(":59")
             ? [...result.assumptions, "Time assumed: 23:59, the end of the day"]
@@ -488,6 +527,13 @@ export function convert(
     }),
   };
 }
+
+/** Words after a bracket or "AoE", which end a time unless they are a date. */
+const AFTER_ZONE = /(?<=\)|\bAoE|\bon[ \t-](?:the[ \t])?earth)[^)\d]*$/i;
+const TO_LAST_DATE_WORD = rule(
+  `^.*\\b(?:today|tonight|tomorrow|${calendarWord})`,
+  "is",
+);
 
 function convertWording(
   { text, nextDays, notes, repeats, written }: ReturnType<typeof reword>,
@@ -2410,6 +2456,10 @@ function convertWording(
     const source = r.sourceZone === "+00:00" ? "UTC" : r.sourceZone;
     const key = `${r.instant || r.dateOnly}|${source}|${r.endpoint || ""}|${r.rangeId || ""}`;
     const previous = merged.get(key);
+    r.mentions = [
+      ...(previous?.mentions ?? []),
+      { index: r.sourceIndex, length: r.original.length },
+    ];
     if (previous) {
       if (
         previous.assumptions.some((a) =>
@@ -2425,6 +2475,7 @@ function convertWording(
       else {
         previous.numericDate ||= r.numericDate;
         previous.occurrences++;
+        previous.mentions = r.mentions;
       }
     } else merged.set(key, r);
   }

@@ -8,6 +8,12 @@ export interface ConversionOptions {
   hourCycle?: "auto" | "12" | "24";
 }
 
+/** Part of the message as written. */
+export interface Mention {
+  index: number;
+  length: number;
+}
+
 export interface TimeResult {
   id: string;
   group: string;
@@ -26,6 +32,8 @@ export interface TimeResult {
   interpretation?: string;
   assumptions: string[];
   occurrences: number;
+  /** Where the message gives this time, once for each mention of it. */
+  mentions?: Mention[];
   /** A correction by the user: the source reading in use, and the detected one.
    * Without an instant or date, the corrected time is skipped by a clock change. */
   edited?: {

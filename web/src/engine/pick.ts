@@ -12,6 +12,27 @@ export function clockAt(instant: string, zone: string): string {
     .toString();
 }
 
+/** The same clock some minutes earlier or later, into another day if need be. */
+export function shiftClock(civil: string, minutes: number): string {
+  return Temporal.PlainDateTime.from(civil).add({ minutes }).toString();
+}
+
+/**
+ * What the source clock shows when the target clock shows a time. Undefined
+ * when the target's clocks skip it. A repeated time means its first occurrence.
+ */
+export function clockBehind(
+  target: string,
+  targetZone: string,
+  sourceZone: string,
+): string | undefined {
+  const { instants } = civilInstants(
+    Temporal.PlainDateTime.from(target),
+    targetZone,
+  );
+  return instants[0] && clockAt(instants[0], sourceZone);
+}
+
 /** A chosen date and time in words, without converting it. */
 export function describeClock(
   civil: string,

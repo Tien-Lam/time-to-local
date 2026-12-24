@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment } from "react";
 import { ActionButton } from "./ui/ActionButton";
 import {
   CopyFeedback,
@@ -7,6 +7,9 @@ import {
   type CopyState,
 } from "./ConvertedTime";
 import { DetectedTime, describeReading } from "./DetectedTime";
+import { Sky } from "./Sky";
+import { minuteOf } from "./skyline";
+import { clockAt } from "../engine/pick";
 import { formatResult, rangeLabel } from "../engine/time";
 import {
   assumesZone,
@@ -66,13 +69,11 @@ function Details({
   openDetails,
   options,
   onInterpret,
-  children,
 }: {
   group: ResultGroup;
   openDetails: Set<string>;
   options: ConversionOptions;
   onInterpret: (field: "date-order" | "reference-date") => void;
-  children?: ReactNode;
 }) {
   const locale = options.locale || "en-AU";
   const { entries } = group;
@@ -134,14 +135,27 @@ function Details({
       {occurrences > 1 && (
         <p className="assumption">Mentioned {occurrences} times</p>
       )}
-      {children}
     </details>
   );
 }
 
+/** Which of several readings a sky belongs to: "If CST is China". */
+function readingLabel(result: TimeResult): string {
+  const [word, meaning] = result.sourceLabel.split(" · ");
+  const interpretation = (result.interpretation ?? meaning ?? "")
+    .replace(/ Standard\b/, "")
+    .replace(" (clocks move back)", "");
+  return meaning && result.interpretation === meaning
+    ? `If ${word} is ${interpretation}`
+    : interpretation || result.sourceLabel;
+}
+
 export function ResultCard({
   group,
+  place,
+  asked,
   only,
+  few,
   openDetails,
   options,
   copyState,
@@ -154,8 +168,14 @@ export function ResultCard({
   onEdit,
 }: {
   group: ResultGroup;
+  /** How many skies come before this result's own. */
+  place: number;
+  /** A question beside the message already offers the interpretations. */
+  asked: boolean;
   /** The panel shows no other result, so this one can be larger. */
   only: boolean;
+  /** Two skies at most share the row, so each has room for more land. */
+  few: boolean;
   /** Ids of the results whose details are unfolded. */
   openDetails: Set<string>;
   options: ConversionOptions;
@@ -184,32 +204,152 @@ export function ResultCard({
     return (
       <ActionButton
         type="button"
-        // One filled button marks the one thing to do.
         variant="primary"
-        className={
-          only && !group.range && !group.ambiguous ? undefined : "quiet-copy"
-        }
+        className="sky-copy"
         data-copy-state={copyState?.id === result.id ? copyState.state : "idle"}
         aria-label={`Copy ${range ? range + ": " : ""}${d.time ? d.time + " · " : ""}${d.date} · ${d.zone} · ${sourceDescription(result)}`}
         onPress={() => onCopy(result)}
       >
-        <CopyFeedback
-          id={result.id}
-          state={copyState}
-          label={
-            pair
-              ? `Copy ${range.toLowerCase()}`
-              : group.ambiguous
-                ? "Copy this"
-                : "Copy"
-          }
-        />
+        <CopyFeedback id={result.id} state={copyState} />
       </ActionButton>
     );
   };
   return (
     <>
-      {group.ambiguous && (
+      <div
+        className="mentions"
+        data-single={(only && !group.range && !group.ambiguous) || undefined}
+      >
+        {mentions.map((mention, mentionIndex) => {
+          const before = mentions
+            .slice(0, mentionIndex)
+            .reduce((sum, { length }) => sum + length, place);
+          const [first] = mention;
+          const settled = mention.length === 1;
+          const numeric = mention.find((entry) => entry.numericDate);
+          return (
+            <div
+              className="mention"
+              key={first.group}
+              data-skies={Math.min(4, mention.length)}
+            >
+              <div className="readings">
+                {mention.map((result, position) => {
+                  const missing = !result.instant && !result.dateOnly;
+                  const d = missing ? undefined : formatResult(result, options);
+                  const range = rangeLabel(result);
+                  return (
+                    <div className="result" key={position}>
+                      {d ? (
+                        <Sky
+                          minute={
+                            result.instant
+                              ? minuteOf(
+                                  clockAt(result.instant, options.targetZone),
+                                )
+                              : 12 * 60
+                          }
+                          place={
+                            only && group.entries.length === 1
+                              ? undefined
+                              : (before + position) * (few ? 2 : 1)
+                          }
+                          span={few ? 2 : 1}
+                          ground={
+                            <>
+                              {copyButton(result)}
+                              <span className="sky-quote">
+                                “{result.original}”
+                              </span>
+                            </>
+                          }
+                        >
+                          <div
+                            className="result-output"
+                            data-precision={/\d:\d{2}:\d{2}/.test(d.time)}
+                          >
+                            <div className="result-when">
+                              <p
+                                className={`result-date${result.dateOnly ? " hero-date" : ""}`}
+                              >
+                                {d.date}
+                              </p>
+                              <DayShift days={d.dateShift} />
+                              {/* The offset is the only thing that tells these
+                                clock times apart. */}
+                              {(targetRepeats(result, options.targetZone) ||
+                                (pair &&
+                                  formatResult(pair[0], options).zone !==
+                                    formatResult(pair[1], options).zone)) && (
+                                <span className="target-offset">{d.zone}</span>
+                              )}
+                            </div>
+                            {d.time && <HeroTime time={d.time} />}
+                            {range && <p className="range-label">{range}</p>}
+                            {!settled && (
+                              <p className="reading-label">
+                                {readingLabel(result)}
+                              </p>
+                            )}
+                          </div>
+                        </Sky>
+                      ) : (
+                        <p className="message warning" role="status">
+                          {describeReading(sourceCivil(result), options).time}{" "}
+                          doesn’t exist in {result.sourceLabel} on this date
+                          because the clocks move forward. Choose another time.
+                        </p>
+                      )}
+                      {/* One reading keeps its source beside it, below. */}
+                      {!settled && <Source result={result} />}
+                      {result.dateOnly && (
+                        <p className="assumption">
+                          A date without a time cannot be shifted between
+                          timezones.
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              {/* Editing can add or settle alternatives above. A fixed key and
+                  place keep the open fields mounted while that happens. */}
+              <DetectedTime
+                key="detected"
+                entries={mention}
+                options={options}
+                open={editing === first.group}
+                zone={edits[first.group]?.zone}
+                resettable={!!first.edited && !!edits[first.group]}
+                onOpenChange={(open) =>
+                  onEditingChange(open ? first.group : undefined)
+                }
+                onEdit={(edit) => onEdit(first.group, edit)}
+              >
+                {settled && !sharedSource && <Source result={first} />}
+              </DetectedTime>
+              {numeric?.numericDate && (
+                <div className="numeric-interpretation">
+                  <p>
+                    Read as{" "}
+                    {numeric.numericDate.order === "mdy"
+                      ? "month/day"
+                      : "day/month"}
+                  </p>
+                  <ActionButton
+                    type="button"
+                    className="text-button"
+                    onPress={() => onInterpret("date-order")}
+                  >
+                    Change date order
+                  </ActionButton>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {group.ambiguous && !asked && (
         <div className="interpretation-warning warning">
           <strong className="ambiguity">
             {alternatives} possible interpretations
@@ -257,120 +397,13 @@ export function ResultCard({
           This range ends before it starts. Check both dates and times.
         </p>
       )}
-      <div
-        // The two ends keep their columns when an edit makes one ambiguous.
-        className={mentions.length === 2 ? "range-endpoints" : undefined}
-        data-single={(only && !group.range && !group.ambiguous) || undefined}
-      >
-        {mentions.map((mention) => {
-          const [first] = mention;
-          const settled = mention.length === 1;
-          const numeric = mention.find((entry) => entry.numericDate);
-          return (
-            <div className="mention" key={first.group}>
-              {mention.map((result, position) => {
-                const missing = !result.instant && !result.dateOnly;
-                const d = missing ? undefined : formatResult(result, options);
-                const range = rangeLabel(result);
-                return (
-                  <div className="result" key={position}>
-                    {d ? (
-                      <div
-                        className="result-top"
-                        data-precision={/\d:\d{2}:\d{2}/.test(d.time)}
-                      >
-                        <div className="result-output">
-                          {range && <p className="range-label">{range}</p>}
-                          {d.time && <HeroTime time={d.time} />}
-                          <div className="result-when">
-                            <p
-                              className={`result-date${result.dateOnly ? " hero-date" : ""}`}
-                            >
-                              {d.date}
-                            </p>
-                            <DayShift days={d.dateShift} />
-                            {/* The offset is the only thing that tells these
-                                clock times apart. */}
-                            {(targetRepeats(result, options.targetZone) ||
-                              (pair &&
-                                formatResult(pair[0], options).zone !==
-                                  formatResult(pair[1], options).zone)) && (
-                              <span className="target-offset">{d.zone}</span>
-                            )}
-                          </div>
-                        </div>
-                        {!pair && copyButton(result)}
-                      </div>
-                    ) : (
-                      <p className="message warning" role="status">
-                        {describeReading(sourceCivil(result), options).time}{" "}
-                        doesn’t exist in {result.sourceLabel} on this date
-                        because the clocks move forward. Choose another time.
-                      </p>
-                    )}
-                    {/* One reading keeps its source beside it, below. */}
-                    {!settled && <Source result={result} />}
-                    {result.dateOnly && (
-                      <p className="assumption">
-                        A date without a time cannot be shifted between
-                        timezones.
-                      </p>
-                    )}
-                  </div>
-                );
-              })}
-              {/* Editing can add or settle alternatives above. A fixed key and
-                  place keep the open fields mounted while that happens. */}
-              <DetectedTime
-                key="detected"
-                entries={mention}
-                options={options}
-                open={editing === first.group}
-                zone={edits[first.group]?.zone}
-                resettable={!!first.edited && !!edits[first.group]}
-                onOpenChange={(open) =>
-                  onEditingChange(open ? first.group : undefined)
-                }
-                onEdit={(edit) => onEdit(first.group, edit)}
-              >
-                {settled && !sharedSource && <Source result={first} />}
-              </DetectedTime>
-              {numeric?.numericDate && (
-                <div className="numeric-interpretation">
-                  <p>
-                    Read as{" "}
-                    {numeric.numericDate.order === "mdy"
-                      ? "month/day"
-                      : "day/month"}
-                  </p>
-                  <ActionButton
-                    type="button"
-                    className="text-button"
-                    onPress={() => onInterpret("date-order")}
-                  >
-                    Change date order
-                  </ActionButton>
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
       {sharedSource && <Source result={pair[0]} shared />}
       <Details
         group={group}
         openDetails={openDetails}
         options={options}
         onInterpret={onInterpret}
-      >
-        {pair && (
-          <div className="endpoint-copies">
-            {pair.map((entry) => (
-              <Fragment key={entry.endpoint}>{copyButton(entry)}</Fragment>
-            ))}
-          </div>
-        )}
-      </Details>
+      />
     </>
   );
 }
