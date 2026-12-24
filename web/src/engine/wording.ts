@@ -1,15 +1,19 @@
 import {
   AMBIGUOUS,
-  COUNTRIES,
   WINDOWS_LABELS,
   ZONE_NAMES,
+  agree,
   cityZones,
   explicitZones,
-  offsetMinutes,
+  isFixed,
+  usRegions,
   validZone,
 } from "./zones";
+import { US_REGIONS } from "./abbreviations";
+import { COUNTRIES, EVERYDAY_NAMES } from "./gazetteer";
 import { CHARACTERS, CLOCKS, LABELS, OFFSETS } from "./wording-clocks";
 import { DATES, NEXT_DAY } from "./wording-dates";
+import { PLACE_NAMES } from "./wording-places";
 import { DEADLINES, PAIRS } from "./wording-pairs";
 import { zoneNotes } from "./wording-notes";
 import type { ZoneNote } from "./wording-notes";
@@ -41,35 +45,12 @@ import type { Rule, Wording } from "./wording-patterns";
  * Rules run on pasted text of up to 10,000 characters, so whitespace in them is
  * always bounded: V8 takes seconds over a long run of spaces otherwise.
  */
-const offsetCache = new Map<string, [number, number]>();
-/** A zone's offsets in January and July; a fixed zone repeats one. */
-function offsetsOf(zone: string): [number, number] {
-  let offsets = offsetCache.get(zone);
-  if (!offsets) {
-    offsets = [
-      offsetMinutes(zone, "2026-01-15T00:00:00Z"),
-      offsetMinutes(zone, "2026-07-15T00:00:00Z"),
-    ];
-    offsetCache.set(zone, offsets);
-  }
-  return offsets;
-}
-const isFixed = (zone: string) => zone === "UTC" || /^[+-]/.test(zone);
-/** Two regions must always agree; a fixed offset may be one season of either. */
-function agree(a: string, b: string): boolean {
-  const [left, right] = [offsetsOf(a), offsetsOf(b)];
-  return isFixed(a) || isFixed(b)
-    ? left.some((minutes) => right.includes(minutes))
-    : left[0] === right[0] && left[1] === right[1];
-}
-
 interface Phrase {
   token: string;
   zones: string[];
 }
-// Places in the timezone database that are ordinary words or names in English.
-const WORDS =
-  /^(?:casey|center|christmas|davis|easter|knox|midway|reunion|troll|wake)$/i;
+const US_BEFORE_REGION = rule(`^U\\.?S\\.?\\s(?=${usRegions})`, "i");
+const US_REGION = rule(`^(${usRegions})(?:\\sTime)?$`, "i");
 function phraseZone(written: string): Phrase | undefined {
   const known = (token: string): Phrase | undefined => {
     const zones = explicitZones(token)?.map((choice) => choice.zone);
@@ -78,7 +59,7 @@ function phraseZone(written: string): Phrase | undefined {
   const phrase = written
     .trim()
     .replace(/^(?:in|local|local time)\s/i, "")
-    .replace(/^U\.?S\.?\s(?=Pacific|Eastern|Central|Mountain)/i, "")
+    .replace(US_BEFORE_REGION, "")
     .trim();
   const numeric = phrase.match(/^(?:UTC|GMT)?\s?([+-])(\d{1,2}):?([0-5]\d)?$/i);
   // A bare "(+1)" is as likely a next-day mark or a guest as an offset.
@@ -87,18 +68,19 @@ function phraseZone(written: string): Phrase | undefined {
       `UTC${numeric[1]}${numeric[2].padStart(2, "0")}:${numeric[3] ?? "00"}`,
     );
   if (isAbbreviation.test(phrase)) return known(phrase);
-  const region = phrase.match(
-    /^(Pacific|Eastern|Central|Mountain)(?:\sTime)?$/i,
-  );
-  if (region) return known(`${region[1][0].toUpperCase()}T`);
+  const region = phrase.match(US_REGION);
+  if (region) return known(US_REGIONS[region[1].toLowerCase()]);
   if (/^(?:[A-Z][\w+-]*\/)+[\w+-]+$/.test(phrase) && validZone(phrase))
     return known(phrase);
   const place = phrase.replace(/\s(?:local\s)?time$/i, "");
   const country = COUNTRIES[place.toLowerCase()];
   if (country) return known(country);
-  if (!/^\p{Lu}/u.test(place) || (place === phrase && WORDS.test(place)))
+  if (
+    !/^\p{Lu}/u.test(place) ||
+    (place === phrase && EVERYDAY_NAMES.test(place))
+  )
     return;
-  const zones = cityZones(place);
+  const zones = cityZones(place, true);
   return zones.length === 1 ? known(zones[0]) : undefined;
 }
 /** One zone for everything a bracket says, or nothing if any part is unclear. */
@@ -161,10 +143,12 @@ const ZONES: Rule[] = [
   ],
   // The country note of "Eastern Time (US & Canada)" separates it from a clock.
   [
-    /(?<keep>\b(?:Pacific|Eastern|Central|Mountain) Time|\b[PECM]T)[ \t]?(?:\(US (?:&|and) Canada\)|[-–—,][ \t]?US (?:&|and) Canada\b)/gi,
+    rule(
+      `(?<keep>\\b(?:${usRegions}) Time|\\b[PECM]T)[ \\t]?(?:\\(US (?:&|and) Canada\\)|[-–—,][ \\t]?US (?:&|and) Canada\\b)`,
+    ),
     () => " ",
   ],
-  [/\bU\.S\.[ \t](?=(?:Pacific|Eastern|Central|Mountain)\b)/gi, () => "US "],
+  [rule(`\\bU\\.S\\.[ \\t](?=(?:${usRegions})\\b)`), () => "US "],
   // "PST (Philippine Standard Time)": the writer spells the abbreviation out.
   [
     rule(`\\b([A-Z]{2,5})[ \\t]?\\((${names})\\)`),
@@ -242,7 +226,7 @@ const ZONES: Rule[] = [
   // "3pm server time UTC", "3pm local time, Paris", "Paris: 3pm local time".
   [
     rule(
-      `(?<keep>${clockEnd}${gap},?[ \\t]?)(?:local|server)[ \\t]time,?[ \\t]{1,3}(?=(?<zone>${offset}|(?:${abbreviations})\\b|\\p{L}[\\p{L}.'-]*(?:[ \\t]\\p{Lu}[\\p{L}.'-]*){0,2}(?=[ \\t]{0,3}(?:$|[\\n.;!?)]|on[ \\t]))))`,
+      `(?<keep>${clockEnd}${gap},?[ \\t]?)(?:local|server)[ \\t]time,?[ \\t]{1,3}(?=(?<zone>${offset}|(?:${abbreviations})\\b|\\p{L}[\\p{L}.'-]*(?:[ \\t]\\p{Lu}[\\p{L}.'-]*){0,3}(?=[ \\t]{0,3}(?:$|[\\n.;!?)]|on[ \\t]))))`,
       "giu",
     ),
     ({ groups }) => {
@@ -314,6 +298,7 @@ export function reword(text: string): Wording & {
   const message = new Rewriter(text);
   for (const [pattern, change] of [
     ...CHARACTERS,
+    ...PLACE_NAMES,
     ...CLOCKS,
     ...PAIRS,
     ...OFFSETS,

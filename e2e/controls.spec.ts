@@ -497,7 +497,9 @@ test("timezone search preserves freeform offsets and recovers from empty and inv
   await stillBox(source);
   await source.click();
   await source.fill("New York");
-  await page.getByRole("option", { name: /New York/ }).click();
+  // The city and its other name, not every place on the same clock.
+  await expect(page.getByRole("option")).toHaveCount(2);
+  await page.getByRole("option", { name: "New York", exact: true }).click();
   await expect(source).toHaveValue("America/New_York");
   await expect(target).toHaveValue("Tokyo");
   await expect(page.locator(".hero-time")).toHaveText(/12:00 am/i);
@@ -554,9 +556,11 @@ test("hovering timezone suggestions preserves typed values while explicit select
     await input.fill("Asia/Toky");
     await input.press("ArrowDown");
     await input.press("End");
-    await expect(alias).toHaveAttribute("data-focused", "true");
+    await expect(
+      suggestions.getByRole("option", { name: "Hiroshima", exact: true }),
+    ).toHaveAttribute("data-focused", "true");
     await input.press("Tab");
-    await expect(input).toHaveValue("Osaka");
+    await expect(input).toHaveValue("Hiroshima");
     await expect(page.getByRole("listbox")).toHaveCount(0);
     // A real pointer interaction brings the field into view before typing.
     // Focusing an offscreen input with fill() can scroll its ancestor after

@@ -14,9 +14,9 @@ import { ComboBox } from "react-aria-components/ComboBox";
 import { Group } from "react-aria-components/Group";
 import {
   AMBIGUOUS,
-  cityAliases,
+  normalizeName,
   offsetZone,
-  resolveCity,
+  placeNames,
   zoneIds,
   zoneName,
 } from "../engine/zones";
@@ -149,29 +149,17 @@ export function AppearanceChoice({
   );
 }
 
-const normalize = (value: string) =>
-  value
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .replaceAll("_", " ")
-    .trim();
-const zoneLabels = new Set(zoneIds.map((zone) => normalize(zoneName(zone))));
+const zoneLabels = new Set(
+  zoneIds.map((zone) => normalizeName(zoneName(zone))),
+);
 const timezoneOptions: Option[] = [
   { id: "UTC", label: "UTC" },
   ...zoneIds
     .filter((zone) => zone !== "UTC")
     .map((zone) => ({ id: zone, label: zoneName(zone), description: zone })),
-  ...cityAliases
-    .filter((city) => !zoneLabels.has(normalize(city)))
-    .map((city) => ({
-      id: city,
-      label:
-        city.length <= 3
-          ? city.toUpperCase()
-          : city.replace(/\b\w/g, (c) => c.toUpperCase()),
-      description: resolveCity(city).zones[0],
-    })),
+  ...placeNames
+    .filter(({ name }) => !zoneLabels.has(normalizeName(name)))
+    .map(({ name, zone }) => ({ id: name, label: name, description: zone })),
 ];
 // Abbreviations denote fixed offsets; choosing a regional city would silently
 // replace their meaning in summer. Require an explicit choice of fixed offset.
@@ -188,12 +176,19 @@ for (const [abbreviation, meanings] of Object.entries(AMBIGUOUS)) {
       });
   }
 }
+const placeIds = new Set(placeNames.map(({ name }) => name));
 const searchText = new Map(
   timezoneOptions.map((option) => [
     option.id,
-    normalize(`${option.id} ${option.label} ${option.description || ""}`),
+    normalizeName(`${option.id} ${option.label} ${option.description || ""}`),
   ]),
 );
+/** "New York" finds that city, and "America/New_York" every place on its clock. */
+const matches = (option: string, query: string) =>
+  (placeIds.has(option) && !query.includes("/")
+    ? normalizeName(option)
+    : (searchText.get(option) ?? normalizeName(option))
+  ).includes(normalizeName(query));
 const optionIds = new Set(timezoneOptions.map((option) => option.id));
 
 export function ZoneChoice({
@@ -260,9 +255,7 @@ export function ZoneChoice({
         }
       }}
       defaultItems={options}
-      defaultFilter={(text, query) =>
-        (searchText.get(text) || normalize(text)).includes(normalize(query))
-      }
+      defaultFilter={matches}
       allowsCustomValue
       allowsEmptyCollection
       isInvalid={invalid}

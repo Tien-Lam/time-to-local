@@ -195,7 +195,7 @@ test("the detected timezone can be replaced by typing or choosing", async ({
   await zoneField(page).fill("");
   await expect(page.locator(".hero-time")).toHaveText(["21:00", "07:00"]);
   // "la" is Los Angeles, but the finished word names no listed timezone.
-  await zoneField(page).pressSequentially("Lahore");
+  await zoneField(page).pressSequentially("Lakewood");
   await expect(page.locator(".detected-zone .field-note")).toContainText(
     "Still using CST · US Central Standard or CST · China Standard",
   );

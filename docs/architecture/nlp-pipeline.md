@@ -37,3 +37,16 @@ Results keep their source identity, date and range endpoint. Duplicate mentions 
 The build bundles UI/parser/polyfill/worker/CSS/icons/notices on the same origin. Atomic service-worker preparation confirms all required assets before reporting Offline ready. New versions wait for explicit activation; partial installations retain the working cache.
 
 Optional learned span detection is a separate research/benchmark ticket. It must justify its browser size, latency and accuracy before enhancing the deterministic path. See [ML research](../planning/lightweight-browser-ml-research.md).
+
+## Shared facts
+
+Reading, the timezone picker and the results take their facts from one place each. Add to these lists rather than to the code that uses them:
+
+| Facts | Source |
+| --- | --- |
+| Cities, countries, states and the name each timezone is shown with | `web/src/engine/gazetteer.ts` |
+| Timezone abbreviations, their full names and the places that use them | `web/src/engine/abbreviations.ts` |
+| Weekday and month names | `web/src/engine/calendar-words.ts` |
+| Message length limit | `web/src/engine/limits.ts` |
+
+`tests/shared-facts.test.ts` checks that every place the app offers or shows can also be written in a message.

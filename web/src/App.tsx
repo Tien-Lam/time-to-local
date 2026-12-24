@@ -513,7 +513,7 @@ export default function App({
       if (text.length > MAX_INPUT) {
         setBusy(false);
         setError(
-          "Keep the message under 10,000 characters. Shorten it to continue.",
+          `Keep the message under ${MAX_INPUT.toLocaleString("en")} characters. Shorten it to continue.`,
         );
         return;
       }
@@ -910,7 +910,7 @@ export default function App({
                   }
                 >
                   {text.length > 8000
-                    ? `${text.length.toLocaleString()} / 10,000`
+                    ? `${text.length.toLocaleString()} / ${MAX_INPUT.toLocaleString("en")}`
                     : "Converts as you type"}
                 </span>
               </div>

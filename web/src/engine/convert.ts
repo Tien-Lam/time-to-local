@@ -11,10 +11,11 @@ import {
 import type { ParsedComponents, ParsingResult } from "chrono-node";
 import type { Temporal as TemporalTypes } from "@js-temporal/polyfill";
 import { temporal as Temporal } from "./temporal";
+import { REGIONAL } from "./abbreviations";
+import { dateStart, dayStem, monthStart } from "./calendar-words";
 import {
   AMBIGUOUS,
   FIXED,
-  REGIONAL,
   cityZones,
   explicitZones,
   offsetMinutes,
@@ -22,6 +23,7 @@ import {
   resolveCity,
   seasonNote,
   validZone,
+  usRegions,
   zoneName,
   IANA_TOKEN,
   OFFSET_TOKEN,
@@ -36,6 +38,7 @@ import {
   abbreviations,
   calendarWord,
   clockEnd,
+  laterDate,
   offset,
   rule,
   weekday,
@@ -77,8 +80,8 @@ function sameCivilClock(
 const zoneToken =
   `(?:[A-Z][A-Za-z0-9_+-]*/)+[A-Za-z0-9_+-]+|` +
   `(?:UTC|GMT)[ \\t]*[+\\-−][A-Za-z0-9+\\-−:]*|` +
-  `(?:US[ \\t]+)?(?:Pacific|Eastern|Central|Mountain)(?:[ \\t]+Time)?|` +
-  Object.keys(timezoneHints).join("|") +
+  `(?:US[ \\t]+)?(?:${usRegions})(?:[ \\t]+Time)?|` +
+  abbreviations +
   `|[A-Z]{2,5}(?=[ \\t]*:)`;
 
 function zonePrefixes(text: string) {
@@ -88,8 +91,8 @@ function zonePrefixes(text: string) {
   const temporalStart =
     `now\\b|noon\\b|midnight\\b|today\\b|tomorrow\\b|yesterday\\b|tonight\\b|between\\b|` +
     `(?:this|next|last|in)\\b|` +
-    `(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\b|` +
-    `\\d{1,2}(?:st|nd|rd|th)?[ \\t]+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\b|` +
+    `(?:${dateStart})[a-z]*\\b|` +
+    `\\d{1,2}(?:st|nd|rd|th)?[ \\t]+(?:${monthStart})[a-z]*\\b|` +
     `\\d{1,4}(?=[:/.\\-]|[ \\t]*[ap]m\\b|[ \\t]+hours\\b)`;
   const pattern = new RegExp(
     `(?:^|[,;.!?\\n(|•–-]|\\b(?:and|then|to|until|till|through|at|in)\\b)[ \\t]*` +
@@ -118,19 +121,20 @@ function zonePrefixes(text: string) {
 }
 
 const ZONE_BEFORE_DATE = rule(
-  `(${clockEnd}[ \\t]{1,3})(${IANA_TOKEN.source})(?=,?[ \\t]{1,3}(?:on[ \\t](?:the[ \\t])?)?(?:${calendarWord}|tomorrow\\b|\\d{1,2}(?:st|nd|rd|th)?[ \\t]${calendarWord}|\\d{4}-\\d\\d))`,
+  `(${clockEnd}[ \\t]{1,3})(${IANA_TOKEN.source})(?=,?[ \\t]{1,3}(?:on[ \\t](?:the[ \\t])?)?(?:${calendarWord}|${laterDate}|tomorrow\\b|\\d{1,2}(?:st|nd|rd|th)?[ \\t]${calendarWord}|\\d{4}-\\d\\d))`,
 );
 
 const CITY_AFTER_CLOCK = new RegExp(
-  `^.{0,30}?(?:${clockEnd})[ \\t]{1,3}(?:[Ii]n[ \\t])?(\\p{Lu}[\\p{L}.'-]*(?:[ \\t]\\p{Lu}[\\p{L}.'-]*){0,2})`,
+  `^.{0,30}?(?:${clockEnd})[ \\t]{1,3}([Ii]n[ \\t])?(\\p{Lu}[\\p{L}.'-]*(?:[ \\t]\\p{Lu}[\\p{L}.'-]*){0,3})`,
   "u",
 );
 
 /** The zone of the city in "5pm in London", if it names exactly one. */
 function cityAfterClock(phrase: string): string | undefined {
-  const words = phrase.match(CITY_AFTER_CLOCK)?.[1].split(/[ \t]/) ?? [];
+  const [, placed, name] = phrase.match(CITY_AFTER_CLOCK) ?? [];
+  const words = name?.split(/[ \t]/) ?? [];
   for (let count = words.length; count; count--) {
-    const zones = cityZones(words.slice(0, count).join(" "));
+    const zones = cityZones(words.slice(0, count).join(" "), !!placed);
     if (zones.length === 1) return zones[0];
   }
   return;
@@ -215,16 +219,31 @@ function settledDate(
 /** A clock that says which half of the day it is in. */
 const UNTIL = /\d[ \t]?[ap]\.?m\b|\bnoon|midnight|\b(?:1[3-9]|2[0-3]):[0-5]\d/i;
 /** A part of the day with only a comma or a date between it and the clock. */
-const HALF_BEFORE_DATE =
-  /\b(?:morning|breakfast|afternoon|evening|tonight|night|dinner)[ \t]?,(?:[ \t,]{1,3}(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?|\d{1,2}(?:st|nd|rd|th)?|\d{4}|of|at|from|between|around|by)){0,7}[ \t,]*$/i;
+const HALF_BEFORE_DATE = new RegExp(
+  `\\b(?:morning|breakfast|afternoon|evening|tonight|night|dinner)[ \\t]?,(?:[ \\t,]{1,3}(?:(?:${dateStart})[a-z]*\\.?|\\d{1,2}(?:st|nd|rd|th)?|\\d{4}|of|at|from|between|around|by)){0,7}[ \\t,]*$`,
+  "i",
+);
+/** A range whose end names its own day. */
+const RANGE_TO_DATE = new RegExp(
+  `(?:[-–—][ \\t]*|\\b(?:to|until|till|through)[ \\t]+)(?:today|tomorrow|${dateStart}|\\d{1,2}[ \\t](?:${monthStart})|\\d{1,2}[/.]\\d|\\d{4}-\\d)`,
+  "i",
+);
+const BEFORE_END_DATE = new RegExp(
+  `^[^]*(?:\\b(?:to|until|till)\\b|[-–—])[ \\t]*(?=(?:today|tomorrow|(?:${dateStart})[a-z]*\\b))`,
+  "i",
+);
+/** The part of the day written after a clock. */
+const HALF_AFTER = new RegExp(
+  `^[ \\t]{0,3}(?:(?:(?:in|on|at|the|this|next|every|today|tomorrow|(?:${dayStem})day)[ \\t]){0,3}(?:morning|breakfast|afternoon|evening|tonight|night|dinner)\\b|[,(–-][ \\t]?(?:(?:in|on|at|the|this|next|every|today|tomorrow|(?:${dayStem})day)[ \\t]){0,3}(?:morning|breakfast|afternoon|evening|tonight|night|dinner)[ \\t]*(?:$|[\\n.,;!?)]))`,
+  "i",
+);
 // Words straight after a date that take it out of a series. In "April 13-17,
 // no class April 15" they are about another date, and in "April 17 and 20
 // closed" about every date before them.
-const MORE_DAYS =
-  "(?:[ \\t]{0,3}(?:[-–—&]|and\\b|or\\b|to\\b|through\\b)[ \\t]{0,3}(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]{0,6}\\.?[ \\t]{1,2})?\\d{1,2}(?:st|nd|rd|th)?(?!:\\d|[\\d%a-z])){0,4}";
+const MORE_DAYS = `(?:[ \\t]{0,3}(?:[-–—&]|and\\b|or\\b|to\\b|through\\b)[ \\t]{0,3}(?:(?:${monthStart})[a-z]{0,6}\\.?[ \\t]{1,2})?\\d{1,2}(?:st|nd|rd|th)?(?!:\\d|[\\d%a-z])){0,4}`;
 const dayOff = (words: string) =>
   new RegExp(
-    `^${MORE_DAYS}[ \\t]{0,3}[-–—:,(=]{0,2}[ \\t]{0,3}(?:(?:is|are|was|be|will|has|been|we|we're|an?|the|office|early)[ \\t]{1,2}){0,3}(?:${words})\\b(?!-|[ \\t]{1,2}(?:on[ \\t]|the[ \\t]){0,2}(?:\\d|(?:mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\b))`,
+    `^${MORE_DAYS}[ \\t]{0,3}[-–—:,(=]{0,2}[ \\t]{0,3}(?:(?:is|are|was|be|will|has|been|we|we're|an?|the|office|early)[ \\t]{1,2}){0,3}(?:${words})\\b(?!-|[ \\t]{1,2}(?:on[ \\t]|the[ \\t]){0,2}(?:\\d|(?:${dateStart})[a-z]*\\b))`,
     "i",
   );
 const OFF =
@@ -334,6 +353,12 @@ function ownedQualifierTail(text: string, suffix: string): string {
     : qualifierTail(adjacent);
 }
 
+/** A timezone straight after a clock: "3pm in PST", "3pm US Eastern". */
+const ZONE_AFTER = new RegExp(
+  `^\\s*(?:(?:in|at)\\s+)?((?:[A-Z][A-Za-z0-9_+-]*\\/)+[A-Za-z0-9_+-]+|(?:UTC|GMT)\\s*[+\\-−][\\d:]+|(?:US\\s+)?(?:${usRegions})(?:\\s+Time)?|[A-Z]{2,5}\\b)`,
+  "i",
+);
+
 function choicesFor(
   text: string,
   suffix: string,
@@ -385,9 +410,7 @@ function choicesFor(
     if (cityChoices(adjacent, warnings)?.length === 0) return [];
     return explicit;
   }
-  const suffixZone = adjacent.match(
-    /^\s*(?:(?:in|at)\s+)?((?:[A-Z][A-Za-z0-9_+-]*\/)+[A-Za-z0-9_+-]+|(?:UTC|GMT)\s*[+\-−][\d:]+|(?:US\s+)?(?:Pacific|Eastern|Central|Mountain)(?:\s+Time)?|[A-Z]{2,5}\b)/i,
-  );
+  const suffixZone = adjacent.match(ZONE_AFTER);
   if (suffixZone) {
     const choices = explicitZones(suffixZone[1]);
     if (choices) return choices;
@@ -401,9 +424,9 @@ function choicesFor(
       .trim()
       .split(/\s+/);
     for (let length = Math.min(words.length, 4); length > 0; length--) {
-      const resolved = resolveCity(words.slice(0, length).join(" "));
-      if (!resolved.corrected && resolved.zones.length)
-        return resolved.zones.map((zone) => ({ zone, label: zoneName(zone) }));
+      const zones = cityZones(words.slice(0, length).join(" "));
+      if (zones.length)
+        return zones.map((zone) => ({ zone, label: zoneName(zone) }));
     }
   }
   // Offsets parsed from ISO strings or numeric offsets have no geographic identity.
@@ -432,7 +455,7 @@ export function convert(
 ): Conversion {
   if (message.length > MAX_INPUT)
     throw new Error(
-      "Keep the message under 10,000 characters. Shorten it and try again.",
+      `Keep the message under ${MAX_INPUT.toLocaleString("en")} characters. Shorten it and try again.`,
     );
   if (!validZone(options.sourceZone) || !validZone(options.targetZone))
     throw new Error("Choose a valid timezone and try again.");
@@ -1078,12 +1101,7 @@ function convertWording(
     start: ParsedComponents,
     end: ParsedComponents,
   ) => {
-    if (
-      /(?:[-–—][ \t]*|\b(?:to|until|till|through)[ \t]+)(?:today|tomorrow|mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|\d{1,2}[ \t](?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|\d{1,2}[/.]\d|\d{4}-\d)/i.test(
-        rest,
-      )
-    )
-      return true;
+    if (RANGE_TO_DATE.test(rest)) return true;
     if (!end.isCertain("day")) return false;
     const days = componentDate(start).until(componentDate(end)).days;
     return (
@@ -1147,10 +1165,7 @@ function convertWording(
       .slice(onLine ? endOfClock(parsed[previous]) : line, last)
       .replace(/^[^]*[.!?][ \t]/, "")
       // "tonight to tomorrow at 9 ET": the end of a range has its own day.
-      .replace(
-        /^[^]*(?:\b(?:to|until|till)\b|[-–—])[ \t]*(?=(?:today|tomorrow|(?:mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b))/i,
-        "",
-      );
+      .replace(BEFORE_END_DATE, "");
     const clause = before.match(/[,;|][^,;|]*$/)?.[0];
     const unclaimed = onLine
       ? text.slice(
@@ -1178,7 +1193,7 @@ function convertWording(
           .match(
             // After a comma or a bracket it must stand alone: in "8 ET, dinner at
             // 7 ET" it belongs to the next event.
-            /^[ \t]{0,3}(?:(?:(?:in|on|at|the|this|next|every|today|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)[ \t]){0,3}(?:morning|breakfast|afternoon|evening|tonight|night|dinner)\b|[,(–-][ \t]?(?:(?:in|on|at|the|this|next|every|today|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)[ \t]){0,3}(?:morning|breakfast|afternoon|evening|tonight|night|dinner)[ \t]*(?:$|[\n.,;!?)]))/i,
+            HALF_AFTER,
           )?.[0] ?? "",
       )[0] ??
       said(clause ?? unclaimed).at(-1) ??
