@@ -25,7 +25,11 @@
 .simple-converter .result-panel {
   align-self: start;
 }
-@media (max-width: 359px) {
+.simple-converter .input-panel {
+  container-type: inline-size;
+}
+/* The limit follows the text size, which a viewport width cannot. */
+@container (max-width: 17rem) {
   .zone-pair {
     grid-template-columns: minmax(0, 1fr) 44px;
   }

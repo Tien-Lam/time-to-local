@@ -10,15 +10,18 @@ import { ControlIcon } from "./ui/ControlIcon";
 import "./DetectedTime.css";
 
 /** Date controls and their label count Gregorian days, whatever the locale. */
-export function gregorian(options: ConversionOptions): string {
-  return new Intl.Locale(options.locale || "en-AU", {
+export function gregorian(locale = "en-AU"): string {
+  return new Intl.Locale(locale, {
     calendar: "gregory",
   }).toString();
 }
 
 /** The source reading in the same format as the converted time. */
 export function describeReading(civil: string, options: ConversionOptions) {
-  return describeClock(civil, { ...options, locale: gregorian(options) });
+  return describeClock(civil, {
+    ...options,
+    locale: gregorian(options.locale),
+  });
 }
 
 /** Replaces the detected timezone. Empty means as detected. */
@@ -235,7 +238,7 @@ export function DetectedTime({
             civil={civil}
             // Undo edit must bring back seconds that an edit removed.
             seconds={/:\d\d:(?!00$)/.test(first.edited?.from ?? civil)}
-            locale={gregorian(options)}
+            locale={gregorian(options.locale)}
             hourCycle={options.hourCycle}
             onChange={(value) => edit(value, true)}
           />

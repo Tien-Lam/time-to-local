@@ -69,7 +69,7 @@ test("dragging along the day and choosing from the calendar convert too", async 
   await stillBox(slider(page));
   const track = (await slider(page).boundingBox())!;
   const at = (hour: number) =>
-    track.x + 12 + ((track.width - 24) * hour) / 23.75;
+    track.x + 12 + ((track.width - 24) * hour) / (1439 / 60);
   const y = track.y + track.height / 2;
   await page.mouse.move(at(15), y);
   await page.mouse.down();
@@ -285,6 +285,21 @@ test("a range can be corrected end by end", async ({ page }) => {
   await expect(page.getByText("This range ends before it starts")).toHaveCount(
     0,
   );
+});
+
+test("a range end keeps its whole date beside the start in a narrow panel", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 900, height: 900 });
+  await open(page, "April 19, 2026 9am-11am UTC");
+  await expect(part(page, "year")).toBeVisible();
+  expect(
+    await page
+      .locator(".detected-editor .date-input")
+      .evaluateAll((fields) =>
+        fields.every((field) => field.scrollWidth <= field.clientWidth),
+      ),
+  ).toBe(true);
 });
 
 test("undo returns to a year outside the usual list after reopening", async ({

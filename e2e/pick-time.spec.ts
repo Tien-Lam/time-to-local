@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { test, expect, disconnect } from "./fixtures";
-import { choose } from "./choices";
+import { choose, enterZone } from "./choices";
 
 const KEY = "chronoshift.preferences.v1";
 async function open(page: Page, preferences: object = {}, hash = "#time") {
@@ -72,6 +72,8 @@ test("the picker starts at the present and Now returns to it", async ({
   await expect(hero(page)).toHaveText("21:00");
   await page.getByRole("button", { name: "Now", exact: true }).click();
   await expect(hero(page)).toHaveText("13:07");
+  await page.clock.setFixedTime(new Date("2026-04-09T03:09:00Z"));
+  await expect(hero(page)).toHaveText("13:09");
 });
 
 test("skipped and repeated times are explained instead of guessed", async ({
@@ -90,6 +92,11 @@ test("skipped and repeated times are explained instead of guessed", async ({
     "First occurrence",
     "Second occurrence",
   ]);
+  // Swapping must not settle on one of the two.
+  await page.getByRole("button", { name: "Swap timezones" }).click();
+  await expect(zone(page, "To")).toHaveValue("Sydney");
+  await expect(part(page, "hour")).toHaveText("02");
+  await expect(hero(page)).toHaveText("12:30");
 });
 
 test("Copy gives the converted time and what it came from", async ({
@@ -116,6 +123,46 @@ test("Copy gives the converted time and what it came from", async ({
   // What was copied is no longer what is shown.
   await part(page, "hour").press("ArrowUp");
   await expect(page.locator('[data-copy-state="success"]')).toHaveCount(0);
+});
+
+test("other updates on the page keep a half-typed date", async ({ page }) => {
+  await open(page, { pickTo: "UTC" });
+  await type(page, "31012026", "1200");
+  await part(page, "month").focus();
+  await page.keyboard.type("04");
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await part(page, "hour").focus();
+  await expect(part(page, "day")).toHaveText("30");
+  await expect(page.locator(".simple-converter .result-date")).toHaveText(
+    "Thu, 30 Apr 2026",
+  );
+});
+
+test("a year too far away returns to the one in use", async ({ page }) => {
+  await open(page, { pickTo: "Asia/Tokyo" });
+  await type(page, "31129999", "2300");
+  await expect(part(page, "year")).not.toHaveText("9999");
+  await page.getByRole("button", { name: "Swap timezones" }).click();
+  await expect(hero(page)).toHaveText("23:00");
+  await part(page, "year").focus();
+  await page.keyboard.type("0");
+  await part(page, "hour").focus();
+  await expect(part(page, "year")).toHaveText(/^20\d\d$/);
+});
+
+test("an unfinished timezone does not stop the other tab's settings saving", async ({
+  page,
+}) => {
+  await open(page);
+  await zone(page, "To").fill("Tok");
+  await zone(page, "To").press("Tab");
+  await page.getByRole("link", { name: "Message", exact: true }).click();
+  await enterZone(page, "Asia/Tokyo");
+  await page.reload();
+  await expect(page.getByLabel("Convert to", { exact: true })).toHaveValue(
+    "Tokyo",
+  );
 });
 
 test("an unknown timezone asks for another and is not saved", async ({
@@ -196,13 +243,26 @@ test("a finger can drag along the day without scrolling the page", async ({
   const scrolled = await page.evaluate(() => scrollY);
   const y = box.y + box.height / 2;
   const touch = await context(page);
-  const at = (hour: number) => box.x + 12 + ((box.width - 24) * hour) / 23.75;
+  const at = (hour: number) =>
+    box.x + 12 + ((box.width - 24) * hour) / (1439 / 60);
   await touch("touchStart", [{ x: at(0), y }]);
   for (let hour = 1; hour <= 12; hour++)
     await touch("touchMove", [{ x: at(hour), y }]);
   await touch("touchEnd", []);
   await expect(hero(page)).toHaveText("22:00");
   expect(await page.evaluate(() => scrollY)).toBe(scrolled);
+  // A tap chooses a time, and scrolling from the slider does not.
+  await touch("touchStart", [{ x: at(6), y }]);
+  await touch("touchEnd", []);
+  await expect(hero(page)).toHaveText("16:00");
+  await touch("touchStart", [{ x: at(18), y }]);
+  for (let step = 1; step <= 10; step++)
+    await touch("touchMove", [{ x: at(18), y: y - step * 15 }]);
+  await touch("touchEnd", []);
+  await expect
+    .poll(() => page.evaluate(() => scrollY))
+    .toBeGreaterThan(scrolled);
+  await expect(hero(page)).toHaveText("16:00");
 });
 async function context(page: Page) {
   const session = await page.context().newCDPSession(page);
@@ -212,6 +272,40 @@ async function context(page: Page) {
       touchPoints,
     });
 }
+
+test("the calendar has room for fingers beside a narrow date field", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await page.getByRole("button", { name: "Choose date" }).click();
+  const day = page.getByRole("dialog").locator(".calendar-day").first();
+  expect((await day.boundingBox())!.width).toBeGreaterThan(32);
+});
+
+for (const width of [280, 390, 900])
+  test(`large text keeps every part of the date and time in sight: ${width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, { hourCycle: "12" });
+    await expect(part(page, "hour")).toBeVisible();
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "200%";
+    });
+    expect(
+      await page
+        .locator(".simple-converter .date-input")
+        .evaluateAll((fields) =>
+          fields.every((field) => field.scrollWidth <= field.clientWidth),
+        ),
+    ).toBe(true);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  });
 
 for (const design of [undefined, "aqua"])
   for (const theme of ["dark", "light"])

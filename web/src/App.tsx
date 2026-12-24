@@ -68,6 +68,8 @@ const currentView = (): View =>
       ? "time"
       : "message";
 
+const ZONE_KEYS = ["target", "source", "pickFrom", "pickTo"] as const;
+
 const examples = [
   "April 9, 2026 3pm in Tokyo",
   "April 9, 2026 9am–11am UTC",
@@ -97,6 +99,8 @@ export default function App({
   /** The tab that About returns to. */
   const tab = useRef<Exclude<View, "about">>("message");
   if (view !== "about") tab.current = view;
+  /** The tab that any Copy feedback belongs to. */
+  const copyTab = useRef(tab.current);
   // Like the message, a picked time stays in memory.
   const [picked, setPicked] = useState<string>();
   const [entering, setEntering] = useState(
@@ -107,6 +111,7 @@ export default function App({
   const [prefs, setPrefs] = useState(() =>
     booting ? DEFAULTS : loadPreferences(),
   );
+  const savedZones = useRef<Partial<Preferences>>({});
   const [device, setDevice] = useState(() =>
     booting ? "UTC" : deviceTimezone(),
   );
@@ -197,9 +202,6 @@ export default function App({
   const shareRead = useRef(false);
   const sourceZone = resolveZone(prefs.source, device),
     targetZone = resolveZone(prefs.target, device);
-  const pickZonesKnown =
-    resolveZone(prefs.pickFrom, device) !== undefined &&
-    resolveZone(prefs.pickTo, device) !== undefined;
   const displayOptions: ConversionOptions = {
     sourceZone: sourceZone || device,
     targetZone: targetZone || device,
@@ -219,6 +221,10 @@ export default function App({
     document.title = VIEWS[view].title;
     const previous = previousView.current;
     previousView.current = view;
+    if (view !== "about" && view !== copyTab.current) {
+      copyTab.current = view;
+      clearCopy();
+    }
     if (view === "about") {
       document.getElementById("about-title")?.focus({ preventScroll: true });
       window.scrollTo(0, 0);
@@ -305,9 +311,14 @@ export default function App({
     }
   }, []);
   useEffect(() => {
-    if (!initializing && targetZone && sourceZone && pickZonesKnown)
-      setPreferenceError(!savePreferences(prefs));
-  }, [initializing, prefs, targetZone, sourceZone, pickZonesKnown]);
+    if (initializing) return;
+    // Text that names no timezone is not saved. It must not hold up the other
+    // choices either, as its field may be on another tab.
+    for (const key of ZONE_KEYS)
+      if (resolveZone(prefs[key], device) !== undefined)
+        savedZones.current[key] = prefs[key];
+    setPreferenceError(!savePreferences({ ...prefs, ...savedZones.current }));
+  }, [initializing, prefs, device]);
   useLayoutEffect(() => {
     if (initializing) return;
     const media = matchMedia("(prefers-color-scheme: dark)");

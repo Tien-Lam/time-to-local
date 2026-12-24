@@ -1,4 +1,4 @@
-import { useState, type FocusEvent } from "react";
+import { useMemo, useRef, useState, type FocusEvent } from "react";
 import { parseDate, parseTime } from "@internationalized/date";
 import {
   DateInput,
@@ -25,10 +25,9 @@ export interface DateTimeChoiceProps {
   onChange: (part: { date: string } | { time: string }) => void;
 }
 
-const SLIDER_STEP = 15;
-const DAY = 24 * 60;
-/** A year is typed one digit at a time, and "2" is not yet a year. */
-const FIRST_YEAR = 1000;
+/** A year is typed one digit at a time, and "2" is not yet a year. The end
+ * leaves room for other timezones and range ends before five-digit years. */
+const isYear = (year: number) => year >= 1000 && year <= 9000;
 
 /** Whether focus is leaving a field with some of its parts still empty. */
 function leavesUnfinished(event: FocusEvent<Element>): boolean {
@@ -36,6 +35,86 @@ function leavesUnfinished(event: FocusEvent<Element>): boolean {
   return (
     !field.contains(event.relatedTarget) &&
     !!field.querySelector("[data-placeholder]")
+  );
+}
+
+const STEP = 15;
+const LAST_STEP = 24 * 60 - STEP;
+
+/** Sweeps the day in quarter hours, from any minute. */
+function DaySlider({
+  minutes,
+  text,
+  hours,
+  onChange,
+}: {
+  minutes: number;
+  text: string;
+  /** Labels for midnight, 6, noon and 18. */
+  hours: string[];
+  onChange: (minutes: number) => void;
+}) {
+  // A finger that lands here may be starting to scroll the page. Browsers move
+  // the thumb at once, so its value waits for a sideways drag or a tap.
+  const press = useRef<{ x: number; waiting: boolean; value?: number }>(
+    undefined,
+  );
+  const cancelled = useRef(false);
+  const move = (value: number) => {
+    // A pointer names a place. Keys and screen readers step from where it is.
+    const snap = press.current
+      ? Math.round
+      : value > minutes
+        ? Math.ceil
+        : Math.floor;
+    const next = Math.min(snap(value / STEP) * STEP, LAST_STEP);
+    if (next !== minutes) onChange(next);
+  };
+  return (
+    <div className="day-slider">
+      <input
+        type="range"
+        aria-label="Time of day"
+        aria-valuetext={text}
+        min={0}
+        max={24 * 60 - 1}
+        value={minutes}
+        onPointerDown={(event) => {
+          cancelled.current = false;
+          press.current = {
+            x: event.clientX,
+            waiting: event.pointerType === "touch",
+          };
+        }}
+        onPointerMove={(event) => {
+          if (press.current && Math.abs(event.clientX - press.current.x) > 6)
+            press.current.waiting = false;
+        }}
+        onPointerUp={() => {
+          const { waiting, value } = press.current ?? {};
+          if (waiting && value !== undefined) move(value);
+          press.current = undefined;
+        }}
+        onPointerCancel={() => {
+          cancelled.current = !!press.current?.waiting;
+          press.current = undefined;
+        }}
+        onKeyDown={() => {
+          cancelled.current = false;
+        }}
+        onChange={(event) => {
+          const value = Number(event.target.value);
+          if (cancelled.current) return;
+          if (press.current?.waiting) press.current.value = value;
+          else move(value);
+        }}
+      />
+      <div className="day-slider-hours" aria-hidden="true">
+        {hours.map((hour) => (
+          <span key={hour}>{hour}</span>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -55,10 +134,27 @@ export function DateTimeChoice({
   // An unfinished part goes back to the value in use when its field is left.
   const [dateReset, setDateReset] = useState(0);
   const [timeReset, setTimeReset] = useState(0);
-  const [typed, setTyped] = useState<string>();
-  const date = parseDate(typed ?? civil.slice(0, 10));
-  const time = civil.includes("T") ? parseTime(civil.slice(11)) : undefined;
-  const minutes = time ? time.hour * 60 + time.minute : 0;
+  const [typed, setTypedState] = useState<string>();
+  // Leaving the field can change it just before the blur handler looks.
+  const newestTyped = useRef(typed);
+  const setTyped = (value: string | undefined) => {
+    newestTyped.current = value;
+    setTypedState(value);
+  };
+  const dateFocused = useRef(false);
+  // The fields drop unfinished typing when given another object, even an equal
+  // one, so other updates on the page must not make new ones.
+  const dateText = typed ?? civil.slice(0, 10);
+  const timeText = civil.slice(11);
+  const date = useMemo(() => parseDate(dateText), [dateText]);
+  const time = useMemo(
+    () => (timeText ? parseTime(timeText) : undefined),
+    [timeText],
+  );
+  function resetDate() {
+    setTyped(undefined);
+    setDateReset((count) => count + 1);
+  }
   const clock = (hour: number, minute?: number) =>
     new Intl.DateTimeFormat(locale, {
       hour: "numeric",
@@ -81,8 +177,12 @@ export function DateTimeChoice({
           onChange={(next) => {
             if (!next) return;
             const value = next.toString();
-            setTyped(next.year < FIRST_YEAR ? value : undefined);
-            if (next.year >= FIRST_YEAR) onChange({ date: value });
+            if (isYear(next.year)) {
+              setTyped(undefined);
+              onChange({ date: value });
+            } else if (dateFocused.current) setTyped(value);
+            // Leaving the field can settle its parts into such a year.
+            else resetDate();
           }}
           granularity="day"
           isOpen={open}
@@ -94,11 +194,13 @@ export function DateTimeChoice({
           </div>
           <Group
             className="date-choice-control"
+            onFocus={() => {
+              dateFocused.current = true;
+            }}
             onBlur={(event) => {
-              if (typed === undefined && !leavesUnfinished(event)) return;
               if (event.currentTarget.contains(event.relatedTarget)) return;
-              setTyped(undefined);
-              setDateReset((count) => count + 1);
+              dateFocused.current = false;
+              if (newestTyped.current || leavesUnfinished(event)) resetDate();
             }}
           >
             <DateInput key={dateReset} className="date-input choice-trigger">
@@ -144,35 +246,23 @@ export function DateTimeChoice({
                 </DateInput>
               </div>
             </TimeField>
-            <div className="day-slider">
-              <input
-                type="range"
-                aria-label="Time of day"
-                aria-valuetext={clock(time.hour, time.minute)}
-                min={0}
-                max={DAY - SLIDER_STEP}
-                step={SLIDER_STEP}
-                value={minutes - (minutes % SLIDER_STEP)}
-                onChange={(event) => {
-                  const next = Number(event.target.value);
-                  onChange({
-                    time: time
-                      .set({
-                        hour: Math.floor(next / 60),
-                        minute: next % 60,
-                        second: 0,
-                        millisecond: 0,
-                      })
-                      .toString(),
-                  });
-                }}
-              />
-              <div className="day-slider-hours" aria-hidden="true">
-                {[0, 6, 12, 18].map((hour) => (
-                  <span key={hour}>{clock(hour)}</span>
-                ))}
-              </div>
-            </div>
+            <DaySlider
+              minutes={time.hour * 60 + time.minute}
+              text={clock(time.hour, time.minute)}
+              hours={[0, 6, 12, 18].map((hour) => clock(hour))}
+              onChange={(minutes) =>
+                onChange({
+                  time: time
+                    .set({
+                      hour: Math.floor(minutes / 60),
+                      minute: minutes % 60,
+                      second: 0,
+                      millisecond: 0,
+                    })
+                    .toString(),
+                })
+              }
+            />
           </>
         )}
       </div>

@@ -73,10 +73,19 @@ export function SimpleConverter({
 }) {
   const [now, setNow] = useState(() => new Date().toISOString());
   useEffect(() => {
-    const refresh = () => setNow(new Date().toISOString());
+    if (picked !== undefined) return;
+    // Keep up with the clock, except under someone's typing.
+    const refresh = () => {
+      if (!document.activeElement?.closest(".simple-converter .date-time"))
+        setNow(new Date().toISOString());
+    };
+    const timer = setInterval(refresh, 5_000);
     window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
-  }, []);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [picked]);
   const from = resolveZone(choices.pickFrom, device);
   const to = resolveZone(choices.pickTo, device);
   // The fields keep showing a date while a timezone's name is being typed.
@@ -87,7 +96,8 @@ export function SimpleConverter({
     sourceZone: lastFrom.current,
     targetZone: to ?? device,
     hourCycle: choices.hourCycle,
-    locale,
+    // The result counts in the same calendar as the fields.
+    locale: gregorian(locale),
   };
   const results =
     from && to
@@ -119,7 +129,7 @@ export function SimpleConverter({
         </div>
         <DeferredDateTimeChoice
           civil={civil}
-          locale={gregorian(options)}
+          locale={options.locale!}
           hourCycle={choices.hourCycle}
           onChange={(part) =>
             onPick(
@@ -150,8 +160,9 @@ export function SimpleConverter({
             className="swap-zones"
             aria-label="Swap timezones"
             onPress={() => {
-              // The same moment, now read from the other side.
-              if (picked !== undefined && results.length)
+              // The same moment, now read from the other side. A repeated or
+              // skipped time names no one moment, so its clock stays instead.
+              if (picked !== undefined && results.length === 1)
                 onPick(clockAt(results[0].instant!, options.targetZone));
               onChoose({ pickFrom: choices.pickTo, pickTo: choices.pickFrom });
             }}
@@ -183,7 +194,7 @@ export function SimpleConverter({
         {repeats && (
           <p className="message warning" role="status">
             This time happens twice in {zoneName(from!)}, because the clocks
-            move back. Choose which one you mean.
+            move back. Copy the one you mean.
           </p>
         )}
         <div data-single={!repeats || undefined}>
