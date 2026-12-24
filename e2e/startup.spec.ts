@@ -39,7 +39,7 @@ test("initial styles work without a CSS request and date controls load on demand
         .evaluate((el) => getComputedStyle(el).backgroundColor),
     ).not.toBe("rgba(0, 0, 0, 0)");
     const initialRequests = [...dateRequests];
-    await page.getByRole("button", { name: /Message interpretation/ }).click();
+    await page.getByRole("button", { name: /More options/ }).click();
     await expect(
       page.getByRole("button", { name: "Choose reference date" }),
     ).toBeVisible();
@@ -99,7 +99,7 @@ test("failed date loading preserves the converter and retries without losing the
     const message = page.getByLabel("Message with a date or time");
     const draft = "April 9, 2026 3pm UTC";
     await message.fill(draft);
-    await page.getByRole("button", { name: /Message interpretation/ }).click();
+    await page.getByRole("button", { name: /More options/ }).click();
     await expect(page.getByText("Unable to load dates.")).toBeVisible();
     await expect(message).toHaveValue(draft);
     await expect(page.locator(".hero-time")).not.toHaveText("");
@@ -108,8 +108,8 @@ test("failed date loading preserves the converter and retries without losing the
       page.getByRole("button", { name: "Choose reference date" }),
     ).toBeVisible();
     await expect(message).toHaveValue(draft);
-    await page.getByRole("button", { name: /Message interpretation/ }).click();
-    await page.getByRole("button", { name: /Message interpretation/ }).click();
+    await page.getByRole("button", { name: /More options/ }).click();
+    await page.getByRole("button", { name: /More options/ }).click();
     await expect(
       page.getByRole("button", { name: "Choose reference date" }),
     ).toBeVisible();
@@ -173,7 +173,7 @@ test("a timed-out date request cannot replace edits made after a successful retr
     const day = page.locator('#reference-date [data-type="day"]');
     await day.click();
     await day.press("Backspace");
-    await expect(page.locator(".message-defaults")).toContainText(
+    await expect(page.locator(".options-trigger")).toContainText(
       "Complete or clear the date",
     );
     release();
@@ -181,7 +181,7 @@ test("a timed-out date request cannot replace edits made after a successful retr
     await page.getByRole("button", { name: /More options/ }).click();
     await page.getByRole("button", { name: /More options/ }).click();
     await expect(day).toHaveAttribute("data-placeholder", "true");
-    await expect(page.locator(".message-defaults")).toContainText(
+    await expect(page.locator(".options-trigger")).toContainText(
       "Complete or clear the date",
     );
   } finally {
@@ -223,7 +223,7 @@ for (const width of [320, 1280]) {
       await expect(page.getByText("Loading date controls…")).toBeVisible();
       // The next control after the date editor must stay under the pointer.
       const next = page.getByRole("button", {
-        name: "Support diagnostics",
+        name: "Keep Time to Local handy",
         exact: true,
       });
       await next.scrollIntoViewIfNeeded();

@@ -1,5 +1,5 @@
 import { test, expect } from "./fixtures";
-import { choiceTrigger, enterZone } from "./choices";
+import { choiceTrigger, enterZone, openHelp } from "./choices";
 import {
   beginMotionProbe,
   captureMotionCheckpoint,
@@ -77,7 +77,13 @@ for (const theme of ["dark", "light"] as const) {
     await expect(input).toBeFocused();
     await expect(page.locator(".hero-time")).toHaveText(/3:00 pm/i);
     const record = await finishMotionProbe(page, info, "entrance-frames");
-    expectStationary(record, anchors);
+    // On one column the settings follow the result, so the first one moves them.
+    expectStationary(
+      record,
+      page.viewportSize()!.width < 820
+        ? anchors.filter((anchor) => anchor !== "#target-zone")
+        : anchors,
+    );
     const entrance = record.events.filter(
       (event) =>
         event.type === "animationstart" &&
@@ -183,18 +189,6 @@ test("disclosure reversals remove collapsed fields from keyboard navigation imme
   await expect(page.getByLabel("Source timezone", { exact: true })).toHaveValue(
     "UTC",
   );
-  // The correction action owns focus even when the disclosure is already open.
-  await page.getByRole("button", { name: "Change message defaults" }).click();
-  await expect(
-    page.getByLabel("Source timezone", { exact: true }),
-  ).toBeFocused();
-  await toggle.focus();
-  await toggle.press("Enter");
-  await page.getByRole("button", { name: "Change message defaults" }).click();
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await expect(
-    page.getByLabel("Source timezone", { exact: true }),
-  ).toBeFocused();
   const record = await finishMotionProbe(
     page,
     info,
@@ -673,6 +667,7 @@ for (const reducedAtStart of [true, false]) {
     await expect(page.locator(".notice")).toBeVisible();
     await toggle.focus();
     await toggle.press("Enter");
+    await openHelp(page);
     await page
       .getByRole("button", { name: "Reset preferences", exact: true })
       .click();

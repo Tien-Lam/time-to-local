@@ -66,3 +66,15 @@ export async function enterReferenceDate(page: Page, isoDate: string) {
     );
   }
 }
+
+/** The guide, diagnostics and reset share one folded section. */
+export async function openHelp(page: Page) {
+  const help = page.locator("details.help");
+  if (!(await help.evaluate((node: HTMLDetailsElement) => node.open)))
+    await help.locator(":scope > summary").click();
+}
+
+/** What explains a result is folded below it. */
+export async function openDetails(page: Page) {
+  await page.locator(".provenance > summary").first().click();
+}

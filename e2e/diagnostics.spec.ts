@@ -1,10 +1,11 @@
 import { test, expect, publishRelease } from "./fixtures";
-import { enterZone } from "./choices";
+import { enterZone, openHelp } from "./choices";
 import type { Page } from "@playwright/test";
 
 import { consoleDiagnostics } from "./console";
 
 async function toggle(page: Page) {
+  await openHelp(page);
   await page
     .getByRole("button", { name: "Support diagnostics", exact: true })
     .click();
@@ -98,6 +99,7 @@ test("detailed logging survives a tab reload and reset preferences disables it",
       return logs.join("\n");
     })
     .toContain("offline.register-attempt");
+  await openHelp(page);
   await page.getByRole("button", { name: "Reset preferences" }).click();
   await expect(checkbox).not.toBeChecked();
   expect(

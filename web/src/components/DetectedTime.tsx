@@ -271,11 +271,6 @@ function DetectedZone({
   const resolved = resolveZone(text, "");
   /** In use before typing began. Unfinished text must not leave its own. */
   const before = useRef(zone);
-  // Each new timezone can change the lines above this field while its list is
-  // open. The list follows its field on resize, but not when the field moves.
-  useLayoutEffect(() => {
-    window.dispatchEvent(new Event("resize"));
-  }, [current]);
   return (
     <div
       className="detected-zone"
@@ -310,6 +305,17 @@ function DetectedZone({
   );
 }
 
+/** The page scrolls, except across a fold, where its root element does. */
+function scrollerOf(element: HTMLElement | null): Element {
+  for (let node = element?.parentElement; node; node = node.parentElement)
+    if (
+      node !== document.body &&
+      /auto|scroll/.test(getComputedStyle(node).overflowY)
+    )
+      return node;
+  return document.scrollingElement ?? document.documentElement;
+}
+
 /** Shows how one mention was read and lets the user correct it in place. */
 export function DetectedTime({
   children,
@@ -334,6 +340,65 @@ export function DetectedTime({
   onEdit: (edit: Edit | undefined) => void;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  // An edit can add or settle alternatives above the editor. Keep the editor
+  // under the finger or pointer, by scrolling after a wheel turns and with gaps
+  // where the page cannot scroll. Scrolling would dismiss the timezone
+  // suggestions, so that field uses only the gaps.
+  const held = useRef<{ top: number; page: number; scroll: boolean }>(
+    undefined,
+  );
+  const gaps = useRef({ above: 0, below: 0 });
+  const triggerTop = () => trigger.current?.getBoundingClientRect().top ?? 0;
+  function hold(scroll: boolean) {
+    const page = scrollerOf(root.current).scrollTop;
+    held.current = { top: triggerTop(), page, scroll };
+  }
+  function edit(value: Edit | undefined, scroll: boolean) {
+    hold(scroll);
+    onEdit(value);
+  }
+  useLayoutEffect(() => {
+    const setGap = (side: "above" | "below", height: number) => {
+      gaps.current[side] = Math.max(0, height);
+      root.current?.style.setProperty(
+        `--held-${side}`,
+        `${gaps.current[side]}px`,
+      );
+    };
+    const before = held.current;
+    held.current = undefined;
+    if (!open) {
+      if (gaps.current.above) setGap("above", 0);
+      if (gaps.current.below) setGap("below", 0);
+      return;
+    }
+    if (!before) return;
+    const scroller = scrollerOf(root.current);
+    // Measured within the page, which may have scrolled itself on shrinking.
+    const moved = () =>
+      triggerTop() + scroller.scrollTop - before.top - before.page;
+    if (moved() > 1 && gaps.current.above)
+      setGap("above", gaps.current.above - moved());
+    // Scrolling reaches no further up than the top of the page.
+    const up = before.scroll ? before.page : 0;
+    if (moved() < -1 - up) setGap("above", gaps.current.above - moved() - up);
+    const page = before.page + (before.scroll ? moved() : 0);
+    const scroll = () => {
+      if (Math.abs(page - scroller.scrollTop) > 1)
+        scroller.scrollTo({ top: page, behavior: "instant" });
+    };
+    scroll();
+    // The first gap can go to filling the screen, and only the next to scrolling.
+    for (let tries = 0; tries < 3; tries++) {
+      const missing = page - scroller.scrollTop;
+      if (missing <= 1) break;
+      setGap("below", gaps.current.below + missing);
+      scroll();
+    }
+    // An open timezone list follows its field on resize, but not when it moves.
+    window.dispatchEvent(new Event("resize"));
+  }, [entries, open]);
   const [resets, setResets] = useState(0);
   const [first] = entries;
   const civil = sourceCivil(first);
@@ -349,6 +414,7 @@ export function DetectedTime({
   return (
     <div
       className="detected-time"
+      ref={root}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || !open) return;
         // The first Escape belongs to an open timezone list.
@@ -368,14 +434,17 @@ export function DetectedTime({
         <ActionButton
           ref={trigger}
           type="button"
-          variant="outline"
           className="detected-trigger"
           aria-expanded={open}
           aria-controls={open ? panel : undefined}
           aria-label={
             settled ? `Edit ${what}: ${reading}` : `Edit ${what}: several dates`
           }
-          onPress={() => onOpenChange(!open)}
+          onPress={() => {
+            // Another editor above can close as this one opens.
+            if (!open) hold(true);
+            onOpenChange(!open);
+          }}
         >
           <span>{settled ? reading : "Several dates"}</span>
           <ControlIcon name="edit" />
@@ -396,7 +465,7 @@ export function DetectedTime({
             civil={civil}
             detected={first.edited?.from ?? civil}
             options={options}
-            onChange={onEdit}
+            onChange={(value) => edit(value, true)}
           />
           {!first.dateOnly && !first.exact && (
             <DetectedZone
@@ -408,7 +477,7 @@ export function DetectedTime({
                 ...new Set(entries.map((entry) => entry.sourceLabel)),
               ].join(" or ")}
               zone={zone}
-              onChange={(zone) => onEdit({ zone })}
+              onChange={(zone) => edit({ zone }, false)}
             />
           )}
           <div className="detected-actions">
@@ -417,7 +486,7 @@ export function DetectedTime({
                 type="button"
                 className="muted"
                 onPress={() => {
-                  onEdit(undefined);
+                  edit(undefined, true);
                   setResets((count) => count + 1);
                   trigger.current?.focus();
                 }}

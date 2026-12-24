@@ -13,6 +13,7 @@ import { copyText } from "./engine/time";
 import { applyEdits, type Edit, type Edits } from "./engine/edits";
 import {
   copyRangeText,
+  humanDate,
   resultGroups,
   resultSummary,
 } from "./engine/presentation";
@@ -58,6 +59,7 @@ const examples = [
   "April 9, 2026 9am–11am UTC",
   "Tomorrow at 3pm in Tokyo",
 ];
+const RESET_NOTICE = "Preferences reset.";
 const UPDATE_STORAGE_WARNING =
   "Copy your message somewhere safe, then clear it before updating. This browser cannot preserve it during a reload.";
 
@@ -117,9 +119,19 @@ export default function App({
   const [offline, setOffline] = useState<OfflineState>({ ready: false });
   const [installPrompt, setInstallPrompt] = useState<any>();
   const [installHelp, setInstallHelp] = useState(false);
+  const installTrigger = useRef<HTMLButtonElement>(null);
+  const installTitle = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!installHelp) return;
+    installTitle.current?.focus({ preventScroll: true });
+    installTitle.current?.parentElement?.scrollIntoView({ block: "nearest" });
+  }, [installHelp]);
   const input = useRef<HTMLTextAreaElement>(null),
     copyField = useRef<HTMLTextAreaElement>(null);
-  const resultHeading = useRef<HTMLHeadingElement>(null);
+  const resultPanel = useRef<HTMLElement>(null);
+  /** Results whose details are unfolded, so a changed setting keeps them so. */
+  const openDetails = useRef(new Set<string>());
+  const settingsHeading = useRef<HTMLHeadingElement>(null);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
   const [exampleIndex, setExampleIndex] = useState(0);
@@ -138,7 +150,6 @@ export default function App({
   useEffect(() => {
     if (optionsOpen) setDateControlsRequested(true);
   }, [optionsOpen]);
-  const correctionFocus = useRef(false);
   const interpretationIntent = useRef(0);
   const [copyState, setCopyState] = useState<{
     id: string;
@@ -345,12 +356,6 @@ export default function App({
       media.removeEventListener("change", changed);
     };
   }, []);
-  useLayoutEffect(() => {
-    if (optionsOpen && correctionFocus.current) {
-      correctionFocus.current = false;
-      document.getElementById("source-zone")?.focus();
-    }
-  }, [optionsOpen]);
 
   useLayoutEffect(() => {
     if (!optionsOpen || !referenceFocus) return;
@@ -418,6 +423,10 @@ export default function App({
   function edit(value: string) {
     if (!value.trim()) committedGroups.current.clear();
     draft.current = value;
+    // The old results' height lasts only until the new message is converted.
+    // With an invalid setting that is not yet possible.
+    if (settingInvalid) releaseHeight();
+    openDetails.current.clear();
     setText(value);
     invalidate();
   }
@@ -432,9 +441,25 @@ export default function App({
     setCopyState(undefined);
     setNotice("");
   }
+  /** On one column the settings follow the results. Holds the panel's height
+   * while a changed setting or message has no result to show yet. */
+  function holdHeight() {
+    const panel = resultPanel.current;
+    if (!panel?.querySelector(".result-group")) return;
+    panel.style.setProperty("--held-height", `${panel.offsetHeight}px`);
+  }
+  function releaseHeight() {
+    const panel = resultPanel.current;
+    if (!panel?.style.getPropertyValue("--held-height")) return;
+    // WebKit sizes a container before its new contents, and would scroll the
+    // page up for that moment. Measuring first gives the contents their height.
+    void panel.offsetHeight;
+    panel.style.removeProperty("--held-height");
+  }
   /** A new source timezone keeps corrections: they name a local date and time.
    * Any other change can move or reread the mentions they belong to. */
   function invalidate(keepEdits = false) {
+    holdHeight();
     invalidateDisplay();
     if (!keepEdits) {
       setEdits({});
@@ -739,6 +764,19 @@ export default function App({
             : conversion.results.length
               ? "ready"
               : "idle";
+  const settingInvalid = !targetZone || !sourceZone || !referenceValid;
+  const awaitingSetting =
+    !!text.trim() && !groups.length && (busy || settingInvalid);
+  useLayoutEffect(() => {
+    if (!awaitingSetting) releaseHeight();
+  });
+  const defaultsSummary = initializing
+    ? ""
+    : !sourceZone
+      ? "Choose a valid timezone"
+      : !referenceValid
+        ? "Complete or clear the date"
+        : `Uses ${zoneName(sourceZone)} time, ${referenceDate ? humanDate(referenceDate, displayOptions.locale) : "today"}`;
   const updateWarning =
     offline.update && notice === UPDATE_STORAGE_WARNING ? notice : "";
   const generalNotice = updateWarning ? "" : notice;
@@ -796,7 +834,7 @@ export default function App({
           </noscript>
           {!aboutOpen && updateNotice}
           <div
-            className={`workspace ${conversion.results.length ? "has-results" : ""}`}
+            className="workspace"
             data-entering={entering}
             inert={initializing}
             aria-busy={initializing}
@@ -804,18 +842,6 @@ export default function App({
             <section className="input-panel" aria-labelledby="input-title">
               <div className="panel-heading input-heading">
                 <h2 id="input-title">Message</h2>
-                <ActionButton
-                  type="button"
-                  className="result-shortcut"
-                  aria-controls="result-title"
-                  style={{ visibility: text.trim() ? "visible" : "hidden" }}
-                  onPress={() => {
-                    resultHeading.current?.focus({ preventScroll: true });
-                    resultHeading.current?.scrollIntoView({ block: "start" });
-                  }}
-                >
-                  View result <ControlIcon name="down" />
-                </ActionButton>
               </div>
               <label className="sr-only" htmlFor="message">
                 Message with a date or time
@@ -839,7 +865,6 @@ export default function App({
                 spellCheck={false}
                 aria-describedby="input-help"
               />
-              <p className="live-help">Results update as you type.</p>
               <div className="input-tools">
                 <ActionButton
                   type="button"
@@ -889,146 +914,16 @@ export default function App({
                     : "Converts as you type"}
                 </span>
               </div>
-              <div className="target-field">
-                <label htmlFor="target-zone">Convert to</label>
-                <div className="conversion-controls">
-                  <ZoneChoice
-                    id="target-zone"
-                    label="Convert to"
-                    value={prefs.target}
-                    onChange={(target) => {
-                      setPrefs({ ...prefs, target });
-                      invalidateDisplay();
-                    }}
-                    invalid={!targetZone}
-                    describedBy="target-zone-help"
-                    placeholder={
-                      initializing
-                        ? "Your timezone"
-                        : `Your timezone · ${zoneName(device)}`
-                    }
-                    triggerLabel="Show target timezones"
-                  />
-                </div>
-                <span className="field-note" id="target-zone-help">
-                  {initializing
-                    ? "Preparing your timezone…"
-                    : targetZone
-                      ? targetZone.includes("/")
-                        ? targetZone
-                        : zoneName(targetZone)
-                      : "Choose a timezone or city from the list"}
-                </span>
-              </div>
-              <SegmentedChoice
-                id="date-order"
-                label="Date order"
-                highlighted={dateOrderHighlighted}
-                onBlur={() => setDateOrderHighlighted(false)}
-                value={prefs.dateOrder}
-                onChange={(dateOrder) => {
-                  setDateOrderHighlighted(false);
-                  setPrefs({ ...prefs, dateOrder });
-                  invalidate();
-                }}
-                options={[
-                  { id: "mdy", label: "Month/day", example: "04/09 = Apr 9" },
-                  {
-                    id: "dmy",
-                    label: "Day/month",
-                    example: "04/09 = 4 Sep",
-                  },
-                ]}
-              />
-
-              {(optionsOpen ||
-                prefs.source.trim() ||
-                referenceDate ||
-                !referenceValid) && (
-                <div className="message-defaults">
-                  <span>
-                    Without a timezone:{" "}
-                    {sourceZone || "Choose a valid timezone"}
-                    {!prefs.source.trim() && " (device)"}
-                    <br />
-                    Reference date:{" "}
-                    {!referenceValid
-                      ? "Complete or clear the date"
-                      : referenceDate || "Today"}
-                  </span>
-                  <ActionButton
-                    type="button"
-                    className="text-button"
-                    onPress={() => {
-                      if (optionsOpen)
-                        document.getElementById("source-zone")?.focus();
-                      else {
-                        correctionFocus.current = true;
-                        setOptionsOpen(true);
-                      }
-                    }}
-                  >
-                    Change message defaults
-                  </ActionButton>
-                </div>
-              )}
-              <Disclosure
-                open={optionsOpen}
-                onOpenChange={(open) => {
-                  setOptionsOpen(open);
-                  if (!open) setReferenceFocus(false);
-                }}
-              >
-                <label htmlFor="source-zone">Source timezone</label>
-                <ZoneChoice
-                  id="source-zone"
-                  label="Source timezone"
-                  value={prefs.source}
-                  onChange={(source) => {
-                    setPrefs({ ...prefs, source });
-                    invalidate(true);
-                  }}
-                  placeholder={`Device timezone · ${device}`}
-                  describedBy="source-zone-help"
-                  invalid={!sourceZone}
-                  triggerLabel="Show source timezones"
-                />
-                <span className="field-note" id="source-zone-help">
-                  For “3pm” without a timezone. A timezone in the message takes
-                  priority. Leave blank to use your device: {device}.
-                </span>
-                {(optionsOpen || dateControlsRequested) && (
-                  <DeferredDateChoice
-                    key={referenceReset}
-                    id="reference-date"
-                    label="Reference date"
-                    describedBy="reference-date-help"
-                    value={referenceDate}
-                    onChange={(date) => {
-                      setReferenceDate(date);
-                      invalidate();
-                    }}
-                    onValidityChange={referenceValidityChanged}
-                  />
-                )}
-                <span className="field-note" id="reference-date-help">
-                  For relative or incomplete dates. If an older message says
-                  “tomorrow”, choose its date here. Leave blank to use today.
-                  The date is anchored in the source timezone; use a full date
-                  in the message to avoid a day shift in a distant timezone.
-                </span>
-              </Disclosure>
             </section>
             <section
               className="result-panel"
+              ref={resultPanel}
               aria-labelledby="result-title"
               aria-busy={busy}
             >
               <div className="panel-heading result-heading">
                 <h2
                   id="result-title"
-                  ref={resultHeading}
-                  tabIndex={-1}
                   aria-label={
                     !initializing && targetZone
                       ? `Converted time in ${zoneName(targetZone)}`
@@ -1052,21 +947,22 @@ export default function App({
                             ? "Check time"
                             : summary}
                 </StatusIndicator>
+                {/* On one column the settings follow the results. */}
+                {(groups.length > 0 || (!!text.trim() && settingInvalid)) && (
+                  <ActionButton
+                    type="button"
+                    className="text-button settings-shortcut"
+                    onPress={() => {
+                      settingsHeading.current?.focus({ preventScroll: true });
+                      settingsHeading.current?.parentElement?.scrollIntoView({
+                        block: "start",
+                      });
+                    }}
+                  >
+                    Settings <ControlIcon name="down" />
+                  </ActionButton>
+                )}
               </div>
-              <SegmentedChoice
-                id="time-format"
-                label="Time format"
-                value={prefs.hourCycle}
-                onChange={(hourCycle) => {
-                  setPrefs({ ...prefs, hourCycle });
-                  invalidateDisplay();
-                }}
-                options={[
-                  { id: "auto", label: "Auto" },
-                  { id: "12", label: "12-hour" },
-                  { id: "24", label: "24-hour" },
-                ]}
-              />
               <div role="status" className="sr-only">
                 {busy
                   ? "Updating conversion"
@@ -1091,7 +987,6 @@ export default function App({
                 !visibleError &&
                 !conversion.warnings.length && (
                   <div className="result-placeholder" key={liveState}>
-                    <span className="large-clock" aria-hidden="true" />
                     <h3>
                       {initializing
                         ? "Preparing converter…"
@@ -1106,6 +1001,11 @@ export default function App({
                 )}
               {groups.map((group, groupIndex) => (
                 <article
+                  aria-label={
+                    groups.length > 1
+                      ? `Result ${groupIndex + 1} of ${groups.length}`
+                      : "Result"
+                  }
                   className={`result-group${group.entries.some((entry) => newGroups.has(entry.group)) ? " is-new-group" : ""}`}
                   key={group.id}
                   style={{
@@ -1140,6 +1040,8 @@ export default function App({
                 >
                   <ResultCard
                     group={group}
+                    only={groups.length === 1}
+                    openDetails={openDetails.current}
                     options={displayOptions}
                     copyState={copyState}
                     onCopy={copy}
@@ -1154,6 +1056,137 @@ export default function App({
                   />
                 </article>
               ))}
+            </section>
+            <section
+              className="settings-panel"
+              aria-labelledby="settings-title"
+              data-options-open={optionsOpen || undefined}
+            >
+              <h2
+                id="settings-title"
+                className="sr-only"
+                ref={settingsHeading}
+                tabIndex={-1}
+              >
+                Settings
+              </h2>
+              <div className="target-field">
+                <label htmlFor="target-zone">Convert to</label>
+                <div className="conversion-controls">
+                  <ZoneChoice
+                    id="target-zone"
+                    label="Convert to"
+                    value={prefs.target}
+                    onChange={(target) => {
+                      holdHeight();
+                      setPrefs({ ...prefs, target });
+                      invalidateDisplay();
+                    }}
+                    invalid={!targetZone}
+                    describedBy="target-zone-help"
+                    placeholder={
+                      initializing
+                        ? "Your timezone"
+                        : `${zoneName(device)} (your timezone)`
+                    }
+                    triggerLabel="Show target timezones"
+                  />
+                </div>
+                <span
+                  className={
+                    initializing || targetZone ? "sr-only" : "field-note"
+                  }
+                  id="target-zone-help"
+                >
+                  {initializing
+                    ? "Preparing your timezone…"
+                    : targetZone
+                      ? targetZone.includes("/")
+                        ? targetZone
+                        : zoneName(targetZone)
+                      : "Choose a timezone or city from the list"}
+                </span>
+              </div>
+              <SegmentedChoice
+                id="date-order"
+                label="Date order"
+                highlighted={dateOrderHighlighted}
+                onBlur={() => setDateOrderHighlighted(false)}
+                value={prefs.dateOrder}
+                onChange={(dateOrder) => {
+                  setDateOrderHighlighted(false);
+                  setPrefs({ ...prefs, dateOrder });
+                  invalidate();
+                }}
+                options={[
+                  { id: "mdy", label: "Month/day", example: "04/09 = Apr 9" },
+                  {
+                    id: "dmy",
+                    label: "Day/month",
+                    example: "04/09 = 4 Sep",
+                  },
+                ]}
+              />
+              <SegmentedChoice
+                id="time-format"
+                label="Time format"
+                value={prefs.hourCycle}
+                onChange={(hourCycle) => {
+                  setPrefs({ ...prefs, hourCycle });
+                  invalidateDisplay();
+                }}
+                options={[
+                  { id: "auto", label: "Auto" },
+                  { id: "12", label: "12-hour" },
+                  { id: "24", label: "24-hour" },
+                ]}
+              />
+              <Disclosure
+                open={optionsOpen}
+                label="No timezone or date?"
+                note={defaultsSummary}
+                onOpenChange={(open) => {
+                  setOptionsOpen(open);
+                  if (!open) setReferenceFocus(false);
+                }}
+              >
+                <label htmlFor="source-zone">Source timezone</label>
+                <ZoneChoice
+                  id="source-zone"
+                  label="Source timezone"
+                  value={prefs.source}
+                  onChange={(source) => {
+                    setPrefs({ ...prefs, source });
+                    invalidate(true);
+                  }}
+                  placeholder={`${zoneName(device)} (your timezone)`}
+                  describedBy="source-zone-help"
+                  invalid={!sourceZone}
+                  triggerLabel="Show source timezones"
+                />
+                <span className="field-note" id="source-zone-help">
+                  Used when a message gives none. Blank uses your device
+                  timezone.
+                </span>
+                {(optionsOpen || dateControlsRequested) && (
+                  <DeferredDateChoice
+                    key={referenceReset}
+                    id="reference-date"
+                    label="Reference date"
+                    describedBy="reference-date-help"
+                    value={referenceDate}
+                    onChange={(date) => {
+                      setReferenceDate(date);
+                      invalidate();
+                    }}
+                    onValidityChange={referenceValidityChanged}
+                  />
+                )}
+                <span className="field-note" id="reference-date-help">
+                  Sets what “today” and “tomorrow” mean, for an older message.
+                  Blank uses today.
+                </span>
+              </Disclosure>
             </section>
           </div>
           <div role="status" className="notice">
@@ -1224,55 +1257,17 @@ export default function App({
                   setInstallPrompt(undefined);
                 } else setInstallHelp(!installHelp);
               }}
+              ref={installTrigger}
+              aria-expanded={installPrompt ? undefined : installHelp}
             >
               Keep Time to Local handy
             </ActionButton>
           </footer>
-          <section className="preferences" aria-label="Preferences and support">
-            <Disclosure
-              open={supportOpen}
-              onOpenChange={setSupportOpen}
-              label="Support diagnostics"
-              id="support-options"
-            >
-              <label className="diagnostic-toggle">
-                <Checkbox
-                  checked={detailedLogs}
-                  onChange={(event) => {
-                    const enabled = event.target.checked;
-                    setDetailedLogsChecked(enabled);
-                    setDetailedLogs(enabled);
-                  }}
-                />
-                <span>Enable detailed logs</span>
-              </label>
-              <span className="field-note">
-                Console only. Message text excluded.
-              </span>
-            </Disclosure>
-            <ActionButton
-              type="button"
-              className="text-button reset-preferences"
-              onPress={() => {
-                setDetailedLogs(false);
-                setDetailedLogsChecked(false);
-                resetPreferences();
-                setPrefs({ ...DEFAULTS });
-                setReferenceDate("");
-                referenceValidity.current = true;
-                setReferenceValid(true);
-                setReferenceReset((version) => version + 1);
-                invalidate();
-                setNotice("Preferences reset.");
-              }}
-            >
-              Reset preferences
-            </ActionButton>
-          </section>
-          <ConverterGuide />
           {installHelp && (
             <div className="install-help">
-              <h2>Use it anytime</h2>
+              <h2 ref={installTitle} tabIndex={-1}>
+                Use it anytime
+              </h2>
               <p>
                 Open your browser’s menu and choose <strong>Install app</strong>
                 , <strong>Add to Home Screen</strong>, or{" "}
@@ -1292,12 +1287,69 @@ export default function App({
               <ActionButton
                 className="text-button"
                 type="button"
-                onPress={() => setInstallHelp(false)}
+                onPress={() => {
+                  installTrigger.current?.focus();
+                  setInstallHelp(false);
+                }}
               >
                 Got it
               </ActionButton>
             </div>
           )}
+          <details className="help">
+            <summary>Help and support</summary>
+            <ConverterGuide />
+            <section
+              className="preferences"
+              aria-label="Preferences and support"
+            >
+              <Disclosure
+                open={supportOpen}
+                onOpenChange={setSupportOpen}
+                label="Support diagnostics"
+                id="support-options"
+              >
+                <label className="diagnostic-toggle">
+                  <Checkbox
+                    checked={detailedLogs}
+                    onChange={(event) => {
+                      const enabled = event.target.checked;
+                      setDetailedLogsChecked(enabled);
+                      setDetailedLogs(enabled);
+                    }}
+                  />
+                  <span>Enable detailed logs</span>
+                </label>
+                <span className="field-note">
+                  Console only. Message text excluded.
+                </span>
+              </Disclosure>
+              <ActionButton
+                type="button"
+                className="text-button reset-preferences"
+                onPress={() => {
+                  setDetailedLogs(false);
+                  setDetailedLogsChecked(false);
+                  resetPreferences();
+                  setPrefs({ ...DEFAULTS });
+                  setReferenceDate("");
+                  referenceValidity.current = true;
+                  setReferenceValid(true);
+                  setReferenceReset((version) => version + 1);
+                  invalidate();
+                  setNotice(RESET_NOTICE);
+                }}
+              >
+                Reset preferences
+              </ActionButton>
+              {notice === RESET_NOTICE && (
+                // The announced notice sits above the footer, maybe offscreen.
+                <span className="reset-done" aria-hidden="true">
+                  <ControlIcon name="check" /> Done
+                </span>
+              )}
+            </section>
+          </details>
         </main>
       </PopoverVisibilityContext.Provider>
     </>

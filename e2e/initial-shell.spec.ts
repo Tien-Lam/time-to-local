@@ -39,7 +39,7 @@ test("the first interface paints before JavaScript and survives hydration", asyn
     const main = page.locator("main");
     await expect(main).toHaveAttribute("data-app-ready", "false");
     await expect(page.locator(".converter-intro")).toBeVisible();
-    await expect(page.locator(".converter-guide")).toBeVisible();
+    await expect(page.locator("details.help > summary")).toBeVisible();
     await expect(page.locator(".workspace")).toHaveAttribute("inert", "");
     await expect(page.locator(".appearance")).toHaveAttribute("inert", "");
     await expect(page.locator("#target-zone")).toHaveAttribute(
@@ -123,7 +123,7 @@ test("hydration restores preferences and an initial About route", async ({
   await expect(page.getByLabel("Convert to", { exact: true })).toHaveValue(
     "UTC",
   );
-  await page.getByRole("button", { name: /Message interpretation/ }).click();
+  await page.getByRole("button", { name: /More options/ }).click();
   await expect(page.getByLabel("Source timezone", { exact: true })).toHaveValue(
     "Tokyo",
   );
@@ -166,10 +166,6 @@ test("the static shell permits its fixed hidden styles and rejects other attribu
           nodes.map((node) => node.getAttribute("style")),
         ),
     ).toEqual([await hidden.getAttribute("style")]);
-    await expect(page.locator(".result-shortcut")).toHaveCSS(
-      "visibility",
-      "hidden",
-    );
   } finally {
     release();
   }

@@ -69,9 +69,11 @@ test("input and results avoid a vertical hinge and survive folding", async ({
     (await page.locator(".input-panel").boundingBox())!.x +
       (await page.locator(".input-panel").boundingBox())!.width,
   ).toBeLessThanOrEqual(370);
-  expect((await page.locator("#time-format").boundingBox())!.y).toBeLessThan(
-    (await page.locator(".hero-time").boundingBox())!.y,
-  );
+  // The settings stay with the message, clear of the hinge.
+  const settings = (await page.locator(".settings-panel").boundingBox())!;
+  const message = (await page.locator(".input-panel").boundingBox())!;
+  expect(settings.x + settings.width).toBeLessThanOrEqual(370);
+  expect(settings.y).toBeGreaterThanOrEqual(message.y + message.height);
   await cdp.send("Emulation.clearDisplayFeaturesOverride");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByLabel("Message with a date or time")).toHaveValue(

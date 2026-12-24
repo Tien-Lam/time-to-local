@@ -1,7 +1,9 @@
-import { SITE_DESCRIPTION } from "../site.ts";
-
 export function ConverterIntro() {
-  return <p className="converter-intro">{SITE_DESCRIPTION}</p>;
+  return (
+    <p className="converter-intro">
+      Paste a message to see its times in your timezone.
+    </p>
+  );
 }
 
 export function ConverterGuide() {
@@ -21,7 +23,7 @@ export function ConverterGuide() {
         April 9. You can also convert time ranges and Unix timestamps.
       </p>
       <p>
-        If the message has no timezone, open Message interpretation and set
+        If the message has no timezone, open “No timezone or date?” and set
         Source timezone. Regional timezones account for daylight saving time;
         fixed UTC offsets stay fixed. Choose an interpretation for ambiguous
         abbreviations, and set Date order if your numeric dates put the day
@@ -30,9 +32,9 @@ export function ConverterGuide() {
         changing what the message means.
       </p>
       <p>
-        Conversions run on your device and your message is not sent to a server.
-        Once offline readiness is confirmed, you can reopen the app and convert
-        new messages without an internet connection.
+        Time to Local is free. Conversions run on your device and your message
+        is not sent to a server. Once offline readiness is confirmed, you can
+        reopen the app and convert new messages without an internet connection.
       </p>
     </section>
   );

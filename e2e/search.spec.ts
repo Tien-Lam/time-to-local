@@ -18,6 +18,8 @@ test("initial HTML is readable without JavaScript", async ({
       "Enable JavaScript to use the converter.",
     );
     await expect(page.locator(".converter-intro")).toBeVisible();
+    // The guide unfolds natively, without the converter's script.
+    await page.locator("details.help > summary").click();
     await expect(page.locator(".converter-guide")).toBeVisible();
     await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute(
       "href",

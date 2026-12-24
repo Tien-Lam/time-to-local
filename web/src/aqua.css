@@ -69,7 +69,7 @@
   --ink: #182c40;
   --muted: #475b6e;
   --border: #a1b4c4;
-  --control-border: #8097ab;
+  --control-border: #72899d;
   --soft: #d9e7f3;
   --accent: #07539f;
   --focus: #075cb6;
@@ -118,6 +118,29 @@
   letter-spacing: -0.015em;
   text-shadow: 0 1px 1px var(--aqua-inset);
 }
+/* Settings share the window material here; plain text on wallpaper would not
+   keep its contrast. */
+:root[data-design="aqua"] .settings-panel {
+  padding-block: 16px;
+}
+:root[data-design="aqua"]
+  :is(footer, .help, .converter-intro, .converter-guide, .notice),
+:root[data-design="aqua"]
+  :is(footer, .preferences)
+  .text-button:not(.copy-button, .action-outline) {
+  color: var(--ink);
+}
+:root[data-design="aqua"] .appearance {
+  margin-inline-end: 0;
+}
+:root[data-design="aqua"] .appearance button {
+  justify-content: center;
+}
+:root[data-design="aqua"] #message {
+  width: 100%;
+  margin-inline: 0;
+  padding: 10px 12px;
+}
 /* A small glass droplet with clock hands, without additional DOM or hit targets. */
 :root[data-design="aqua"] .brand-clock {
   width: 28px;
@@ -132,20 +155,14 @@
     0 1px 2px var(--aqua-inset);
 }
 :root[data-design="aqua"] .input-panel,
-:root[data-design="aqua"] .result-panel {
-  position: relative;
+:root[data-design="aqua"] .result-panel,
+:root[data-design="aqua"] .settings-panel {
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--aqua-pinstripe), var(--aqua-panel);
   box-shadow:
     inset 0 1px 0 var(--aqua-edge),
     0 10px 28px var(--shadow);
-}
-/* Window title chrome is an inset decoration; panel/anchor geometry is unchanged. */
-:root[data-design="aqua"] .panel-heading {
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--border);
-  box-shadow: 0 1px 0 var(--aqua-edge);
 }
 :root[data-design="aqua"] h2,
 :root[data-design="aqua"] .result-heading h2 {
@@ -219,12 +236,7 @@
   opacity: 0.5;
 }
 :root[data-design="aqua"]
-  :is(
-    .appearance button,
-    .action-outline,
-    .example-button,
-    .calendar-clear-choice
-  ) {
+  :is(.appearance button, .action-outline, .calendar-clear-choice) {
   color: var(--aqua-chrome-ink);
   border: 1px solid var(--control-border);
   background: var(--aqua-pearl);
@@ -235,7 +247,6 @@
 }
 :root[data-design="aqua"] .appearance button,
 :root[data-design="aqua"] .action-outline,
-:root[data-design="aqua"] .example-button,
 :root[data-design="aqua"] .calendar-clear-choice {
   border-radius: var(--aqua-capsule-radius);
 }
@@ -268,23 +279,21 @@
   border-radius: calc(var(--aqua-popup-radius) - 1px);
   background: transparent;
 }
-/* One pearl capsule holds the choices; blue gel fills the chosen one. */
 :root[data-design="aqua"] .segments {
   border-radius: var(--aqua-popup-radius);
-  background: var(--aqua-pearl);
-  box-shadow:
-    inset 0 1px 1px var(--aqua-glint),
-    0 1px 2px var(--aqua-inset);
+  box-shadow: inset 0 1px 2px var(--aqua-inset);
 }
 :root[data-design="aqua"] .segment-face {
   border-radius: calc(var(--aqua-popup-radius) - 1px);
 }
-:root[data-design="aqua"] .segment input:checked + .segment-face {
-  background: var(--aqua-selection);
-  color: var(--aqua-selection-ink);
+:root[data-design="aqua"] .copy-button.quiet-copy {
+  color: var(--aqua-chrome-ink);
+  border-color: var(--control-border);
+  background: var(--aqua-pearl);
   box-shadow:
-    inset 0 1px 0 #ffffff70,
-    0 0 0 1px var(--aqua-gel-border);
+    inset 0 1px 1px var(--aqua-glint),
+    0 1px 2px var(--aqua-inset);
+  text-shadow: none;
 }
 :root[data-design="aqua"] .copy-button {
   border: 1px solid var(--aqua-gel-border);
@@ -306,7 +315,6 @@
     .copy-button,
     .appearance button,
     .action-outline,
-    .example-button,
     .calendar-clear-choice,
     .calendar-navigation
   ) {
@@ -318,7 +326,6 @@
     .copy-button,
     .appearance button,
     .action-outline,
-    .example-button,
     .calendar-clear-choice,
     .calendar-navigation
   )::before {
@@ -396,17 +403,6 @@
     inset 0 1px 0 var(--aqua-glint),
     0 1px 1px var(--aqua-inset);
 }
-:root[data-design="aqua"] .large-clock {
-  width: 48px;
-  height: 48px;
-  color: var(--accent);
-  border: 1px solid var(--control-border);
-  background: var(--aqua-pearl);
-  box-shadow:
-    inset 0 2px 3px var(--aqua-glint),
-    inset 0 -2px 3px var(--aqua-inset),
-    0 2px 3px var(--aqua-inset);
-}
 :root[data-design="aqua"] .hero-time {
   color: var(--accent);
   text-shadow: 0 1px 1px var(--aqua-inset);
@@ -454,7 +450,6 @@
 :root[data-design="aqua"] .day-shift {
   border: 1px solid var(--border);
   border-radius: 999px;
-  background: var(--aqua-pearl);
 }
 :root[data-design="aqua"]
   :is(.import-choice, .update-banner, .install-help, .about-page) {
@@ -475,7 +470,6 @@
       .choice-toggle,
       .appearance button,
       .action-outline,
-      .example-button,
       .calendar-navigation,
       .calendar-clear-choice
     ):hover {
@@ -484,7 +478,7 @@
       inset 0 1px 1px var(--aqua-glint),
       0 0 0 1px var(--control-border);
   }
-  :root[data-design="aqua"] .copy-button:hover {
+  :root[data-design="aqua"] .copy-button:not(.quiet-copy):hover {
     box-shadow:
       inset 0 1px 2px #fff,
       inset 0 -1px 1px #ffffffb0,
@@ -536,7 +530,6 @@
     .copy-button,
     .appearance button,
     .action-outline,
-    .example-button,
     .calendar-clear-choice,
     .calendar-navigation
   ):is(
@@ -595,7 +588,6 @@
       .copy-button,
       .appearance button,
       .action-outline,
-      .example-button,
       .calendar-clear-choice,
       .calendar-navigation,
       .choice-toggle
@@ -640,11 +632,6 @@
   }
   :root[data-design="aqua"] .segments {
     background: Canvas;
-    box-shadow: none;
-  }
-  :root[data-design="aqua"] .segment input:checked + .segment-face {
-    background: Highlight;
-    color: HighlightText;
     box-shadow: none;
   }
   :root[data-design="aqua"] :is(.hero-time, .brand, h2) {

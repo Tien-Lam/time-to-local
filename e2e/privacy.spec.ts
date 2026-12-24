@@ -1,5 +1,5 @@
 import { test, expect, publishRelease } from "./fixtures";
-import { enterZone } from "./choices";
+import { enterZone, openHelp } from "./choices";
 const releaseTest = test.extend({ isolatedOrigin: true });
 
 for (const legacyDesign of ["lens", "command"])
@@ -53,6 +53,7 @@ for (const legacyDesign of ["lens", "command"])
         theme: "dark",
       });
     await page.getByRole("button", { name: /More options/ }).click();
+    await openHelp(page);
     await page.getByRole("button", { name: "Reset preferences" }).click();
     await expect(page.getByLabel("Convert to")).toHaveValue("");
     await expect

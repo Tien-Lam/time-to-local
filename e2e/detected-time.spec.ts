@@ -147,7 +147,7 @@ test("a new message discards edits, and a new source timezone keeps them", async
   await open(page, "April 9, 2026 3pm", "24");
   await wheel(page, "Hour").press("ArrowDown");
   await expect(page.locator(".hero-time")).toHaveText("06:00");
-  await page.getByRole("button", { name: /^Message interpretation/ }).click();
+  await page.getByRole("button", { name: /More options/ }).click();
   await page.getByRole("combobox", { name: "Source timezone" }).fill("UTC");
   await page.keyboard.press("Tab");
   await expect(page.locator(".hero-time")).toHaveText("16:00");
@@ -215,7 +215,7 @@ test("a range's end says that it follows its start's timezone", async ({
   await fitEditor(page);
   await open(page, "April 9, 2026 9am-11am UTC", "24");
   await zoneField(page).fill("Tokyo");
-  await expect(page.locator(".source-label")).toHaveText(["Tokyo", "Tokyo"]);
+  await expect(page.locator(".source-label")).toHaveText(["Tokyo"]);
   await zoneField(page).press("Escape");
   await page
     .getByRole("button", { name: /^Edit date/ })
@@ -532,6 +532,93 @@ test("undo returns to a year outside the usual list after reopening", async ({
   await page.getByRole("button", { name: "Undo edit" }).click();
   await expect(page.locator(".result-date")).toContainText("1950");
   await expect.poll(() => centred(page, "Year")).toBe("1950");
+});
+
+for (const [width, height] of [
+  [390, 844],
+  // The whole page fits on this screen, so it cannot scroll by itself.
+  [1440, 1200],
+])
+  test(`the wheels hold their place when an edit adds or settles alternatives: ${width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, "Nov 1, 2026 12:30am in New York");
+    const hour = wheel(page, "Hour");
+    await hour.focus();
+    await expect.poll(() => centred(page, "Hour")).toBe("12");
+    const before = (await hour.boundingBox())!.y;
+    // Clocks move back at 2am, so 1:30 happens twice and shows both readings.
+    for (const [key, count] of [
+      ["1", 2],
+      ["3", 1],
+    ] as const) {
+      await hour.press(key);
+      await expect(page.locator(".hero-time")).toHaveCount(count);
+      expect(Math.abs((await hour.boundingBox())!.y - before)).toBeLessThan(2);
+    }
+  });
+
+test("a timezone that settles alternatives does not move its own field", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, "July 15, 2026 3pm CST");
+  await expect(page.locator(".hero-time")).toHaveCount(2);
+  const zone = page.locator(".detected-editor input[role=combobox]");
+  await zone.click();
+  const before = (await zone.boundingBox())!.y;
+  await zone.pressSequentially("Tokyo");
+  await expect(page.locator(".hero-time")).toHaveCount(1);
+  expect(Math.abs((await zone.boundingBox())!.y - before)).toBeLessThan(2);
+  // The gap that held it closes with the editor. The first Escape belongs to the
+  // suggestions, unless Firefox closed them when the shorter page scrolled.
+  await zone.press("Escape");
+  if (await zone.count()) await zone.press("Escape");
+  await expect(page.locator(".detected-editor")).toHaveCount(0);
+  const top = await page
+    .locator(".detected-time")
+    .evaluate((node) => getComputedStyle(node).paddingBlock);
+  expect(top).toBe("0px");
+});
+
+test("opening another time keeps it under the finger as the first closes", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await open(page, "April 9 2026 3pm IST and May 1 2026 3pm UTC");
+  const zone = page.locator(".detected-editor input[role=combobox]");
+  await zone.pressSequentially("Tokyo");
+  await expect(page.locator(".hero-time")).toHaveCount(2);
+  await zone.press("Escape");
+  const second = page.locator(".detected-trigger").nth(1);
+  await second.scrollIntoViewIfNeeded();
+  const before = (await second.boundingBox())!.y;
+  await second.click();
+  await expect(second).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(".detected-editor")).toHaveCount(1);
+  expect(Math.abs((await second.boundingBox())!.y - before)).toBeLessThan(2);
+});
+
+test("a converted time that happens twice shows its offset", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "chronoshift.preferences.v1",
+      JSON.stringify({ target: "America/New_York" }),
+    ),
+  );
+  await page.goto("/");
+  const input = page.getByLabel("Message with a date or time");
+  await input.fill("Nov 1, 2026 5:30am-6:30am UTC");
+  await expect(page.locator(".target-offset")).toHaveText([
+    /UTC-04:00/,
+    /UTC-05:00/,
+  ]);
+  await input.fill("Nov 2, 2026 5:30am-6:30am UTC");
+  await expect(page.locator(".result-date").first()).toContainText("2 Nov");
+  await expect(page.locator(".target-offset")).toHaveCount(0);
 });
 
 test.describe("other calendars", () => {

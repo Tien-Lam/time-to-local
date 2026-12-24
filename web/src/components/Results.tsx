@@ -1,16 +1,17 @@
-import { Fragment, useRef } from "react";
+import { Fragment, useRef, type ReactNode } from "react";
 import { ActionButton } from "./ui/ActionButton";
 import { ControlIcon } from "./ui/ControlIcon";
 import { DetectedTime, describeReading } from "./DetectedTime";
 import { formatResult, rangeLabel } from "../engine/time";
 import {
-  assumptionSummary,
+  assumesZone,
+  detailsSummary,
   endsBeforeStart,
-  humanDate,
   rangePair,
   referenceSummary,
   sourceDescription,
   sourceDetails,
+  targetRepeats,
 } from "../engine/presentation";
 import type { ResultGroup } from "../engine/presentation";
 import type { Edit, Edits } from "../engine/edits";
@@ -39,8 +40,126 @@ function CopyFeedback({
   );
 }
 
+/** Where the message's time applies: its zone, places and UTC offset. */
+function Source({
+  result,
+  shared,
+}: {
+  result: TimeResult;
+  /** Said once, below both ends of a range. */
+  shared?: boolean;
+}) {
+  // Beside an endpoint already labelled From or To, a second From misleads.
+  const label = !shared && rangeLabel(result) ? "sr-only" : undefined;
+  return (
+    <div className="result-context">
+      <p>
+        <span className={label}>From </span>
+        <span className="source-label">{result.sourceLabel}</span>
+        {sourceDetails(result).map((detail) => (
+          <Fragment key={detail}>
+            {" · "}
+            <span
+              className={detail.startsWith("UTC") ? "source-offset" : undefined}
+            >
+              {detail}
+            </span>
+          </Fragment>
+        ))}
+        {assumesZone(result) && (
+          <>
+            {" · "}
+            <span className="source-assumed">assumed, no timezone given</span>
+          </>
+        )}
+      </p>
+    </div>
+  );
+}
+
+/** Everything that explains a result, once per result and folded away. */
+function Details({
+  group,
+  openDetails,
+  options,
+  onInterpret,
+  children,
+}: {
+  group: ResultGroup;
+  openDetails: Set<string>;
+  options: ConversionOptions;
+  onInterpret: (field: "date-order" | "reference-date") => void;
+  children?: ReactNode;
+}) {
+  const locale = options.locale || "en-AU";
+  const { entries } = group;
+  const unique = (values: (string | undefined)[]) => [
+    ...new Set(values.filter((value) => value !== undefined)),
+  ];
+  const references = unique(
+    entries.map((entry) => referenceSummary(entry, locale)),
+  );
+  // The reference line already gives this date and its timezone.
+  const assumptions = unique(
+    entries.flatMap((entry) => entry.assumptions),
+  ).filter(
+    (value) => !/^(?:Reference date used|Date context timezone): /.test(value),
+  );
+  const zones = unique(
+    entries.map((entry) =>
+      entry.instant ? formatResult(entry, options).zone : undefined,
+    ),
+  );
+  const occurrences = Math.max(...entries.map((entry) => entry.occurrences));
+  return (
+    <details
+      className="provenance"
+      open={openDetails.has(group.id)}
+      onToggle={(event) => {
+        if (event.currentTarget.open) openDetails.add(group.id);
+        else openDetails.delete(group.id);
+      }}
+    >
+      <summary>{detailsSummary(entries, locale)}</summary>
+      <div className="result-source">
+        {unique(entries.map((entry) => entry.original)).map((original) => (
+          <p key={original}>Original: “{original}”</p>
+        ))}
+      </div>
+      {zones.length > 0 && (
+        <p className="result-zone">Shown in {zones.join(" and ")}</p>
+      )}
+      {references.length > 0 && (
+        <div className="reference-summary">
+          {references.map((reference) => (
+            <p key={reference}>{reference}</p>
+          ))}
+          <ActionButton
+            type="button"
+            className="text-button"
+            onPress={() => onInterpret("reference-date")}
+          >
+            Change reference date
+          </ActionButton>
+        </div>
+      )}
+      {assumptions.map((value) => (
+        <p className="assumption" key={value}>
+          {value}
+        </p>
+      ))}
+      {occurrences > 1 && (
+        <p className="assumption">Mentioned {occurrences} times</p>
+      )}
+      {children}
+    </details>
+  );
+}
+
 export function ResultCard({
   group,
+  only,
+  openDetails,
   options,
   copyState,
   onCopy,
@@ -52,6 +171,10 @@ export function ResultCard({
   onEdit,
 }: {
   group: ResultGroup;
+  /** The panel shows no other result, so this one can be larger. */
+  only: boolean;
+  /** Ids of the results whose details are unfolded. */
+  openDetails: Set<string>;
   options: ConversionOptions;
   copyState: CopyState;
   onCopy: (result: TimeResult) => void;
@@ -68,13 +191,48 @@ export function ResultCard({
   const pressedAmbiguous = useRef(false);
   const reversed = endsBeforeStart(group);
   const rangeId = `copy-${group.id}`;
-  const originals = [...new Set(group.entries.map((entry) => entry.original))];
-  const alternatives = Math.max(
-    ...group.entries.map(
-      (entry) =>
-        group.entries.filter((item) => item.group === entry.group).length,
-    ),
+  const mentions = [...new Set(group.entries.map((entry) => entry.group))].map(
+    (id) => group.entries.filter((entry) => entry.group === id),
   );
+  const alternatives = Math.max(...mentions.map((mention) => mention.length));
+  // Both ends of a range usually share one source, which needs saying once.
+  const sharedSource =
+    pair && sourceDescription(pair[0]) === sourceDescription(pair[1]);
+  const copyButton = (result: TimeResult) => {
+    const d = formatResult(result, options);
+    const range = rangeLabel(result);
+    return (
+      <ActionButton
+        type="button"
+        // One filled button marks the one thing to do.
+        variant="primary"
+        className={
+          only && !group.range && !group.ambiguous ? undefined : "quiet-copy"
+        }
+        data-copy-state={copyState?.id === result.id ? copyState.state : "idle"}
+        aria-label={`Copy ${range ? range + ": " : ""}${d.time ? d.time + " · " : ""}${d.date} · ${d.zone} · ${sourceDescription(result)}`}
+        onPressStart={() => {
+          pressedAmbiguous.current = group.ambiguous;
+        }}
+        onPress={() => {
+          if (group.ambiguous && !pressedAmbiguous.current) return;
+          onCopy(result);
+        }}
+      >
+        <CopyFeedback
+          id={result.id}
+          state={copyState}
+          label={
+            pair
+              ? `Copy ${range.toLowerCase()}`
+              : group.ambiguous
+                ? "Copy this"
+                : "Copy"
+          }
+        />
+      </ActionButton>
+    );
+  };
   return (
     <>
       {group.ambiguous && (
@@ -83,7 +241,7 @@ export function ResultCard({
             {alternatives} possible interpretations
           </strong>
           <p>
-            Choose an interpretation. Confirm{" "}
+            Confirm{" "}
             {group.entries.some((entry) =>
               /(?:Read as|Starting) [ap]m/.test(entry.interpretation ?? ""),
             )
@@ -125,77 +283,115 @@ export function ResultCard({
           This range ends before it starts. Check both dates and times.
         </p>
       )}
-      <div className={pair ? "range-endpoints" : undefined}>
-        {group.entries.map((result) => {
-          const mention = group.entries.filter(
-            (entry) => entry.group === result.group,
-          );
-          const position = mention.indexOf(result);
-          // Editing can add or settle alternatives. Positional keys keep the
-          // open wheels mounted while that happens.
-          const key = `${result.group}-${position}`;
-          const source = (
-            <div className="result-context">
-              <p>
-                From <span className="source-label">{result.sourceLabel}</span>
-                {sourceDetails(result).map((detail) => (
-                  <Fragment key={detail}>
-                    {" · "}
-                    <span
-                      className={
-                        detail.startsWith("UTC") ? "source-offset" : undefined
-                      }
-                    >
-                      {detail}
-                    </span>
-                  </Fragment>
-                ))}
-              </p>
-            </div>
-          );
-          const context =
-            position === 0 ? (
+      <div
+        // The two ends keep their columns when an edit makes one ambiguous.
+        className={mentions.length === 2 ? "range-endpoints" : undefined}
+        data-single={(only && !group.range && !group.ambiguous) || undefined}
+      >
+        {mentions.map((mention) => {
+          const [first] = mention;
+          const settled = mention.length === 1;
+          const numeric = mention.find((entry) => entry.numericDate);
+          return (
+            <div className="mention" key={first.group}>
+              {mention.map((result, position) => {
+                const missing = !result.instant && !result.dateOnly;
+                const d = missing ? undefined : formatResult(result, options);
+                const range = rangeLabel(result);
+                return (
+                  <div className="result" key={position}>
+                    {d ? (
+                      <div
+                        className="result-top"
+                        data-precision={/\d:\d{2}:\d{2}/.test(d.time)}
+                      >
+                        <div className="result-output">
+                          {range && <p className="range-label">{range}</p>}
+                          {d.time && (
+                            <div className="hero-time">
+                              {d.time
+                                .split(/(\s+[ap]m)$/i)
+                                .filter(Boolean)
+                                .map((part, index) => (
+                                  <span
+                                    className={
+                                      index === 0
+                                        ? "time-number"
+                                        : "clock-suffix"
+                                    }
+                                    key={index}
+                                  >
+                                    {part}
+                                  </span>
+                                ))}
+                            </div>
+                          )}
+                          <div className="result-when">
+                            <p
+                              className={`result-date${result.dateOnly ? " hero-date" : ""}`}
+                            >
+                              {d.date}
+                            </p>
+                            {d.dateShift !== 0 && (
+                              <span className="day-shift">
+                                {d.dateShift > 0 ? "+" : ""}
+                                {d.dateShift} day
+                                {Math.abs(d.dateShift) !== 1 ? "s" : ""}
+                              </span>
+                            )}
+                            {/* The offset is the only thing that tells these
+                                clock times apart. */}
+                            {(targetRepeats(result, options.targetZone) ||
+                              (pair &&
+                                formatResult(pair[0], options).zone !==
+                                  formatResult(pair[1], options).zone)) && (
+                              <span className="target-offset">{d.zone}</span>
+                            )}
+                          </div>
+                        </div>
+                        {!pair && copyButton(result)}
+                      </div>
+                    ) : (
+                      <p className="message warning" role="status">
+                        {describeReading(sourceCivil(result), options).time}{" "}
+                        doesn’t exist in {result.sourceLabel} on this date
+                        because the clocks move forward. Choose another time.
+                      </p>
+                    )}
+                    {/* One reading keeps its source beside it, below. */}
+                    {!settled && <Source result={result} />}
+                    {result.dateOnly && (
+                      <p className="assumption">
+                        A date without a time cannot be shifted between
+                        timezones.
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+              {/* Editing can add or settle alternatives above. A fixed key and
+                  place keep the open wheels mounted while that happens. */}
               <DetectedTime
+                key="detected"
                 entries={mention}
                 options={options}
-                open={editing === result.group}
-                zone={edits[result.group]?.zone}
-                resettable={!!result.edited && !!edits[result.group]}
+                open={editing === first.group}
+                zone={edits[first.group]?.zone}
+                resettable={!!first.edited && !!edits[first.group]}
                 onOpenChange={(open) =>
-                  onEditingChange(open ? result.group : undefined)
+                  onEditingChange(open ? first.group : undefined)
                 }
-                onEdit={(edit) => onEdit(result.group, edit)}
+                onEdit={(edit) => onEdit(first.group, edit)}
               >
-                {source}
+                {settled && !sharedSource && <Source result={first} />}
               </DetectedTime>
-            ) : (
-              source
-            );
-          if (!result.instant && !result.dateOnly)
-            return (
-              <div className="result" key={key}>
-                {context}
-                <p className="message warning" role="status">
-                  {describeReading(sourceCivil(result), options).time} doesn’t
-                  exist in {result.sourceLabel} on this date because the clocks
-                  move forward. Choose another time.
-                </p>
-              </div>
-            );
-          const d = formatResult(result, options);
-          const range = rangeLabel(result);
-          const reference = referenceSummary(result, options.locale || "en-AU");
-          return (
-            <div className="result" key={key}>
-              {context}
-              {result.numericDate && (
+              {numeric?.numericDate && (
                 <div className="numeric-interpretation">
                   <p>
                     Read as{" "}
-                    {humanDate(result.numericDate.date, options.locale, true)} ·{" "}
-                    {result.numericDate.order === "mdy"
-                      ? "Month/day"
-                      : "Day/month"}
+                    {numeric.numericDate.order === "mdy"
+                      ? "month/day"
+                      : "day/month"}
                   </p>
                   <ActionButton
                     type="button"
@@ -206,117 +402,25 @@ export function ResultCard({
                   </ActionButton>
                 </div>
               )}
-              <div
-                className="result-top"
-                data-precision={/\d:\d{2}:\d{2}/.test(d.time)}
-              >
-                <div className="result-output">
-                  {range && <p className="range-label">{range}</p>}
-                  {d.time && (
-                    <div className="hero-time">
-                      {d.time
-                        .split(/(\s+[ap]m)$/i)
-                        .filter(Boolean)
-                        .map((part, index) => (
-                          <span
-                            className={
-                              index === 0 ? "time-number" : "clock-suffix"
-                            }
-                            key={index}
-                          >
-                            {part}
-                          </span>
-                        ))}
-                    </div>
-                  )}
-                  <p
-                    className={`result-date${result.dateOnly ? " hero-date" : ""}`}
-                  >
-                    {d.date}
-                  </p>
-                  <p className="result-zone">
-                    {d.zone}
-                    {d.dateShift !== 0 && (
-                      <span className="day-shift">
-                        {d.dateShift > 0 ? "+" : ""}
-                        {d.dateShift} day
-                        {Math.abs(d.dateShift) !== 1 ? "s" : ""}
-                      </span>
-                    )}
-                  </p>
-                </div>
-                <ActionButton
-                  type="button"
-                  variant={pair ? "outline" : "primary"}
-                  className={pair ? "copy-button endpoint-copy" : undefined}
-                  data-copy-state={
-                    copyState?.id === result.id ? copyState.state : "idle"
-                  }
-                  aria-label={`Copy ${range ? range + ": " : ""}${d.time ? d.time + " · " : ""}${d.date} · ${d.zone} · ${sourceDescription(result)}`}
-                  onPressStart={() => {
-                    pressedAmbiguous.current = group.ambiguous;
-                  }}
-                  onPress={() => {
-                    if (group.ambiguous && !pressedAmbiguous.current) return;
-                    onCopy(result);
-                  }}
-                >
-                  <CopyFeedback
-                    id={result.id}
-                    state={copyState}
-                    label={
-                      pair
-                        ? `Copy ${range.toLowerCase()}`
-                        : group.ambiguous
-                          ? "Copy this"
-                          : "Copy"
-                    }
-                  />
-                </ActionButton>
-              </div>
-              {result.dateOnly && (
-                <p className="assumption">
-                  A date without a time cannot be shifted between timezones.
-                </p>
-              )}
-              {reference && (
-                <div className="reference-summary">
-                  <p>{reference}</p>
-                  <ActionButton
-                    type="button"
-                    className="text-button"
-                    onPress={() => onInterpret("reference-date")}
-                  >
-                    Change reference date
-                  </ActionButton>
-                </div>
-              )}
-              {result.assumptions.length > 0 && (
-                <details className="provenance">
-                  <summary>
-                    {assumptionSummary(result, options.locale || "en-AU")}
-                  </summary>
-                  {result.assumptions.map((value) => (
-                    <p className="assumption" key={value}>
-                      {value}
-                    </p>
-                  ))}
-                </details>
-              )}
-              {result.occurrences > 1 && (
-                <p className="assumption">
-                  Mentioned {result.occurrences} times
-                </p>
-              )}
             </div>
           );
         })}
       </div>
-      <div className="result-source">
-        {originals.map((original) => (
-          <p key={original}>Original: “{original}”</p>
-        ))}
-      </div>
+      {sharedSource && <Source result={pair[0]} shared />}
+      <Details
+        group={group}
+        openDetails={openDetails}
+        options={options}
+        onInterpret={onInterpret}
+      >
+        {pair && (
+          <div className="endpoint-copies">
+            {pair.map((entry) => (
+              <Fragment key={entry.endpoint}>{copyButton(entry)}</Fragment>
+            ))}
+          </div>
+        )}
+      </Details>
     </>
   );
 }

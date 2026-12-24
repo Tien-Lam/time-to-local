@@ -148,7 +148,11 @@ function Gallery() {
           For “3pm” without a timezone. A timezone in the message takes
           priority.
         </p>
-        <Disclosure open={open} onOpenChange={setOpen}>
+        <Disclosure
+          label="No timezone or date?"
+          open={open}
+          onOpenChange={setOpen}
+        >
           <SegmentedChoice
             id="gallery-format"
             label="Time format"

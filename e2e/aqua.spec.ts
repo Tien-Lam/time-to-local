@@ -6,6 +6,7 @@ import {
   choiceTrigger,
   enterZone,
   enterReferenceDate,
+  openHelp,
 } from "./choices";
 
 // Bound each action separately from the longer screenshot/accessibility journeys.
@@ -88,6 +89,7 @@ for (const theme of ["light", "dark"] as const) {
   }) => {
     await page.goto("/");
     await choose(page, "Appearance", `aqua-${theme}`);
+    await openHelp(page);
     await page
       .getByRole("button", { name: "Support diagnostics", exact: true })
       .click();
@@ -255,6 +257,7 @@ for (const theme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: "dark" });
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await expect(page.locator(".result-group")).toHaveText(result);
+    await openHelp(page);
     await page
       .getByRole("button", { name: "Reset preferences", exact: true })
       .click();

@@ -1,32 +1,41 @@
 .detected-time {
   container-type: inline-size;
-  margin-bottom: 12px;
+  margin-top: 4px;
+  /* Holds the open editor in place when an edit settles alternatives above. */
+  padding-block: var(--held-above, 0) var(--held-below, 0);
 }
 .detected-reading .result-context {
   margin: 0;
+  padding-inline-start: 12px;
 }
 .detected-reading {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px 10px;
+  /* The button's inset hangs outside, so its text starts on the time's edge
+     whether it sits beside the source or wraps below it. */
+  margin-inline-start: -12px;
 }
 .detected-label {
   color: var(--muted);
   font-size: var(--text-small);
 }
-.action-outline.detected-trigger {
+.text-button.detected-trigger {
   min-width: 0;
   background: transparent;
-  border-color: var(--border);
   text-align: start;
   font-variant-numeric: tabular-nums;
+}
+.detected-trigger > span {
+  text-decoration: underline;
+  text-decoration-color: var(--control-border);
+  text-underline-offset: 4px;
 }
 .detected-trigger svg {
   color: var(--accent);
 }
 @media (hover: hover) {
-  .action-outline.detected-trigger[data-hovered] {
+  .text-button.detected-trigger[data-hovered] {
     background: var(--soft);
   }
 }
