@@ -759,6 +759,10 @@ export default function App({
   const settingInvalid = !targetZone || !sourceZone || !referenceValid;
   const awaitingSetting =
     !!text.trim() && !groups.length && (busy || settingInvalid);
+  useLayoutEffect(() => {
+    // Settled without a result, so the next change has nothing to hold.
+    if (!awaitingSetting && !groups.length) heldHeight.current = 0;
+  });
   const defaultsSummary = initializing
     ? ""
     : !sourceZone

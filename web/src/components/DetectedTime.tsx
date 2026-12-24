@@ -305,6 +305,17 @@ function DetectedZone({
   );
 }
 
+/** The page scrolls, except across a fold, where its root element does. */
+function scrollerOf(element: HTMLElement | null): Element {
+  for (let node = element?.parentElement; node; node = node.parentElement)
+    if (
+      node !== document.body &&
+      /auto|scroll/.test(getComputedStyle(node).overflowY)
+    )
+      return node;
+  return document.scrollingElement ?? document.documentElement;
+}
+
 /** Shows how one mention was read and lets the user correct it in place. */
 export function DetectedTime({
   children,
@@ -339,8 +350,12 @@ export function DetectedTime({
   );
   const gaps = useRef({ above: 0, below: 0 });
   const triggerTop = () => trigger.current?.getBoundingClientRect().top ?? 0;
+  function hold(scroll: boolean) {
+    const page = scrollerOf(root.current).scrollTop;
+    held.current = { top: triggerTop(), page, scroll };
+  }
   function edit(value: Edit | undefined, scroll: boolean) {
-    held.current = { top: triggerTop(), page: window.scrollY, scroll };
+    hold(scroll);
     onEdit(value);
   }
   useLayoutEffect(() => {
@@ -359,9 +374,10 @@ export function DetectedTime({
       return;
     }
     if (!before) return;
+    const scroller = scrollerOf(root.current);
     // Measured within the page, which may have scrolled itself on shrinking.
     const moved = () =>
-      triggerTop() + window.scrollY - before.top - before.page;
+      triggerTop() + scroller.scrollTop - before.top - before.page;
     if (moved() > 1 && gaps.current.above)
       setGap("above", gaps.current.above - moved());
     // Scrolling reaches no further up than the top of the page.
@@ -369,13 +385,13 @@ export function DetectedTime({
     if (moved() < -1 - up) setGap("above", gaps.current.above - moved() - up);
     const page = before.page + (before.scroll ? moved() : 0);
     const scroll = () => {
-      if (Math.abs(page - window.scrollY) > 1)
-        window.scrollTo({ top: page, behavior: "instant" });
+      if (Math.abs(page - scroller.scrollTop) > 1)
+        scroller.scrollTo({ top: page, behavior: "instant" });
     };
     scroll();
     // The first gap can go to filling the screen, and only the next to scrolling.
     for (let tries = 0; tries < 3; tries++) {
-      const missing = page - window.scrollY;
+      const missing = page - scroller.scrollTop;
       if (missing <= 1) break;
       setGap("below", gaps.current.below + missing);
       scroll();
@@ -424,7 +440,11 @@ export function DetectedTime({
           aria-label={
             settled ? `Edit ${what}: ${reading}` : `Edit ${what}: several dates`
           }
-          onPress={() => onOpenChange(!open)}
+          onPress={() => {
+            // Another editor above can close as this one opens.
+            if (!open) hold(true);
+            onOpenChange(!open);
+          }}
         >
           <span>{settled ? reading : "Several dates"}</span>
           <ControlIcon name="edit" />

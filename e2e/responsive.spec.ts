@@ -263,6 +263,24 @@ test("typing does not move the page under the message or the date field", async 
   expect(await travel()).toBeLessThan(2);
 });
 
+test("a message without a time does not bring back an older height", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const input = page.getByLabel("Message with a date or time");
+  await input.fill(
+    "April 9, 2026 3pm UTC\nApril 10, 2026 3pm UTC\nApril 11, 2026 3pm UTC",
+  );
+  await expect(page.locator(".hero-time")).toHaveCount(3);
+  await input.fill("no time in this message");
+  await expect(page.getByRole("alert")).toContainText("No time found");
+  const panel = page.locator(".result-panel");
+  await segment(page, "Date order", "dmy").click();
+  await expect(panel).toHaveAttribute("aria-busy", "true");
+  expect((await panel.boundingBox())!.height).toBeLessThan(300);
+});
+
 test("changing a setting keeps unfolded details open", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");

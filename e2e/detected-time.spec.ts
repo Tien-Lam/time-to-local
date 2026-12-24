@@ -581,6 +581,24 @@ test("a timezone that settles alternatives does not move its own field", async (
   expect(top).toBe("0px");
 });
 
+test("opening another time keeps it under the finger as the first closes", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await open(page, "April 9 2026 3pm IST and May 1 2026 3pm UTC");
+  const zone = page.locator(".detected-editor input[role=combobox]");
+  await zone.pressSequentially("Tokyo");
+  await expect(page.locator(".hero-time")).toHaveCount(2);
+  await zone.press("Escape");
+  const second = page.locator(".detected-trigger").nth(1);
+  await second.scrollIntoViewIfNeeded();
+  const before = (await second.boundingBox())!.y;
+  await second.click();
+  await expect(second).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(".detected-editor")).toHaveCount(1);
+  expect(Math.abs((await second.boundingBox())!.y - before)).toBeLessThan(2);
+});
+
 test("a converted time that happens twice shows its offset", async ({
   page,
 }) => {
