@@ -480,8 +480,13 @@ export function convert(
       );
       const quote = written.text
         .replace(AFTER_ZONE, (tail) => tail.match(TO_LAST_DATE_WORD)?.[0] ?? "")
-        .replace(/[\s,;:([]+$/, "");
-      const lead = written.text.match(/^(?:(?:at|from|by)[ \t]+)?/i)![0].length;
+        .replace(/[\s,;:([/|]+$/, "");
+      // "Movie night at 8pm" is a night of movies before it is a time.
+      const lead = quote.match(
+        /[\p{L}\p{N}][ \t]$/u.test(message.slice(0, written.index))
+          ? /^(?:(?:night|morning|afternoon|evening)[ \t]+)?(?:(?:at|from|by)[ \t]+)?/
+          : /^(?:(?:at|from|by)[ \t]+)?/i,
+      )![0].length;
       const text = withoutStrayClose(
         withoutNextWords(withoutStrayClose(quote.slice(lead))),
       );
@@ -492,16 +497,21 @@ export function convert(
             value,
           ),
       );
+      const rest = message.slice(index + text.length);
       const place =
+        !endsWithZone(text) &&
         named &&
-        !text.includes(result.sourceLabel.split(" · ")[0]) &&
-        !endsWithZone(text)
-          ? zoneAfter(message.slice(index + text.length), result.sourceZone)
+        !text.includes(result.sourceLabel.split(" · ")[0])
+          ? zoneAfter(rest, result.sourceZone)
+          : 0;
+      const word =
+        place || endsWithZone(text)
+          ? (rest.slice(place).match(/^[ \t]time\b/i)?.[0].length ?? 0)
           : 0;
       return {
         ...mention,
         index,
-        length: text.length + place,
+        length: text.length + place + word,
       };
     });
   if (wording.text === message)
@@ -538,6 +548,12 @@ export function convert(
 }
 
 /** Words after a bracket or "AoE", which end a time unless they are a date. */
+const AFTER_ZONE = /(?<=\)|\bAoE|\bon[ \t-](?:the[ \t])?earth)[^)\d]*$/i;
+const TO_LAST_DATE_WORD = rule(
+  `^.*\\b(?:today|tonight|tomorrow|${calendarWord})`,
+  "is",
+);
+
 /** "3pm Eastern, New York office shut" is a time and then more of a sentence. */
 function withoutNextWords(text: string): string {
   const words = text.match(/(?:[ \t]+\p{Ll}+)+$/u);
@@ -550,12 +566,7 @@ function withoutNextWords(text: string): string {
   return before + (words[0].match(TO_LAST_DATE_WORD)?.[0] ?? "");
 }
 const PART_OF_DAY =
-  /\b(?:morning|noon|afternoon|evening|night|midnight|time)\b/;
-const AFTER_ZONE = /(?<=\)|\bAoE|\bon[ \t-](?:the[ \t])?earth)[^)\d]*$/i;
-const TO_LAST_DATE_WORD = rule(
-  `^.*\\b(?:today|tonight|tomorrow|${calendarWord})`,
-  "is",
-);
+  /\b(?:morning|noon|afternoon|evening|night|midnight|time|daily|nightly|weekdays?|weekends?|every|each)\b/;
 
 function convertWording(
   { text, nextDays, notes, repeats, written }: ReturnType<typeof reword>,

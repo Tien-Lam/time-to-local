@@ -208,6 +208,13 @@ test("keyboard focus stays with the message as its view turns", async ({
 
   await pasteText("April 9, 2026 3pm UTC");
   await expect(heading).toBeFocused();
+  // Text without a time can be corrected where it is.
+  await button(page, "Show as sent").click();
+  await pasteText("nothing here either");
+  await expect(page.getByRole("alert")).toContainText("No time found");
+  await expect(input).toBeFocused();
+  await pasteText("April 9, 2026 3pm UTC");
+  await expect(heading).toBeFocused();
   await page.goto("/#about");
   await expect(page.locator("#about-title")).toBeFocused();
   await page.goBack();
@@ -222,6 +229,9 @@ test("keyboard focus stays with the message as its view turns", async ({
   await button(page, "Paste another").click();
   await expect(input).toBeFocused();
   await expect(input).toHaveValue("April 9, 2026 3pm UTC");
+  // Pasting there replaces the old message.
+  await page.keyboard.insertText("April 9, 2026 4pm UTC");
+  await expect(input).toHaveValue("April 9, 2026 4pm UTC");
 });
 
 test("a paste that changes nothing leaves the message box open", async ({
@@ -243,6 +253,7 @@ test("a paste that changes nothing leaves the message box open", async ({
 test("answers about am or pm outlive a corrected date", async ({ page }) => {
   await open(page);
   await page.locator("#message").fill("Raid from 9 to 11 EST April 20 2026");
+  await button(page, "Send").click();
   await button(page, "Starting pm").click();
   await expect(page.locator(".hero-time")).toHaveCount(2);
   await page
@@ -253,6 +264,9 @@ test("answers about am or pm outlive a corrected date", async ({ page }) => {
   await page.keyboard.type("21");
   await expect(page.locator(".result-date").first()).toContainText("22 Apr");
   await expect(page.locator(".hero-time")).toHaveCount(2);
+  await expect(rewritten(page)).toHaveText(
+    "Raid from 12:00 Wednesday 22 Apr to 14:00",
+  );
 });
 
 test("a picked time moves through both changes of the clocks", async ({
@@ -294,6 +308,15 @@ test("a picked time moves through both changes of the clocks", async ({
   await page.keyboard.press("ArrowRight");
   await expect(times).toHaveText(["02:00", "07:00"]);
   await expect(there).toBeFocused();
+
+  // The step buttons go through that hour too.
+  for (const [here, utc] of [
+    ["01:45", "06:45"],
+    ["01:30", "06:30"],
+  ]) {
+    await button(page, "15 minutes earlier").click();
+    await expect(times).toHaveText([here, utc]);
+  }
 
   // They skip 2:00 to 3:00 on 8 March.
   await page.getByRole("button", { name: "Swap timezones" }).click();

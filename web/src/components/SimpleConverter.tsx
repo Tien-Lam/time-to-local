@@ -114,6 +114,8 @@ export function SimpleConverter({
     // The result counts in the same calendar as the fields.
     locale: gregorian(locale),
   };
+  const isPicked = ({ instant }: Pick<TimeResult, "instant">) =>
+    !!picked?.instant && Date.parse(instant!) === Date.parse(picked.instant);
   const results =
     from && to
       ? pickedTimes(civil, options).filter(
@@ -122,8 +124,7 @@ export function SimpleConverter({
             all.length < 2 ||
             (picked
               ? // Another timezone can leave the moment behind.
-                !all.some((other) => other.instant === picked.instant) ||
-                instant === picked.instant
+                !all.some(isPicked) || isPicked({ instant })
               : Math.abs(Date.parse(instant!) - Date.parse(now)) < 60_000),
         )
       : [];

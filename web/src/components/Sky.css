@@ -126,7 +126,7 @@
     .sky-heaven:not(:has(.day-slider)) {
       min-height: 0;
     }
-    .sky-heaven:not(:has(.day-slider)) .sky-body {
+    .sky-heaven:not(:has(.day-slider)) > div {
       display: none;
     }
   }

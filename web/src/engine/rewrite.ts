@@ -32,7 +32,7 @@ const WEEKDAY =
   "(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:days?)?\\b";
 const MONTH =
   "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\b\\.?";
-const MONTH_DAY = `(?:${MONTH}[ \\t]?\\d{1,2}(?:st|nd|rd|th)?(?![\\d:.]|[ \\t]?[ap]m)|\\b\\d{1,2}(?:st|nd|rd|th)?[ \\t](?:of[ \\t])?${MONTH})`;
+const MONTH_DAY = `(?:${MONTH}[ \\t]?\\d{1,2}(?:st|nd|rd|th)?(?![\\d:.]|[ \\t]?[ap]m)|(?<![\\d:.])\\d{1,2}(?:st|nd|rd|th)?[ \\t](?:of[ \\t])?${MONTH})`;
 const DATE_WORD = `(?:${WEEKDAY}|${MONTH_DAY}|\\b(?:today|tonight|tomorrow|yesterday)\\b)`;
 const HAS_DATE = new RegExp(`${DATE_WORD}|\\d`, "i");
 const HAS_DATE_WORD = new RegExp(DATE_WORD, "i");
@@ -46,7 +46,7 @@ const DATE_LAST = new RegExp(
   `(?:${DATE_WORD}|\\b(?:week|month))[ \\t]*[,:–—-]?[ \\t]*(?:(?:at|from|by)[ \\t]*)?$`,
   "i",
 );
-const REPEATS = "every|each|weekly|bi-?weekly|fortnightly|monthly|alternat\\w+";
+const REPEATS = `(?:every|each)[ \\t](?:other|second|\\d|day|night|morning|evening|week|month|${WEEKDAY})|weekly|bi-?weekly|fortnightly|monthly|alternat\\w+`;
 const REPEATS_BEFORE = new RegExp(
   `\\b(?:(?:${REPEATS})\\b|(?:first|second|third|fourth|last|1st|2nd|3rd|4th)[ \\t]${WEEKDAY})[^.!?\\n]{0,30}$`,
   "i",
@@ -57,6 +57,28 @@ const SOME_WEEKS =
   /\b(?:every[ \t]other|every[ \t](?:\d+|two|three|four)[ \t]weeks|alternat\w+|bi-?weekly|fortnightly)\b/i;
 /** "8pm EST may change" is no date in May. */
 const MAY = /(?<!\d(?:st|nd|rd|th)?[ \t](?:of[ \t])?)\bmay\b(?![ \t]*\d)/;
+/** A day that is not simply today, which a time without its date assumes. */
+const OTHER_DAY = new RegExp(
+  `\\b(?:${WEEKDAY}|tomorrow\\b|yesterday\\b)|${MONTH_DAY}|\\b\\d{4}-\\d\\d-\\d\\d\\b`,
+  "i",
+);
+/** "Saturday or Sunday 8pm", "April 10 and 11 at 8pm": one of several days. */
+const DAYS_BEFORE = new RegExp(
+  `(?:${WEEKDAY}[ \\t]*(?:or|and|&|/)|\\d(?:st|nd|rd|th)?[ \\t]*(?:and|or|&|/|,)[ \\t]*\\d{1,2}(?:st|nd|rd|th)?[ \\t]*(?:at|from|[,:–—-])|\\d(?:st|nd|rd|th)[ \\t]*(?:and|or|&|/|,))[ \\t]*$`,
+  "i",
+);
+const DAYS_AFTER = new RegExp(
+  `^[ \\t]*(?:and|or|&|/)[ \\t]*(?:on[ \\t])?${DATE_WORD}`,
+  "i",
+);
+/** "Boss 2 - 9pm" is no range, and "24/7, reset 9pm" gives no date. */
+const COUNTED =
+  /\b(?:act|boss|chapter|day|ep|episode|game|group|level|map|match|part|phase|room|round|season|session|set|stage|team|tier|top|wave|week)[ \t]$/i;
+const MISREAD = /\b24\/7\b|\blast[ \t]night\b/i;
+/** "15 minutes before" counts from something other than now. */
+const COUNTS =
+  /\d[ \t]*(?:s|m|h|d|secs?|seconds?|mins?|minutes?|hrs?|hours?|days?|weeks?)\b/i;
+const FROM_NOW = /^in\b|\bago\b|\bfrom now\b/i;
 const DATE_AT_END = new RegExp(`(?<=\\S.*)${DATE_WORD}$`, "i");
 const REPEATS_WITHIN = new RegExp(`\\b(?:${REPEATS})\\b`, "i");
 /** Text that names something rather than giving a time. */
@@ -138,11 +160,16 @@ function spans(message: string, results: readonly TimeResult[]): Span[] {
       }),
     )
     .filter(
-      ({ start, end }) =>
+      ({ start, end, entries }) =>
         start >= 0 &&
         end <= message.length &&
         // "Now" says no clock time, so none belongs in its place.
         /\d|noon|midnight|midday/i.test(message.slice(start, end)) &&
+        !(
+          entries[0].result.exact &&
+          COUNTS.test(message.slice(start, end)) &&
+          !FROM_NOW.test(message.slice(start, end))
+        ) &&
         !names.some((name) => start < name.end && end > name.start),
     )
     .sort((a, b) => a.start - b.start || a.end - b.end);
@@ -155,9 +182,14 @@ function spans(message: string, results: readonly TimeResult[]): Span[] {
     } else merged.push(span);
   }
   for (const span of merged) {
+    // "(Saturday 1am GMT)" keeps the brackets around it.
+    if (/^\([^()]*\)$/.test(message.slice(span.start, span.end))) {
+      span.start++;
+      span.end--;
+    }
     const quote = message.slice(span.start, span.end);
     const read = span.entries.map(({ result }) => result);
-    if (read.some(repeating)) continue;
+    if (read.some((result) => repeating(result) || result.edited)) continue;
     if (MAY.test(quote) || !daysAgree(quote, read)) span.safe = false;
     if (!quote.includes("\n")) continue;
     const line = clockLine(quote);
@@ -166,6 +198,13 @@ function spans(message: string, results: readonly TimeResult[]): Span[] {
       span.start += line.start;
     } else span.safe = false;
   }
+  const zoned = results.some(
+    ({ exact, assumptions }) =>
+      !exact &&
+      !assumptions.some((value) =>
+        value.startsWith("Source timezone assumed: "),
+      ),
+  );
   merged.forEach((span, index) => {
     const quote = message.slice(span.start, span.end);
     const before = message
@@ -176,7 +215,14 @@ function spans(message: string, results: readonly TimeResult[]): Span[] {
       .replace(/\n[^]*$/, "");
     const read = span.entries.map(({ result }) => result);
     const next = merged[index + 1];
-    if (PART_BEFORE.test(before) || PART_AFTER.test(after) || !balanced(quote))
+    if (
+      PART_BEFORE.test(before) ||
+      PART_AFTER.test(after) ||
+      MISREAD.test(before + quote) ||
+      /^[ \t]*(?:my|your|our|their|local)[ \t]time\b/i.test(after) ||
+      (/^\d{1,2}[ \t]*[-–—]/.test(quote) && COUNTED.test(before)) ||
+      !balanced(quote)
+    )
       span.safe = false;
     if (
       SOME_WEEKS.test(quote) ||
@@ -184,8 +230,25 @@ function spans(message: string, results: readonly TimeResult[]): Span[] {
       SOME_WEEKS.test(after.match(/^[^.!?]{0,40}/)![0])
     )
       span.safe = false;
-    if (read.some(repeating)) return;
+    const assumed = (what: string) =>
+      read.some(({ assumptions }) =>
+        assumptions.some((value) => value.startsWith(`${what} assumed: `)),
+      );
+    // "8pm EST. Be there by 7:30pm" hardly means the reader's own timezone.
+    if (assumed("Source timezone") && zoned) span.safe = false;
+    if (read.some((result) => repeating(result) || result.edited)) return;
+    // "Friday we raid at 8pm": the parser took today, and the words say not.
+    const namesDay = (text: string) => OTHER_DAY.test(text.replace(/_/g, " "));
     if (
+      assumed("Date") &&
+      !HAS_DATE_WORD.test(quote) &&
+      (namesDay(message.slice(0, span.start)) ||
+        namesDay(message.slice(span.end).match(/^[^.!?\n]*/)![0]))
+    )
+      span.safe = false;
+    if (
+      DAYS_BEFORE.test(before) ||
+      DAYS_AFTER.test(after) ||
       REPEATS_BEFORE.test(before) ||
       REPEATS_AFTER.test(after) ||
       REPEATS_WITHIN.test(quote) ||
@@ -197,7 +260,12 @@ function spans(message: string, results: readonly TimeResult[]): Span[] {
       span.safe = false;
     // "8pm EST Friday", newline, "9pm EST": the next quote took this one's day.
     // "8pm EST, Saturday: boss 9pm EST": that day heads what follows it.
-    if (/^[ \t]*:/.test(after) && DATE_AT_END.test(quote)) {
+    if (
+      DATE_AT_END.test(quote) &&
+      (/^[ \t]*:/.test(after) ||
+        (/,[^,]*$/.test(quote) &&
+          /^[ \t]*(?:is|are|was|will|we|has|\p{L}+ing)\b/u.test(after)))
+    ) {
       span.safe = false;
       if (next) next.safe = false;
     }

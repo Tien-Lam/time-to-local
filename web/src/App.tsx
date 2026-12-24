@@ -758,11 +758,14 @@ export default function App({
       receiveImport(value, "Clipboard", version);
     } catch {
       if (importId !== importRequest.current) return;
+      const turned = !!input.current?.hidden;
       flushSync(() => setFinished(false));
       setNotice(
         "Paste directly into the message box using your keyboard or touch menu.",
       );
       input.current?.focus();
+      // What is pasted next replaces the old message.
+      if (turned) input.current?.select();
     }
   }
   function copy(result: TimeResult) {
@@ -880,15 +883,27 @@ export default function App({
     !!targetZone &&
     !visibleError &&
     (busy || conversion.results.length > 0);
-  const passages = rewriting
-    ? rewriteMessage(text, results, displayOptions)
-    : [];
+  const passages = useMemo(
+    () => (rewriting ? rewriteMessage(text, results, displayOptions) : []),
+    [
+      rewriting,
+      text,
+      results,
+      displayOptions.targetZone,
+      displayOptions.hourCycle,
+      displayOptions.locale,
+      displayOptions.now,
+    ],
+  );
   // The field and the buttons that go away hand their focus on.
   useLayoutEffect(() => {
     const active = document.activeElement;
     if (
       inputFocused.current &&
-      (!active || active === document.body || active.closest("[hidden]"))
+      (!active ||
+        active === document.body ||
+        active === inputHeading.current ||
+        active.closest("[hidden]"))
     )
       (rewriting ? inputHeading : input).current?.focus({
         preventScroll: true,

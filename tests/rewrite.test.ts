@@ -77,8 +77,37 @@ for (const [message, expected] of [
     "Friday 25 December\n- 3pm UTC: a\n- 4pm UTC: b",
     "Friday 25 December\n- 02:00 Saturday 26 Dec (Sydney time): a\n- 03:00 Saturday 26 Dec (Sydney time): b",
   ],
+  [
+    "Movie night 8pm EST Friday",
+    "Movie night 12:00 Saturday 26 Dec (Sydney time)",
+  ],
+  [
+    "9am Pacific Time/12pm Eastern Time",
+    "04:00 Thursday 24 Dec (Sydney time)/04:00 (Sydney time)",
+  ],
+  [
+    "Friday 8pm EST (Saturday 1am GMT)",
+    "12:00 Saturday 26 Dec (Sydney time) (12:00 (Sydney time))",
+  ],
+  [
+    "Raid 8pm EST. Saturday is the finals.",
+    "Raid 12:00 Thursday 24 Dec (Sydney time). Saturday is the finals.",
+  ],
+  ["23:59 Dec 31 AoE", "22:59 Friday 1 Jan 2027 (Sydney time)"],
+  [
+    "Friday 8pm EST, arrive 15 minutes before. Be online by 7:30pm.",
+    "12:00 Saturday 26 Dec (Sydney time), arrive 15 minutes before. Be online by 7:30pm.",
+  ],
   // Words that say more than was read keep the time as sent.
   ...[
+    "Friday we raid at 8pm EST",
+    "**Friday:** 8pm EST\n**Saturday:** 9pm EST",
+    "8pm EST raid tomorrow",
+    "Saturday or Sunday 8pm EST",
+    "April 10 and 11 at 8pm EST",
+    "Boss 2 - 9pm EST Friday",
+    "open 24/7, reset 00:00 UTC",
+    "2pm my time (EST)",
     "8pm EST Friday\n9pm EST Saturday",
     "Moved from Friday 7pm EST to Saturday 8pm EST",
     "1st Monday of every month 7pm ET",
@@ -245,4 +274,17 @@ test("a clock moves on through a change of the clocks", () => {
   );
   expect(shiftClock("2026-12-31T23:50:00", 15)).toBe("2027-01-01T00:05:00");
   expect(shiftClock("2026-03-01T00:05:00", -15)).toBe("2026-02-28T23:50:00");
+});
+
+test("a corrected time still takes its place in the message", () => {
+  const message = "April 9, 2026 3pm UTC, sharp";
+  const [result] = convert(message, options).results;
+  const edited = {
+    ...result,
+    instant: "2026-04-10T15:00:00Z",
+    edited: { civil: "2026-04-10T15:00:00", from: "2026-04-09T15:00:00" },
+  };
+  expect(rewrittenText(rewriteMessage(message, [edited], options), "UTC")).toBe(
+    "01:00 Saturday 11 Apr (UTC), sharp",
+  );
 });
