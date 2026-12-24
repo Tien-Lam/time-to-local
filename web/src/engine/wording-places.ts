@@ -44,18 +44,17 @@ export const PLACE_NAMES: Rule[] = [
       // "London, New York and Tokyo" is a list.
       if (list && (/^washington$/i.test(written) || cityZones(written).length))
         return;
+      const rest = input!.slice(index! + whole.length - (list?.length ?? 0));
+      const ends = /^(?:[ \t]*(?:$|[\n.,;)])|[ \t]+on[ \t])/.test(rest);
+      const known = cityZones(city, !!placed).length > 0;
       // "IN LONDON, ON FRIDAY", "in London, OK?", "in Slack, HI all".
       if (
         WORD_CODES.test(written) &&
-        (!/^(?:in|at)/.test(placed ?? "") ||
-          !/^(?:[ \t]*(?:$|[\n.,;)])|[ \t]+(?:on|and|&)[ \t])/.test(
-            input!.slice(index! + whole.length - (list?.length ?? 0)),
-          ))
+        (!/^(?:in|at)/.test(placed ?? "") || !(ends || (known && list)))
       )
         return;
       if (!/^\p{Lu}/u.test(written)) return;
       if (written.length <= 3 && written !== written.toUpperCase()) return;
-      const known = cityZones(city, !!placed).length > 0;
       if (!known && (!placed || !/^\p{Lu}/u.test(city))) return;
       // "3PM IN PERSON, OK": capitals make any word look like a code.
       if (
@@ -67,7 +66,10 @@ export const PLACE_NAMES: Rule[] = [
       if (zone) return ` ${zone}${list ?? ""}`;
       // Say so for a town like "Melbourne, KY", rather than use its namesake.
       const state =
-        known && !WORD_CODES.test(written) && contradictingState(city, written);
+        known &&
+        ends &&
+        !WORD_CODES.test(written) &&
+        contradictingState(city, written);
       return state ? ` in ${city} ${state}${list ?? ""}` : undefined;
     },
   ],

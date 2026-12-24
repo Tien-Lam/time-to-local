@@ -425,7 +425,7 @@ const PACIFIC = "America/Los_Angeles";
 /** States and provinces, read only after a city: "Denver, CO". */
 export const STATES: [name: string, code: string, ...zones: string[]][] = [
   ["Alabama", "AL", CENTRAL],
-  ["Alaska", "AK", "America/Anchorage"],
+  ["Alaska", "AK", "America/Anchorage", "America/Adak"],
   ["Arizona", "AZ", "America/Phoenix"],
   ["Arkansas", "AR", CENTRAL],
   ["California", "CA", PACIFIC],
@@ -476,7 +476,14 @@ export const STATES: [name: string, code: string, ...zones: string[]][] = [
   ["Wyoming", "WY", MOUNTAIN],
   ["District of Columbia", "DC", EASTERN],
   ["Alberta", "AB", "America/Edmonton"],
-  ["British Columbia", "BC", "America/Vancouver", "America/Edmonton"],
+  [
+    "British Columbia",
+    "BC",
+    "America/Vancouver",
+    "America/Edmonton",
+    "America/Dawson_Creek",
+    "America/Creston",
+  ],
   ["Manitoba", "MB", "America/Winnipeg"],
   ["Nova Scotia", "NS", "America/Halifax"],
   ["Ontario", "ON", "America/Toronto", "America/Winnipeg"],

@@ -23650,5 +23650,17 @@
     "text": "6am in Oxford, TX on 2 Jan 2027",
     "instants": [],
     "warning": "Couldn't identify the city “Oxford Texas"
+  },
+  {
+    "name": "city: April 9, 2026 3pm in London, VA to follow up",
+    "text": "April 9, 2026 3pm in London, VA to follow up",
+    "instants": ["2026-04-09T14:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: April 9, 2026 3pm in Adak, AK",
+    "text": "April 9, 2026 3pm in Adak, AK",
+    "instants": ["2026-04-10T00:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
   }
 ]
