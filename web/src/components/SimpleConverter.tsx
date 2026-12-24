@@ -1,0 +1,245 @@
+import { useEffect, useRef, useState } from "react";
+import { clockAt, pickedTimes, zoneDifference } from "../engine/pick";
+import { formatResult } from "../engine/time";
+import type { ConversionOptions, TimeResult } from "../engine/types";
+import { resolveZone, zoneName } from "../engine/zones";
+import type { Preferences } from "../platform/preferences";
+import { ZoneChoice } from "./Choices";
+import {
+  CopyFeedback,
+  DayShift,
+  HeroTime,
+  type CopyState,
+} from "./ConvertedTime";
+import { DeferredDateTimeChoice } from "./DeferredDateChoice";
+import { describeReading, gregorian } from "./DetectedTime";
+import { SegmentedChoice } from "./SegmentedChoice";
+import { ActionButton } from "./ui/ActionButton";
+import { ControlIcon } from "./ui/ControlIcon";
+import "./SimpleConverter.css";
+
+type Choices = Pick<Preferences, "pickFrom" | "pickTo" | "hourCycle">;
+
+function ZoneField({
+  id,
+  label,
+  value,
+  device,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  device: string;
+  onChange: (value: string) => void;
+}) {
+  const known = resolveZone(value, device) !== undefined;
+  return (
+    <>
+      <label htmlFor={id}>{label}</label>
+      <ZoneChoice
+        id={id}
+        label={`${label} timezone`}
+        value={value}
+        onChange={onChange}
+        placeholder={`${zoneName(device)} (your timezone)`}
+        invalid={!known}
+        triggerLabel={`Show timezones to convert ${label.toLowerCase()}`}
+      />
+    </>
+  );
+}
+
+/** Converts one chosen date and time, without a message to read it from. */
+export function SimpleConverter({
+  picked,
+  onPick,
+  choices,
+  onChoose,
+  device,
+  locale,
+  copyState,
+  onCopy,
+}: {
+  /** The date and time on the source clock. Undefined follows the present. */
+  picked: string | undefined;
+  onPick: (civil: string | undefined) => void;
+  choices: Choices;
+  onChoose: (choices: Partial<Choices>) => void;
+  device: string;
+  locale: string;
+  copyState: CopyState;
+  onCopy: (result: TimeResult, options: ConversionOptions) => void;
+}) {
+  const [now, setNow] = useState(() => new Date().toISOString());
+  useEffect(() => {
+    const refresh = () => setNow(new Date().toISOString());
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, []);
+  const from = resolveZone(choices.pickFrom, device);
+  const to = resolveZone(choices.pickTo, device);
+  // The fields keep showing a date while a timezone's name is being typed.
+  const lastFrom = useRef(from ?? device);
+  if (from) lastFrom.current = from;
+  const civil = picked ?? clockAt(now, lastFrom.current);
+  const options: ConversionOptions = {
+    sourceZone: lastFrom.current,
+    targetZone: to ?? device,
+    hourCycle: choices.hourCycle,
+    locale,
+  };
+  const results =
+    from && to
+      ? pickedTimes(civil, options).filter(
+          // The present moment is known, even in an hour that repeats.
+          ({ instant }, _, all) =>
+            picked !== undefined ||
+            all.length < 2 ||
+            Math.abs(Date.parse(instant!) - Date.parse(now)) < 60_000,
+        )
+      : [];
+  const repeats = results.length > 1;
+  return (
+    <div className="workspace simple-converter">
+      <section className="input-panel" aria-labelledby="pick-title">
+        <div className="panel-heading input-heading">
+          <h2 id="pick-title">Date and time</h2>
+          <div>
+            <ActionButton
+              type="button"
+              onPress={() => {
+                setNow(new Date().toISOString());
+                onPick(undefined);
+              }}
+            >
+              Now
+            </ActionButton>
+          </div>
+        </div>
+        <DeferredDateTimeChoice
+          civil={civil}
+          locale={gregorian(options)}
+          hourCycle={choices.hourCycle}
+          onChange={(part) =>
+            onPick(
+              "date" in part
+                ? part.date + civil.slice(10)
+                : `${civil.slice(0, 10)}T${part.time}`,
+            )
+          }
+        />
+        <div className="zone-pair">
+          <ZoneField
+            id="pick-from"
+            label="From"
+            value={choices.pickFrom}
+            device={device}
+            onChange={(pickFrom) => onChoose({ pickFrom })}
+          />
+          <ZoneField
+            id="pick-to"
+            label="To"
+            value={choices.pickTo}
+            device={device}
+            onChange={(pickTo) => onChoose({ pickTo })}
+          />
+          <ActionButton
+            type="button"
+            variant="iconAction"
+            className="swap-zones"
+            aria-label="Swap timezones"
+            onPress={() => {
+              // The same moment, now read from the other side.
+              if (picked !== undefined && results.length)
+                onPick(clockAt(results[0].instant!, options.targetZone));
+              onChoose({ pickFrom: choices.pickTo, pickTo: choices.pickFrom });
+            }}
+          >
+            <ControlIcon name="swap" size={20} />
+          </ActionButton>
+        </div>
+      </section>
+      <section className="result-panel" aria-labelledby="picked-title">
+        <div className="panel-heading result-heading">
+          <h2 id="picked-title">
+            {to ? `In ${zoneName(to)}` : "Converted time"}
+          </h2>
+        </div>
+        {!from || !to ? (
+          <p className="message warning" role="status">
+            Choose a timezone or city from the list under {from ? "To" : "From"}
+            .
+          </p>
+        ) : (
+          !results.length && (
+            <p className="message warning" role="status">
+              {describeReading(civil, options).time} doesn’t exist in{" "}
+              {zoneName(from)} on this date because the clocks move forward.
+              Choose another time.
+            </p>
+          )
+        )}
+        {repeats && (
+          <p className="message warning" role="status">
+            This time happens twice in {zoneName(from!)}, because the clocks
+            move back. Choose which one you mean.
+          </p>
+        )}
+        <div data-single={!repeats || undefined}>
+          {results.map((result) => {
+            const shown = formatResult(result, options);
+            return (
+              <div className="result" key={result.id}>
+                <div className="result-top">
+                  <div className="result-output">
+                    {repeats && (
+                      <p className="range-label">
+                        {result.interpretation!.split(" (")[0]}
+                      </p>
+                    )}
+                    <HeroTime time={shown.time} />
+                    <div className="result-when">
+                      <p className="result-date">{shown.date}</p>
+                      <DayShift days={shown.dateShift} />
+                    </div>
+                  </div>
+                  <ActionButton
+                    type="button"
+                    variant="primary"
+                    className={repeats ? "quiet-copy" : undefined}
+                    data-copy-state={
+                      copyState?.id === result.id ? copyState.state : "idle"
+                    }
+                    aria-label={`Copy ${shown.time} · ${shown.date} · ${shown.zone}`}
+                    onPress={() => onCopy(result, options)}
+                  >
+                    <CopyFeedback id={result.id} state={copyState} />
+                  </ActionButton>
+                </div>
+                <p className="result-zone">
+                  {shown.zone} · {zoneDifference(from!, to!, result.instant!)}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+      <section className="settings-panel" aria-label="Settings">
+        <SegmentedChoice
+          id="pick-time-format"
+          label="Time format"
+          value={choices.hourCycle}
+          onChange={(hourCycle) => onChoose({ hourCycle })}
+          options={TIME_FORMATS}
+        />
+      </section>
+    </div>
+  );
+}
+
+export const TIME_FORMATS: { id: Choices["hourCycle"]; label: string }[] = [
+  { id: "auto", label: "Auto" },
+  { id: "12", label: "12-hour" },
+  { id: "24", label: "24-hour" },
+];

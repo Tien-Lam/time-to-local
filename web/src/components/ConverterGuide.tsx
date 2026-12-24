@@ -1,7 +1,9 @@
-export function ConverterIntro() {
+export function ConverterIntro({ picking }: { picking: boolean }) {
   return (
     <p className="converter-intro">
-      Paste a message to see its times in your timezone.
+      {picking
+        ? "Pick a date and time to see it in another timezone."
+        : "Paste a message to see its times in your timezone."}
     </p>
   );
 }
@@ -30,6 +32,10 @@ export function ConverterGuide() {
         first. Copy range includes both endpoints of an unambiguous interval.
         Time format switches results between 12-hour and 24-hour clocks without
         changing what the message means.
+      </p>
+      <p>
+        Without a message, open Pick a time. Type the date and time, use the
+        calendar or drag along the day, then choose the two timezones.
       </p>
       <p>
         Time to Local is free. Conversions run on your device and your message

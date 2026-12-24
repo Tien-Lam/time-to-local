@@ -1,0 +1,41 @@
+.zone-pair {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+.zone-pair > label {
+  margin: 0;
+  color: var(--ink);
+}
+/* Beside both fields, since it exchanges them. */
+.zone-pair > .swap-zones {
+  grid-area: 1 / 3 / 3;
+  /* Its icon ends on the panel's edge. */
+  margin-inline-end: -14px;
+  color: var(--accent);
+}
+.simple-converter .result-zone {
+  margin-bottom: 0;
+}
+.simple-converter .segmented-choice {
+  margin-top: 0;
+}
+.simple-converter .result-panel {
+  align-self: start;
+}
+@media (max-width: 359px) {
+  .zone-pair {
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+  .zone-pair > :not(.swap-zones) {
+    grid-column: 1;
+  }
+  .zone-pair > label:not(:first-child) {
+    margin-top: 4px;
+  }
+  .zone-pair > .swap-zones {
+    grid-area: 2 / 2 / 5;
+  }
+}

@@ -5,9 +5,12 @@ export const GITHUB_URL = "https://github.com/Tien-Lam/time-to-local";
 export function About({
   updateNotice,
   notice,
+  back,
 }: {
   updateNotice: ReactNode;
   notice: string;
+  /** The converter tab that was open before. */
+  back: string;
 }) {
   return (
     <main className="about-page" aria-labelledby="about-title">
@@ -16,7 +19,8 @@ export function About({
       </h1>
       <p>
         Time to Local converts dates and times in messages into your timezone.
-        Paste a message, choose a timezone, and copy the result.
+        Paste a message, choose a timezone, and copy the result. Without a
+        message, pick a date and time yourself.
       </p>
       <h2>Private and offline</h2>
       <p>
@@ -34,7 +38,7 @@ export function About({
         </a>
       </p>
       <footer>
-        <a href="#converter">Back to converter</a>
+        <a href={back}>Back to converter</a>
       </footer>
       {updateNotice}
       {notice && (

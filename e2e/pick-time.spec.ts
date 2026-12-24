@@ -1,0 +1,243 @@
+import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
+import { test, expect, disconnect } from "./fixtures";
+import { choose } from "./choices";
+
+const KEY = "chronoshift.preferences.v1";
+async function open(page: Page, preferences: object = {}, hash = "#time") {
+  await page.addInitScript(
+    ([key, value]) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, value);
+    },
+    [KEY, JSON.stringify({ hourCycle: "24", ...preferences })],
+  );
+  await page.goto(`/${hash}`);
+}
+const part = (page: Page, type: string) =>
+  page.locator(`.simple-converter [role="spinbutton"][data-type="${type}"]`);
+const zone = (page: Page, label: "From" | "To") =>
+  page.getByRole("combobox", { name: `${label} timezone` });
+const hero = (page: Page) => page.locator(".simple-converter .hero-time");
+/** Types a day-first date and a 24-hour time from their first parts. */
+async function type(page: Page, date: string, time: string) {
+  await part(page, "day").focus();
+  await page.keyboard.type(date);
+  await part(page, "hour").focus();
+  await page.keyboard.type(time);
+}
+
+test("a typed time converts between two chosen timezones", async ({ page }) => {
+  await open(page);
+  await expect(page).toHaveTitle("Pick a time — Time to Local");
+  await zone(page, "From").fill("London");
+  await zone(page, "From").press("Tab");
+  await type(page, "09042026", "2130");
+  // London is on UTC+1 and Sydney on UTC+10 on this date.
+  await expect(hero(page)).toHaveText("06:30");
+  await expect(page.locator(".simple-converter .result-date")).toHaveText(
+    "Fri, 10 Apr 2026",
+  );
+  await expect(page.locator(".simple-converter .day-shift")).toHaveText(
+    "+1 day",
+  );
+  await expect(page.locator(".simple-converter .result-zone")).toHaveText(
+    "UTC+10:00 Sydney · Sydney is 9 hours ahead of London",
+  );
+
+  // Swapping keeps the moment and shows it from the other side.
+  await page.getByRole("button", { name: "Swap timezones" }).click();
+  await expect(zone(page, "To")).toHaveValue("London");
+  await expect(hero(page)).toHaveText("21:30");
+  await expect(part(page, "hour")).toHaveText("06");
+  await expect(part(page, "day")).toHaveText("10");
+
+  await choose(page, "Time format", "12");
+  await expect(hero(page)).toHaveText("9:30 pm");
+  await expect(part(page, "dayPeriod")).toHaveText("am");
+});
+
+test("the picker starts at the present and Now returns to it", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2026-04-09T03:07:00Z"));
+  await open(page);
+  await expect(hero(page)).toHaveText("13:07");
+  await expect(part(page, "hour")).toHaveText("03");
+  // An untouched time is the present one in any timezone.
+  await zone(page, "From").fill("Tokyo");
+  await zone(page, "From").press("Tab");
+  await expect(part(page, "hour")).toHaveText("12");
+  await expect(hero(page)).toHaveText("13:07");
+  await page.getByRole("slider", { name: "Time of day" }).fill("1200");
+  await expect(hero(page)).toHaveText("21:00");
+  await page.getByRole("button", { name: "Now", exact: true }).click();
+  await expect(hero(page)).toHaveText("13:07");
+});
+
+test("skipped and repeated times are explained instead of guessed", async ({
+  page,
+}) => {
+  await open(page, { pickFrom: "Australia/Sydney", pickTo: "UTC" });
+  await type(page, "04102026", "0230");
+  await expect(
+    page.getByText(/02:30 doesn’t exist in Sydney on this date/),
+  ).toBeVisible();
+  await expect(hero(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Copy / })).toHaveCount(0);
+  await type(page, "05042026", "0230");
+  await expect(hero(page)).toHaveText(["15:30", "16:30"]);
+  await expect(page.locator(".simple-converter .range-label")).toHaveText([
+    "First occurrence",
+    "Second occurrence",
+  ]);
+});
+
+test("Copy gives the converted time and what it came from", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async (value: string) => {
+          (window as any).__copied = value;
+        },
+      },
+    }),
+  );
+  await open(page);
+  await type(page, "09042026", "1500");
+  await page.getByRole("button", { name: /^Copy 01:00 / }).click();
+  await expect(page.locator('[data-copy-state="success"]')).toHaveText(
+    "Copied",
+  );
+  expect(await page.evaluate(() => (window as any).__copied)).toBe(
+    "01:00 · Fri, 10 Apr 2026 · UTC+10:00 Sydney\n15:00 · Thu, 9 Apr 2026 — UTC",
+  );
+  // What was copied is no longer what is shown.
+  await part(page, "hour").press("ArrowUp");
+  await expect(page.locator('[data-copy-state="success"]')).toHaveCount(0);
+});
+
+test("an unknown timezone asks for another and is not saved", async ({
+  page,
+}) => {
+  await open(page);
+  await zone(page, "To").fill("Nowhere at all");
+  await zone(page, "To").press("Tab");
+  await expect(
+    page.getByText("Choose a timezone or city from the list under To."),
+  ).toBeVisible();
+  await expect(hero(page)).toHaveCount(0);
+  await page.reload();
+  await expect(zone(page, "To")).toHaveValue("");
+  await zone(page, "To").fill("Tokyo");
+  await zone(page, "To").press("Tab");
+  await page.reload();
+  await expect(zone(page, "To")).toHaveValue("Tokyo");
+  const stored = await page.evaluate((key) => localStorage.getItem(key), KEY);
+  expect(JSON.parse(stored!)).not.toHaveProperty("pickFrom");
+});
+
+test("each tab keeps its work, and About returns to the open one", async ({
+  page,
+}) => {
+  await open(page, {}, "");
+  const message = page.getByLabel("Message with a date or time");
+  await message.fill("April 9, 2026 3pm UTC");
+  await expect(page.locator(".hero-time")).toHaveText("01:00");
+  const tabs = page.getByRole("navigation", { name: "Ways to convert" });
+  await tabs.getByRole("link", { name: "Pick a time" }).click();
+  await expect(message).not.toBeVisible();
+  await expect(tabs.getByRole("link", { name: "Pick a time" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await type(page, "10042026", "1200");
+  await expect(hero(page)).toHaveText("22:00");
+  await page.getByRole("link", { name: "About", exact: true }).click();
+  await page.getByRole("link", { name: "Back to converter" }).click();
+  await expect(hero(page)).toHaveText("22:00");
+  await page.goto("/#converter");
+  await expect(message).toHaveValue("April 9, 2026 3pm UTC");
+  await expect(page.locator(".hero-time")).toHaveText("01:00");
+  await page.goBack();
+  await expect(hero(page)).toHaveText("22:00");
+});
+
+test("the tab opens and converts offline", async ({
+  page,
+  context,
+  origin,
+}) => {
+  await open(page);
+  await expect(page.locator('main[data-offline-ready="true"]')).toBeVisible();
+  const url = page.url();
+  await page.close();
+  await disconnect(context, origin);
+  const reopened = await context.newPage();
+  await reopened.goto(url);
+  await type(reopened, "09042026", "1500");
+  await expect(hero(reopened)).toHaveText("01:00");
+});
+
+test("a finger can drag along the day without scrolling the page", async ({
+  page,
+}, info) => {
+  test.skip(
+    info.project.name !== "android-emulation",
+    "Needs Chromium's touch input",
+  );
+  await open(page);
+  await type(page, "09042026", "0000");
+  await expect(hero(page)).toHaveText("10:00");
+  const slider = page.getByRole("slider", { name: "Time of day" });
+  await slider.scrollIntoViewIfNeeded();
+  const box = (await slider.boundingBox())!;
+  const scrolled = await page.evaluate(() => scrollY);
+  const y = box.y + box.height / 2;
+  const touch = await context(page);
+  const at = (hour: number) => box.x + 12 + ((box.width - 24) * hour) / 23.75;
+  await touch("touchStart", [{ x: at(0), y }]);
+  for (let hour = 1; hour <= 12; hour++)
+    await touch("touchMove", [{ x: at(hour), y }]);
+  await touch("touchEnd", []);
+  await expect(hero(page)).toHaveText("22:00");
+  expect(await page.evaluate(() => scrollY)).toBe(scrolled);
+});
+async function context(page: Page) {
+  const session = await page.context().newCDPSession(page);
+  return (type: string, touchPoints: { x: number; y: number }[]) =>
+    session.send("Input.dispatchTouchEvent", {
+      type: type as any,
+      touchPoints,
+    });
+}
+
+for (const design of [undefined, "aqua"])
+  for (const theme of ["dark", "light"])
+    test(`the tab is accessible and contained: ${design ?? "original"} ${theme}`, async ({
+      page,
+    }) => {
+      await open(page, { design, theme, hourCycle: "12" });
+      await expect(part(page, "hour")).toBeVisible();
+      for (const width of [280, 390, 1280]) {
+        await page.setViewportSize({ width, height: 844 });
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        ).toBe(true);
+        // Every part of the date and time shows whole.
+        expect(
+          await page
+            .locator(".simple-converter .date-input")
+            .evaluateAll((fields) =>
+              fields.every((field) => field.scrollWidth <= field.clientWidth),
+            ),
+        ).toBe(true);
+      }
+      const { violations } = await new AxeBuilder({ page })
+        .exclude("footer")
+        .analyze();
+      expect(violations).toEqual([]);
+    });

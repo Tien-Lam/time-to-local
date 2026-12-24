@@ -1,19 +1,22 @@
 import { useEffect, useState } from "react";
 import type { DateChoiceProps } from "./DateChoice";
+import type { DateTimeChoiceProps } from "./DateTimeChoice";
 import { ActionButton } from "./ui/ActionButton";
 import { dateControlUrl } from "virtual:date-control-url";
 // Keep styling available even if the dynamic JS request fails or is retried.
 import "./DateChoice.css";
+import "./DateTimeChoice.css";
 
-type DateControl = typeof import("./DateChoice").DateChoice;
-let loadedControl: DateControl | undefined;
+type DateControls = typeof import("./DateChoice");
+let loadedControls: DateControls | undefined;
 
-export function DeferredDateChoice(props: DateChoiceProps) {
-  const [Control, setControl] = useState(() => loadedControl);
+/** Loads the date and time fields on first use, with an explicit retry. */
+function useDateControls() {
+  const [controls, setControls] = useState(() => loadedControls);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (Control) return;
+    if (controls) return;
     let active = true;
     setFailed(false);
     const timeout = setTimeout(() => {
@@ -25,14 +28,12 @@ export function DeferredDateChoice(props: DateChoiceProps) {
     // Chromium caches a rejected module load. A user-requested retry needs a
     // distinct URL for the same immutable file; no message/date enters it.
     if (attempt) url.searchParams.set("date-control-retry", String(attempt));
-    const load = import(/* @vite-ignore */ url.href) as Promise<
-      typeof import("./DateChoice")
-    >;
+    const load = import(/* @vite-ignore */ url.href) as Promise<DateControls>;
     void load.then(
       (module) => {
         clearTimeout(timeout);
-        loadedControl = module.DateChoice;
-        if (active) setControl(() => module.DateChoice);
+        loadedControls = module;
+        if (active) setControls(module);
       },
       () => {
         clearTimeout(timeout);
@@ -43,12 +44,26 @@ export function DeferredDateChoice(props: DateChoiceProps) {
       clearTimeout(timeout);
       active = false;
     };
-  }, [Control, attempt]);
+  }, [controls, attempt]);
+  return {
+    controls,
+    failed,
+    retry: () => setAttempt((value) => value + 1),
+  };
+}
 
-  if (Control) return <Control {...props} />;
+function Pending({
+  label,
+  failed,
+  retry,
+}: {
+  label: string;
+  failed: boolean;
+  retry: () => void;
+}) {
   return (
     <div className="date-choice">
-      <span className="date-choice-label">{props.label}</span>
+      <span className="date-choice-label">{label}</span>
       <div className="date-choice-control date-choice-pending">
         <p role="status">
           {failed ? "Unable to load dates." : "Loading date controls…"}
@@ -58,12 +73,32 @@ export function DeferredDateChoice(props: DateChoiceProps) {
             type="button"
             aria-label="Retry date controls"
             className="date-choice-retry"
-            onPress={() => setAttempt((value) => value + 1)}
+            onPress={retry}
           >
             Retry
           </ActionButton>
         )}
       </div>
+    </div>
+  );
+}
+
+export function DeferredDateChoice(props: DateChoiceProps) {
+  const { controls, ...state } = useDateControls();
+  return controls ? (
+    <controls.DateChoice {...props} />
+  ) : (
+    <Pending label={props.label} {...state} />
+  );
+}
+
+export function DeferredDateTimeChoice(props: DateTimeChoiceProps) {
+  const { controls, ...state } = useDateControls();
+  if (controls) return <controls.DateTimeChoice {...props} />;
+  const timed = props.civil.includes("T");
+  return (
+    <div className="date-time date-time-pending" data-timed={timed}>
+      <Pending label={timed ? "Date and time" : "Date"} {...state} />
     </div>
   );
 }

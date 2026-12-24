@@ -9,7 +9,7 @@ import { ControlIcon } from "../components/ui/ControlIcon";
 import { Input } from "../components/ui/Input";
 import { ZoneChoice } from "../components/Choices";
 import { SegmentedChoice } from "../components/SegmentedChoice";
-import { DateChoice } from "../components/DateChoice";
+import { DateChoice, DateTimeChoice } from "../components/DateChoice";
 import { Disclosure } from "../components/Disclosure";
 import { useTouchFeedback } from "../components/useTouchFeedback";
 import { AquaCatalog } from "./AquaCatalog";
@@ -43,6 +43,7 @@ function Gallery() {
   const [open, setOpen] = useState(true);
   const [zone, setZone] = useState("UTC");
   const [date, setDate] = useState("2026-04-09");
+  const [civil, setCivil] = useState("2026-04-09T15:00:00");
   const [format, setFormat] = useState("24");
   const [outcome, setOutcome] = useState("idle");
   return (
@@ -148,6 +149,18 @@ function Gallery() {
           For “3pm” without a timezone. A timezone in the message takes
           priority.
         </p>
+        <DateTimeChoice
+          civil={civil}
+          locale="en-AU"
+          hourCycle="12"
+          onChange={(part) =>
+            setCivil(
+              "date" in part
+                ? part.date + civil.slice(10)
+                : `${civil.slice(0, 10)}T${part.time}`,
+            )
+          }
+        />
         <Disclosure
           label="No timezone or date?"
           open={open}

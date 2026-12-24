@@ -2,6 +2,7 @@ const paths = {
   chevron: "m6 9 6 6 6-6",
   down: "M12 5v14m-6-6 6 6 6-6",
   edit: "M4 20h4L19 9l-4-4L4 16zm9-13 4 4",
+  swap: "M8 4v16m-4-4 4 4 4-4M16 20V4m-4 4 4-4 4 4",
   check: "m5 12 4 4L19 6",
 };
 

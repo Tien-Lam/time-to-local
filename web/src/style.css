@@ -214,6 +214,32 @@ main {
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
+.view-tabs {
+  display: flex;
+  gap: 24px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.view-tabs a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-size: var(--text-body);
+  font-weight: 500;
+  text-decoration: none;
+}
+.view-tabs a[aria-current] {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+@media (hover: hover) {
+  .view-tabs a:hover {
+    color: var(--ink);
+  }
+}
 .converter-intro {
   /* This early-painted paragraph must not move the editor when Geist loads. */
   font-family: Arial, sans-serif;
