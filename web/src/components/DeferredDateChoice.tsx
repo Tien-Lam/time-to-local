@@ -94,6 +94,9 @@ export function DeferredDateChoice(props: DateChoiceProps) {
 
 export function DeferredDateTimeChoice(props: DateTimeChoiceProps) {
   const { controls, ...state } = useDateControls();
+  // An overnight range on the last day of 9999 ends in a five-digit year.
+  if (/^[+-]/.test(props.civil))
+    return <p className="field-note">This date is too far away to edit.</p>;
   if (controls) return <controls.DateTimeChoice {...props} />;
   const timed = props.civil.includes("T");
   return (

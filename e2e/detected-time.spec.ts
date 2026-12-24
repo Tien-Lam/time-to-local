@@ -92,6 +92,33 @@ test("dragging along the day and choosing from the calendar convert too", async 
   await expect(page.locator(".detected-editor")).toBeVisible();
 });
 
+test("the slider steps from any minute and never backwards", async ({
+  page,
+}) => {
+  await open(page, "April 9, 2026 3:07pm UTC", "24");
+  await slider(page).press("ArrowLeft");
+  await expect(page.locator(".hero-time")).toHaveText("15:00");
+  await part(page, "hour").focus();
+  await page.keyboard.type("2350");
+  await slider(page).press("ArrowRight");
+  await expect(page.locator(".hero-time")).toHaveText("23:50");
+  await slider(page).press("ArrowLeft");
+  await expect(page.locator(".hero-time")).toHaveText("23:45");
+});
+
+test("a range ending in a five-digit year cannot be edited or break the page", async ({
+  page,
+}) => {
+  await open(page, "December 31, 9999 10pm-2am UTC", "24");
+  await page
+    .getByRole("button", { name: /^Edit date/ })
+    .last()
+    .click();
+  await expect(
+    page.getByText("This date is too far away to edit."),
+  ).toBeVisible();
+});
+
 test("a part left empty or half typed goes back to the time in use", async ({
   page,
 }) => {

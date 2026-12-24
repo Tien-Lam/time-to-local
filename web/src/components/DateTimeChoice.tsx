@@ -67,7 +67,12 @@ function DaySlider({
       : value > minutes
         ? Math.ceil
         : Math.floor;
-    const next = Math.min(snap(value / STEP) * STEP, LAST_STEP);
+    // The day's last minutes are past the last step, which must not pull back.
+    const next = Math.min(
+      snap(value / STEP) * STEP,
+      press.current ? LAST_STEP : Math.max(LAST_STEP, minutes),
+    );
+    if (press.current) press.current.value = undefined;
     if (next !== minutes) onChange(next);
   };
   return (
@@ -81,6 +86,7 @@ function DaySlider({
         value={minutes}
         onPointerDown={(event) => {
           cancelled.current = false;
+          if (event.button !== 0) return;
           press.current = {
             x: event.clientX,
             waiting: event.pointerType === "touch",
@@ -91,9 +97,15 @@ function DaySlider({
             press.current.waiting = false;
         }}
         onPointerUp={() => {
-          const { waiting, value } = press.current ?? {};
-          if (waiting && value !== undefined) move(value);
-          press.current = undefined;
+          // A tap, or one that drifted too little for the thumb to follow.
+          const value = press.current?.value;
+          if (value !== undefined) move(value);
+          // Firefox reports the final place just after this event.
+          const ended = press.current;
+          if (ended) ended.waiting = false;
+          setTimeout(() => {
+            if (press.current === ended) press.current = undefined;
+          });
         }}
         onPointerCancel={() => {
           cancelled.current = !!press.current?.waiting;
@@ -101,6 +113,7 @@ function DaySlider({
         }}
         onKeyDown={() => {
           cancelled.current = false;
+          press.current = undefined;
         }}
         onChange={(event) => {
           const value = Number(event.target.value);

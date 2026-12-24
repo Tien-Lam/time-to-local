@@ -255,6 +255,11 @@ test("a finger can drag along the day without scrolling the page", async ({
   await touch("touchStart", [{ x: at(6), y }]);
   await touch("touchEnd", []);
   await expect(hero(page)).toHaveText("16:00");
+  // So does one whose finger slips a little.
+  await touch("touchStart", [{ x: at(12), y }]);
+  await touch("touchMove", [{ x: at(12) + 10, y }]);
+  await touch("touchEnd", []);
+  await expect(hero(page)).toHaveText("22:00");
   await touch("touchStart", [{ x: at(18), y }]);
   for (let step = 1; step <= 10; step++)
     await touch("touchMove", [{ x: at(18), y: y - step * 15 }]);
@@ -262,7 +267,7 @@ test("a finger can drag along the day without scrolling the page", async ({
   await expect
     .poll(() => page.evaluate(() => scrollY))
     .toBeGreaterThan(scrolled);
-  await expect(hero(page)).toHaveText("16:00");
+  await expect(hero(page)).toHaveText("22:00");
 });
 async function context(page: Page) {
   const session = await page.context().newCDPSession(page);
