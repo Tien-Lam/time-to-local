@@ -10,6 +10,8 @@ export interface WheelItem {
 // Enough turns that a hard flick cannot reach the end before it recenters.
 const TURNS = 5;
 const SETTLE_MS = 120;
+/** How often a wheel is put back on its row before its position is accepted. */
+const MAX_RETURNS = 5;
 
 const modulo = (value: number, size: number) => ((value % size) + size) % size;
 
@@ -39,13 +41,20 @@ export function Wheel({
   const target = useRef<number>(undefined);
   /** Row a press stopped the user's own movement on, not committed yet. */
   const stopped = useRef<number>(undefined);
+  const returns = useRef(0);
   const animate = useRef(false);
   const touching = useRef(false);
   /** A pointer is down somewhere on the page. */
   const pressing = useRef(false);
   /** The wheel moved and its row is not committed yet. */
   const pending = useRef(false);
-  const drag = useRef<{ y: number; top: number; moved: boolean }>(undefined);
+  const drag = useRef<{
+    y: number;
+    top: number;
+    /** Where the pointer has put the wheel. */
+    at: number;
+    moved: boolean;
+  }>(undefined);
   const typed = useRef({ text: "", at: 0 });
   const latest = useRef({ index, count, onChange });
   latest.current = { index, count, onChange };
@@ -100,14 +109,19 @@ export function Wheel({
       if (Math.abs(wheel.scrollTop - top) >= 1) {
         scrollToRow(target.current, false);
         // On a busy page the browser's animation can still move the wheel after
-        // this. Keep the target until it rests there, so that is not a choice.
-        if (Math.abs(wheel.scrollTop - top) < 1) {
+        // this, or hold it a moment longer. Keep the target until it rests there,
+        // so that is not a choice.
+        if (
+          Math.abs(wheel.scrollTop - top) < 1 ||
+          returns.current++ < MAX_RETURNS
+        ) {
           awaitRest();
           return;
         }
       }
       target.current = undefined;
     }
+    returns.current = 0;
     const row = Math.round(wheel.scrollTop / height);
     const next = modulo(row, count);
     // Moving the rows under a resting finger would interrupt its gesture.
@@ -370,12 +384,22 @@ export function Wheel({
         row.addEventListener("touchend", lifted);
         row.addEventListener("touchcancel", lifted);
       }}
+      // Safari can start its own drag and drop on a second press, which takes
+      // the pointer away from the wheel.
+      onDragStart={(event) => event.preventDefault()}
       onPointerDown={(event) => {
         if (event.pointerType !== "mouse" || event.button !== 0) return;
+        // A wheel still on its way to a chosen row is dragged from that row:
+        // Safari can show another one for a moment.
+        const top =
+          target.current === undefined
+            ? event.currentTarget.scrollTop
+            : target.current * rowHeight();
         interrupt();
         drag.current = {
           y: event.clientY,
-          top: event.currentTarget.scrollTop,
+          top,
+          at: top,
           moved: false,
         };
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -387,18 +411,29 @@ export function Wheel({
         if (!start.moved && Math.abs(distance) < 4) return;
         start.moved = true;
         event.currentTarget.dataset.dragging = "true";
-        event.currentTarget.scrollTop = start.top - distance;
+        const { scrollHeight, clientHeight } = event.currentTarget;
+        start.at = Math.max(
+          0,
+          Math.min(scrollHeight - clientHeight, start.top - distance),
+        );
+        event.currentTarget.scrollTop = start.at;
       }}
       onLostPointerCapture={(event) => {
         const wheel = event.currentTarget;
-        const moved = drag.current?.moved;
+        const { moved, at = 0 } = drag.current ?? {};
         // The click that ends a drag still needs to know it was one.
         setTimeout(() => (drag.current = undefined));
         if (!moved) return;
         delete wheel.dataset.dragging;
-        const row = Math.round(wheel.scrollTop / rowHeight());
+        // An earlier animation can still move the wheel on a busy page, so the
+        // pointer decides the row and not where the wheel is now.
+        const row = Math.round(at / rowHeight());
         scrollToRow(row, true);
+        // Safari can snap back to the row it rested on before the drag, which
+        // is not a choice either, even when the wheel is already in place.
+        target.current = row;
         commit(modulo(row, count));
+        awaitRest();
       }}
       onClick={(event) => {
         const height = rowHeight();

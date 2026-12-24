@@ -23308,5 +23308,359 @@
     "text": "Daily at 9am ET, April 13-17, May 4 closed",
     "instants": ["2026-04-13T13:00:00Z"],
     "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 6am in Ho Chi Minh City on 2 Jan 2027",
+    "text": "6am in Ho Chi Minh City on 2 Jan 2027",
+    "instants": ["2027-01-01T23:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 6am in ho chi minh city on 2 jan 2027",
+    "text": "6am in ho chi minh city on 2 jan 2027",
+    "instants": ["2027-01-01T23:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 6am Ho Chi Minh City time on 2 Jan 2027",
+    "text": "6am Ho Chi Minh City time on 2 Jan 2027",
+    "instants": ["2027-01-01T23:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: Ho Chi Minh City: 6am on 2 Jan 2027",
+    "text": "Ho Chi Minh City: 6am on 2 Jan 2027",
+    "instants": ["2027-01-01T23:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 6am (Ho Chi Minh City) on 2 Jan 2027",
+    "text": "6am (Ho Chi Minh City) on 2 Jan 2027",
+    "instants": ["2027-01-01T23:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 6am in Ho Chi Minh City, Vietnam on 2 Jan 2027",
+    "text": "6am in Ho Chi Minh City, Vietnam on 2 Jan 2027",
+    "instants": ["2027-01-01T23:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 6am, Ho Chi Minh City, 2 Jan 2027",
+    "text": "6am, Ho Chi Minh City, 2 Jan 2027",
+    "instants": ["2027-01-01T23:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 6am in Saigon on 2027-01-02",
+    "text": "6am in Saigon on 2027-01-02",
+    "instants": ["2027-01-01T23:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 6am in london on 2 Jan 2027",
+    "text": "6am in london on 2 Jan 2027",
+    "instants": ["2027-01-02T06:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: In London, 6am on 2 Jan 2027",
+    "text": "In London, 6am on 2 Jan 2027",
+    "instants": ["2027-01-02T06:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 2 Jan 2027, 6am, London",
+    "text": "2 Jan 2027, 6am, London",
+    "instants": ["2027-01-02T06:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 6am in London on 1/2/2027",
+    "text": "6am in London on 1/2/2027",
+    "instants": ["2027-01-02T06:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 6am in Doha on 2 Jan 2027",
+    "text": "6am in Doha on 2 Jan 2027",
+    "instants": ["2027-01-02T03:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 6am in St. Louis on 2 Jan 2027",
+    "text": "6am in St. Louis on 2 Jan 2027",
+    "instants": ["2027-01-02T12:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 6am in Washington, D.C. on 2 Jan 2027",
+    "text": "6am in Washington, D.C. on 2 Jan 2027",
+    "instants": ["2027-01-02T11:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 6am in Denver, CO on 2 Jan 2027",
+    "text": "6am in Denver, CO on 2 Jan 2027",
+    "instants": ["2027-01-02T13:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 6am in Cambridge, UK on 2 Jan 2027",
+    "text": "6am in Cambridge, UK on 2 Jan 2027",
+    "instants": ["2027-01-02T06:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 6am in Cambridge, MA on 2 Jan 2027",
+    "text": "6am in Cambridge, MA on 2 Jan 2027",
+    "instants": ["2027-01-02T11:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 6am in Vancouver, WA on 2 Jan 2027",
+    "text": "6am in Vancouver, WA on 2 Jan 2027",
+    "instants": ["2027-01-02T14:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 6am in London next Friday",
+    "text": "6am in London next Friday",
+    "instants": ["2026-04-17T05:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 3pm in Nice on 2 Jan 2027",
+    "text": "3pm in Nice on 2 Jan 2027",
+    "instants": ["2027-01-02T14:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: In London, 3pm EST on 2 Jan 2027",
+    "text": "In London, 3pm EST on 2 Jan 2027",
+    "instants": ["2027-01-02T20:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 2 Jan 2027 3pm Nice to meet you",
+    "text": "2 Jan 2027 3pm Nice to meet you",
+    "instants": ["2027-01-02T09:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: Charlotte: 3pm on 2 Jan 2027",
+    "text": "Charlotte: 3pm on 2 Jan 2027",
+    "instants": ["2027-01-02T09:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: a name that several timezones share",
+    "text": "6am in Birmingham on 2 Jan 2027",
+    "instants": [],
+    "warning": "Couldn't identify the city “Birmingham”"
+  },
+  {
+    "name": "city: 6am in Paris, TX on 2 Jan 2027",
+    "text": "6am in Paris, TX on 2 Jan 2027",
+    "instants": ["2027-01-02T12:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 6am in Berlin, DE on 2 Jan 2027",
+    "text": "6am in Berlin, DE on 2 Jan 2027",
+    "instants": ["2027-01-02T05:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 6am in Toronto, CA on 2 Jan 2027",
+    "text": "6am in Toronto, CA on 2 Jan 2027",
+    "instants": ["2027-01-02T11:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 6am in Mumbai, IN on 2 Jan 2027",
+    "text": "6am in Mumbai, IN on 2 Jan 2027",
+    "instants": ["2027-01-02T00:30:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 6am in Casablanca, MA on 2 July 2026",
+    "text": "6am in Casablanca, MA on 2 July 2026",
+    "instants": ["2026-07-02T05:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 6am in Perth, WA on 2 Jan 2027",
+    "text": "6am in Perth, WA on 2 Jan 2027",
+    "instants": ["2027-01-01T22:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 6am in Tbilisi, Georgia on 2 Jan 2027",
+    "text": "6am in Tbilisi, Georgia on 2 Jan 2027",
+    "instants": ["2027-01-02T02:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 6am in Athens, Georgia on 2 Jan 2027",
+    "text": "6am in Athens, Georgia on 2 Jan 2027",
+    "instants": ["2027-01-02T11:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 6am in Portland, ME on 2 Jan 2027",
+    "text": "6am in Portland, ME on 2 Jan 2027",
+    "instants": ["2027-01-02T11:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 6am in London, Ontario on 2 Jan 2027",
+    "text": "6am in London, Ontario on 2 Jan 2027",
+    "instants": ["2027-01-02T11:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 6am in Kingston, ON on 2 Jan 2027",
+    "text": "6am in Kingston, ON on 2 Jan 2027",
+    "instants": ["2027-01-02T11:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 6am in Doha, Qatar on 2 Jan 2027",
+    "text": "6am in Doha, Qatar on 2 Jan 2027",
+    "instants": ["2027-01-02T03:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 6am in Houston, TX 77002 on 2 Jan 2027",
+    "text": "6am in Houston, TX 77002 on 2 Jan 2027",
+    "instants": ["2027-01-02T12:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: April 9, 2026 3pm in London, OK?",
+    "text": "April 9, 2026 3pm in London, OK?",
+    "instants": ["2026-04-09T14:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: April 9, 2026 8pm in London, New York, and Tokyo",
+    "text": "April 9, 2026 8pm in London, New York, and Tokyo",
+    "instants": ["2026-04-09T19:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: April 9, 2026 9am in New York, LA and Chicago",
+    "text": "April 9, 2026 9am in New York, LA and Chicago",
+    "instants": ["2026-04-09T13:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: April 9, 2026 3PM IN BOSTON, OR CALL ME",
+    "text": "April 9, 2026 3PM IN BOSTON, OR CALL ME",
+    "instants": ["2026-04-09T19:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: Works for me at 3pm, Sydney",
+    "text": "Works for me at 3pm, Sydney",
+    "instants": ["2026-04-06T09:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: April 9, 2026 3pm Liverpool v Arsenal",
+    "text": "April 9, 2026 3pm Liverpool v Arsenal",
+    "instants": ["2026-04-09T09:15:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 5PM IN LONDON, ON 2 JAN 2027",
+    "text": "5PM IN LONDON, ON 2 JAN 2027",
+    "instants": ["2027-01-02T17:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 5pm in London, ON 2 January 2027",
+    "text": "5pm in London, ON 2 January 2027",
+    "instants": ["2027-01-02T17:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: April 9, 2026 5PM IN WARSAW, IN PERSON",
+    "text": "April 9, 2026 5PM IN WARSAW, IN PERSON",
+    "instants": ["2026-04-09T15:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: April 9, 2026 5pm in Miami, OK?",
+    "text": "April 9, 2026 5pm in Miami, OK?",
+    "instants": ["2026-04-09T21:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 6am in San Jose, CA on 2 Jan 2027",
+    "text": "6am in San Jose, CA on 2 Jan 2027",
+    "instants": ["2027-01-02T14:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 6am in Panama City, FL on 2 Jan 2027",
+    "text": "6am in Panama City, FL on 2 Jan 2027",
+    "instants": ["2027-01-02T12:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 6am in San Juan, PR on 2 Jan 2027",
+    "text": "6am in San Juan, PR on 2 Jan 2027",
+    "instants": ["2027-01-02T10:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: April 9, 2026 5pm in Naples, Florida and online",
+    "text": "April 9, 2026 5pm in Naples, Florida and online",
+    "instants": ["2026-04-09T21:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: 6am in Eilat, IL on 2 Jan 2027",
+    "text": "6am in Eilat, IL on 2 Jan 2027",
+    "instants": [],
+    "warning": "Couldn't identify the city “Eilat"
+  },
+  {
+    "name": "city: 6am in Fremantle, WA on 2 Jan 2027",
+    "text": "6am in Fremantle, WA on 2 Jan 2027",
+    "instants": [],
+    "warning": "Couldn't identify the city “Fremantle"
+  },
+  {
+    "name": "city: 6am in Conference Room, OK?",
+    "text": "6am in Conference Room, OK?",
+    "instants": [],
+    "warning": "Couldn't identify the city “Conference Room"
+  },
+  {
+    "name": "city: 6am in Batumi, Georgia on 2 Jan 2027",
+    "text": "6am in Batumi, Georgia on 2 Jan 2027",
+    "instants": [],
+    "warning": "Couldn't identify the city “Batumi"
+  },
+  {
+    "name": "city: 6am in Oxford, TX on 2 Jan 2027",
+    "text": "6am in Oxford, TX on 2 Jan 2027",
+    "instants": [],
+    "warning": "Couldn't identify the city “Oxford Texas"
+  },
+  {
+    "name": "city: April 9, 2026 3pm in London, VA to follow up",
+    "text": "April 9, 2026 3pm in London, VA to follow up",
+    "instants": ["2026-04-09T14:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "city: April 9, 2026 3pm in Adak, AK",
+    "text": "April 9, 2026 3pm in Adak, AK",
+    "instants": ["2026-04-10T00:00:00Z"],
+    "sourceZone": "Asia/Kathmandu"
   }
 ]

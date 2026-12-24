@@ -14,12 +14,14 @@ import { ComboBox } from "react-aria-components/ComboBox";
 import { Group } from "react-aria-components/Group";
 import {
   AMBIGUOUS,
-  cityAliases,
+  normalizeName,
   offsetZone,
-  resolveCity,
+  countryNames,
+  placeNames,
   zoneIds,
   zoneName,
 } from "../engine/zones";
+import { FORMER_ZONES } from "../engine/gazetteer";
 import { diagnostic } from "../platform/diagnostics";
 import type { Preferences } from "../platform/preferences";
 
@@ -149,29 +151,19 @@ export function AppearanceChoice({
   );
 }
 
-const normalize = (value: string) =>
-  value
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .replaceAll("_", " ")
-    .trim();
-const zoneLabels = new Set(zoneIds.map((zone) => normalize(zoneName(zone))));
 const timezoneOptions: Option[] = [
   { id: "UTC", label: "UTC" },
   ...zoneIds
     .filter((zone) => zone !== "UTC")
     .map((zone) => ({ id: zone, label: zoneName(zone), description: zone })),
-  ...cityAliases
-    .filter((city) => !zoneLabels.has(normalize(city)))
-    .map((city) => ({
-      id: city,
-      label:
-        city.length <= 3
-          ? city.toUpperCase()
-          : city.replace(/\b\w/g, (c) => c.toUpperCase()),
-      description: resolveCity(city).zones[0],
-    })),
+  ...[...placeNames, ...countryNames]
+    // The timezone itself is already listed under its own name.
+    .filter(
+      ({ name, zone }, index, all) =>
+        normalizeName(name) !== normalizeName(zoneName(zone)) &&
+        all.findIndex((place) => place.name === name) === index,
+    )
+    .map(({ name, zone }) => ({ id: name, label: name, description: zone })),
 ];
 // Abbreviations denote fixed offsets; choosing a regional city would silently
 // replace their meaning in summer. Require an explicit choice of fixed offset.
@@ -188,13 +180,34 @@ for (const [abbreviation, meanings] of Object.entries(AMBIGUOUS)) {
       });
   }
 }
+const placeIds = new Set(
+  [...placeNames, ...countryNames].map(({ name }) => name),
+);
 const searchText = new Map(
   timezoneOptions.map((option) => [
     option.id,
-    normalize(`${option.id} ${option.label} ${option.description || ""}`),
+    normalizeName(`${option.id} ${option.label} ${option.description || ""}`),
   ]),
 );
+/** "New York" finds that city, and "America/New_York" every place on its clock. */
+const matches = (option: string, query: string) =>
+  (placeIds.has(option) && !query.includes("/")
+    ? normalizeName(option)
+    : (searchText.get(option) ?? normalizeName(option))
+  ).includes(normalizeName(query));
 const optionIds = new Set(timezoneOptions.map((option) => option.id));
+const placeByName = new Map(
+  [...placeIds].map((name) => [normalizeName(name), name]),
+);
+/** The option of a value saved under an earlier spelling or timezone name. */
+const optionId = (value: string) =>
+  [
+    value,
+    FORMER_ZONES[value],
+    value === value.toLowerCase()
+      ? placeByName.get(normalizeName(value))
+      : undefined,
+  ].find((id) => id !== undefined && optionIds.has(id));
 
 export function ZoneChoice({
   id,
@@ -219,7 +232,7 @@ export function ZoneChoice({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
   const selectedOptions = useMemo(
-    () => timezoneOptions.filter((option) => option.id === value),
+    () => timezoneOptions.filter((option) => option.id === optionId(value)),
     [value],
   );
   const options = choicesLoaded ? timezoneOptions : selectedOptions;
@@ -252,7 +265,7 @@ export function ZoneChoice({
           commit(next);
         }
       }}
-      value={optionIds.has(value) ? value : null}
+      value={optionId(value) ?? null}
       onChange={(key) => {
         if (key !== null) {
           setDraft(String(key));
@@ -260,9 +273,7 @@ export function ZoneChoice({
         }
       }}
       defaultItems={options}
-      defaultFilter={(text, query) =>
-        (searchText.get(text) || normalize(text)).includes(normalize(query))
-      }
+      defaultFilter={matches}
       allowsCustomValue
       allowsEmptyCollection
       isInvalid={invalid}

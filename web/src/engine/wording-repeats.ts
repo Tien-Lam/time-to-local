@@ -1,3 +1,4 @@
+import { dayIndex, dayStart } from "./calendar-words";
 import {
   REPEATING,
   abbreviations,
@@ -17,9 +18,7 @@ export interface Repeat {
   trailing: boolean;
 }
 
-const NAMES = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
-const day =
-  "(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:days?)?(?![a-z])(?:\\.(?=[ \\t]?(?:[\\d,–&/:(-]|and\\b|to\\b|at\\b[ \\t]\\d|thr|mon|tue|wed|thu|fri|sat|sun)))?";
+const day = `(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:days?)?(?![a-z])(?:\\.(?=[ \\t]?(?:[\\d,–&/:(-]|and\\b|to\\b|at\\b[ \\t]\\d|thr|${dayStart})))?`;
 const every = "(?:(?:every|each)[ \\t])?";
 const days = `(?:${[
   `${every}${day}[ \\t]?(?:-|–|—|to|through|thru|till?)[ \\t]?${every}${day}`,
@@ -105,7 +104,7 @@ function daysOf(phrase: string): Set<number> {
   if (/weekday/.test(written)) return new Set([1, 2, 3, 4, 5]);
   if (/weekend/.test(written)) return new Set([0, 6]);
   const named = [...written.matchAll(rule(day))].map(([name]) =>
-    NAMES.indexOf(name.slice(0, 3)),
+    dayIndex(name),
   );
   if (!named.length) return new Set([0, 1, 2, 3, 4, 5, 6]);
   if (named.length > 2 || !/[-–—]|\b(?:to|through|thru|till?)\b/.test(written))

@@ -1,4 +1,11 @@
-import { cityZones, explicitZones, offsetMinutes, validZone } from "./zones";
+import { dayStem, monthStart } from "./calendar-words";
+import {
+  cityZones,
+  explicitZones,
+  offsetMinutes,
+  usRegions,
+  validZone,
+} from "./zones";
 import {
   abbreviations,
   clockEnd,
@@ -12,7 +19,7 @@ import {
 } from "./wording-patterns";
 import type { Rule } from "./wording-patterns";
 
-const zoneNext = `(?=${gap}\\(?(?:(?:${abbreviations})\\b|${offset}|(?:Pacific|Eastern|Central|Mountain)\\b(?![ \\t](?!time)[a-z])|${iana}))`;
+const zoneNext = `(?=${gap}\\(?(?:(?:${abbreviations})\\b|${offset}|(?:${usRegions})\\b(?![ \\t](?!time)[a-z])|${iana}))`;
 const clock24 = "(?:[01]\\d|2[0-3]):?[0-5]\\d";
 const ZONE_AHEAD = rule(
   `^${gap}\\(?(?:${offset}|${iana}|(?:${abbreviations})\\b|\\w+)(?:[ \\t]time\\b)?\\)?`,
@@ -26,7 +33,7 @@ const SCORE = rule(
   "\\b(?:(?<!sign[ \\t]|open[ \\t])(?:up|down|over)[ \\t]|final(?:[ \\t](?:score|was))*[ \\t:]{1,3}|(?:won|win|lead|leads|led|leading|trail|trails|trailing|lost|lose|beat|beats|defeated|finished|score|scored)\\b[^\\n.;]{0,30})$",
   "i",
 );
-const shortMonth = "(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)";
+const shortMonth = `(?:${monthStart.toUpperCase()})`;
 const uppercase = (word: string) => word === word.toUpperCase();
 const colon = (digits: string) => `${digits.slice(0, 2)}:${digits.slice(-2)}`;
 const wholeClock =
@@ -58,8 +65,9 @@ const bareRange = (clocks: string[]) =>
     : clocks.map((clock) => clock.replace(/^(\d):/, "0$1:").slice(0, 5))
   ).join(" - ");
 /** "after 5 CT scans", "a 2-1 ET win": the letters are not a timezone. */
-const COUNTED =
-  /^[ \t]{0,2}(?:(?:win|loss|victory|defeat|draw|scan|patient|score)\b|(?!(?:is|was|this|as|us|thanks|always|unless|across|perhaps|sometimes|plus|works|starts|begins|ends|opens|closes|kicks|goes|runs|airs|lasts|means|hours|days|doors|gates|guys|folks|weekdays|weekends|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|tues|thurs|sundays)\b)[a-z]+s\b)/;
+const COUNTED = new RegExp(
+  `^[ \\t]{0,2}(?:(?:win|loss|victory|defeat|draw|scan|patient|score)\\b|(?!(?:is|was|this|as|us|thanks|always|unless|across|perhaps|sometimes|plus|works|starts|begins|ends|opens|closes|kicks|goes|runs|airs|lasts|means|hours|days|doors|gates|guys|folks|weekdays|weekends|(?:${dayStem})days?|tues|thurs|sundays)\\b)[a-z]+s\\b)`,
+);
 /** Whether numbers before a timezone are a date, a score or a count of things. */
 function notHours(match: RegExpMatchArray): boolean {
   const { from, to } = match.groups!;
@@ -391,7 +399,7 @@ export const LABELS: Rule[] = [
   // "UK: 5:01 am UTC", "US Pacific: 9:01 pm PDT".
   [
     rule(
-      `(?<keep>${labelStart})(?<label>[A-Z]{2,6}|US (?:Pacific|Eastern|Central|Mountain)):[ \\t]{0,3}(?=${wholeClock}(?:${gap}(?:[-–]|to\\b)${gap}${wholeClock})?${gap}\\(?(?<zone>${zoneToken})\\b)`,
+      `(?<keep>${labelStart})(?<label>[A-Z]{2,6}|US (?:${usRegions})):[ \\t]{0,3}(?=${wholeClock}(?:${gap}(?:[-–]|to\\b)${gap}${wholeClock})?${gap}\\(?(?<zone>${zoneToken})\\b)`,
       "g",
     ),
     ({ groups }) => {
@@ -419,7 +427,7 @@ export const LABELS: Rule[] = [
   // label may be a person, and "London: 4pm - 5pm EST" writes its zone.
   [
     rule(
-      `(?<keep>${labelStart})(?<city>\\p{Lu}[\\p{L}.'-]*(?:[ \\t]\\p{Lu}[\\p{L}.'-]*){0,2}):[ \\t]{0,3}(?=${wholeClock}(?:${gap}(?:[-–]|to\\b)${gap}${wholeClock}(?!${gap},${gap}(?:on[ \\t])?(?:${weekday}|today\\b|tomorrow\\b|${writtenDate}))|${gap}(?:on[ \\t])?(?:${weekday}|today\\b|tomorrow\\b|${writtenDate}))?[ \\t]{0,3}(?:$|[\\n|;.]|,(?!${gap}\\d{4}\\b|${gap}(?:on[ \\t])?(?:${weekday}|today\\b|tomorrow\\b|${writtenDate})${gap},?${gap}\\(?(?:${zoneToken}|(?:Pacific|Eastern|Central|Mountain|my|your|our|local)\\b)|${gap}\\(?(?:(?:and|or|&)[ \\t])?(?:${wholeClock}|${zoneToken}|(?:Pacific|Eastern|Central|Mountain|my|your|our|local)\\b))|[-–—][ \\t]\\p{L}))`,
+      `(?<keep>${labelStart})(?<city>\\p{Lu}[\\p{L}.'-]*(?:[ \\t]\\p{Lu}[\\p{L}.'-]*){0,3}):[ \\t]{0,3}(?=${wholeClock}(?:${gap}(?:[-–]|to\\b)${gap}${wholeClock}(?!${gap},${gap}(?:on[ \\t])?(?:${weekday}|today\\b|tomorrow\\b|${writtenDate}))|${gap}(?:on[ \\t])?(?:${weekday}|today\\b|tomorrow\\b|${writtenDate}))?[ \\t]{0,3}(?:$|[\\n|;.]|,(?!${gap}\\d{4}\\b|${gap}(?:on[ \\t])?(?:${weekday}|today\\b|tomorrow\\b|${writtenDate})${gap},?${gap}\\(?(?:${zoneToken}|(?:${usRegions}|my|your|our|local)\\b)|${gap}\\(?(?:(?:and|or|&)[ \\t])?(?:${wholeClock}|${zoneToken}|(?:${usRegions}|my|your|our|local)\\b))|[-–—][ \\t]\\p{L}))`,
       "giu",
     ),
     ({ groups }) => {

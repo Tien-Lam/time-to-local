@@ -5,11 +5,9 @@ import type { Parser, Refiner } from "chrono-node";
 import type { ParsedComponents } from "chrono-node";
 import type { Temporal as TemporalTypes } from "@js-temporal/polyfill";
 import { temporal as Temporal } from "./temporal";
-import { REPEATING } from "./wording-patterns";
-import { AMBIGUOUS, FIXED, REGIONAL, cityZones } from "./zones";
-const abbreviations = Object.keys({ ...FIXED, ...AMBIGUOUS, ...REGIONAL }).join(
-  "|",
-);
+import { REPEATING, abbreviations } from "./wording-patterns";
+import { dateStart, dayIndex, dayName, monthSpellings } from "./calendar-words";
+import { cityZones, usRegions } from "./zones";
 export const dateParts = ["year", "month", "day"] as const;
 const dateOf = (c: ParsedComponents): TemporalTypes.PlainDate =>
   Temporal.PlainDate.from({
@@ -31,14 +29,9 @@ function weekdayBeside(
     before.match(
       new RegExp(`${WEEKDAY.source}[ \\t,]*(?:the[ \\t]*)?$`, "i"),
     )?.[1];
-  return name
-    ? ["sun", "mon", "tue", "wed", "thu", "fri", "sat"].indexOf(
-        name.toLowerCase(),
-      )
-    : undefined;
+  return name ? dayIndex(name.toLowerCase()) : undefined;
 }
-const WEEKDAY =
-  /\b(mon|tue|wed|thu|fri|sat|sun)(?:day|s|sday|nesday|rs|rsday|urday)?\b/i;
+const WEEKDAY = new RegExp(`\\b${dayName}\\b`, "i");
 /** How the rest of a message places a bare weekday that is not the coming one. */
 export type WeekdayPlace =
   { after: number } | { date: TemporalTypes.PlainDate } | { nearest: true };
@@ -84,12 +77,12 @@ const SCORE_CUE =
   /(?:\b(?:from|between|at|open|hours|daily|today|tomorrow|tonight|call|meet(?:ing)?|time)|@|:)[ \t]+$/i;
 const startsWithCity = (words: string[]) =>
   words.some((_, i) => cityZones(words.slice(0, i + 1).join(" ")).length > 0);
+const US_REGION_AFTER = new RegExp(`^[ \\t]+(?:US[ \\t]+)?(?:${usRegions})\\b`);
 /** Whether "9 - 12 Central" or "2 - 4 Tokyo time" is hours in a zone. */
 function isHours(before: string, range: string, after: string): boolean {
-  if (/^[ \t]+(?:US[ \t]+)?(?:Pacific|Eastern|Central|Mountain)\b/.test(after))
-    return true;
+  if (US_REGION_AFTER.test(after)) return true;
   const place = after.match(
-    /^((?:[ \t]+\p{Lu}[\p{L}.'-]*){1,3})([ \t]+time\b)?/u,
+    /^((?:[ \t]+\p{Lu}[\p{L}.'-]*){1,4})([ \t]+time\b)?/u,
   );
   if (!place || !startsWithCity(place[1].trim().split(/[ \t]+/))) return false;
   if (place[2]) return true;
@@ -100,16 +93,14 @@ function isHours(before: string, range: string, after: string): boolean {
   return from < to && !words.some((_, i) => startsWithCity(words.slice(i)));
 }
 const CLOCK = /\d[:.]\d\d\b|\d[ \t]?[ap]\.?m\b|\bnoon\b|\bmidnight\b/i;
-const DATE_WORD =
-  /\b(?:mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i;
+const DATE_WORD = new RegExp(`\\b(?:${dateStart})[a-z]*\\b`, "i");
 type WrittenDateParser = Parser & {
   innerExtract: (
     context: ParsingContext,
     match: RegExpMatchArray,
   ) => ReturnType<Parser["extract"]>;
 };
-const monthName =
-  "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\b";
+const monthName = `(?:${monthSpellings})\\b`;
 const monthAfter = new RegExp(`^[ \\t]*${monthName}`, "i");
 const dayBefore = /(?<![\w:./-])\d{1,2}(?:st|nd|rd|th)?[ \t]+$/i;
 // Whether the digits after a month belong to other text: "April, 11 April" is
@@ -829,7 +820,10 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
   // the coming one, or the nearest that falls on the stated weekday.
   parser.parsers.push({
     pattern: () =>
-      /(?<![\w-])(?:(?:on[ \t]+)?(mon|tue|wed|thu|fri|sat|sun)(?:day|s|sday|nesday|rs|rsday|urday)?,?[ \t]+(?:the[ \t]+)?|on[ \t]+the[ \t]+)(\d{1,2})(?:st|nd|rd|th)\b(?=[ \t]*(?:$|[\n,.;:!?)@]|(?:at|from|after|before|by|between|until|to|and)\b|\d))/i,
+      new RegExp(
+        `(?<![\\w-])(?:(?:on[ \\t]+)?${dayName},?[ \\t]+(?:the[ \\t]+)?|on[ \\t]+the[ \\t]+)(\\d{1,2})(?:st|nd|rd|th)\\b(?=[ \\t]*(?:$|[\\n,.;:!?)@]|(?:at|from|after|before|by|between|until|to|and)\\b|\\d))`,
+        "i",
+      ),
     extract: (context, match) => {
       const components = context.createParsingComponents({});
       const today = Temporal.PlainDate.from({
@@ -838,11 +832,7 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
         day: components.get("day")!,
       });
       const day = +match[2];
-      const weekday = match[1]
-        ? ["sun", "mon", "tue", "wed", "thu", "fri", "sat"].indexOf(
-            match[1].toLowerCase(),
-          )
-        : undefined;
+      const weekday = match[1] ? dayIndex(match[1].toLowerCase()) : undefined;
       const first = today.with({ day: 1 });
       const date = [0, 1, -1, 2, -2, 3]
         .map((months) => first.add({ months }))

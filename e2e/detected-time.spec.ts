@@ -108,6 +108,69 @@ test("scrolling, tapping and dragging a wheel choose the centred row", async ({
   await expect.poll(() => centred(page, "Hour")).toBe("17");
 });
 
+test("dragging a wheel twice from the same place moves it twice", async ({
+  page,
+}, info) => {
+  test.skip(/emulation/.test(info.project.name), "Mouse dragging");
+  await open(page, "April 9, 2026 7pm UTC", "24");
+  const hour = wheel(page, "Hour");
+  await expect.poll(() => centred(page, "Hour")).toBe("19");
+  await hour.scrollIntoViewIfNeeded();
+  const box = (await hour.boundingBox())!;
+  const x = box.x + box.width / 2,
+    y = box.y + box.height / 2;
+  // Safari takes the second press for dragging the page's content.
+  for (const chosen of ["17", "15"]) {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + 72, { steps: 4 });
+    await page.mouse.up();
+    await expect(page.locator(".hero-time")).toHaveText(`${chosen}:00`);
+    await expect.poll(() => centred(page, "Hour")).toBe(chosen);
+  }
+});
+
+test("a second drag starts from the row the first one chose", async ({
+  page,
+}, info) => {
+  test.skip(/emulation/.test(info.project.name), "Mouse dragging");
+  await open(page, "April 9, 2026 7pm UTC", "24");
+  const hour = wheel(page, "Hour");
+  await expect.poll(() => centred(page, "Hour")).toBe("19");
+  await hour.scrollIntoViewIfNeeded();
+  // Both drags in one task, with the wheel moved between them as Safari does.
+  await hour.evaluate((element) => {
+    const row = parseFloat(getComputedStyle(element.children[0]).height);
+    const send = (type: string, clientY: number) =>
+      element.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          pointerId: 1,
+          pointerType: "mouse",
+          button: type === "pointermove" ? -1 : 0,
+          buttons: 1,
+          clientY,
+        }),
+      );
+    element.setPointerCapture = () => {};
+    send("pointerdown", 100);
+    send("pointermove", 100 + row * 2);
+    send("lostpointercapture", 100 + row * 2);
+    element.scrollTop += row * 2;
+    return new Promise<void>((resolve) =>
+      setTimeout(() => {
+        send("pointerdown", 100);
+        send("pointermove", 100 + row * 2);
+        send("lostpointercapture", 100 + row * 2);
+        send("pointerup", 100 + row * 2);
+        resolve();
+      }),
+    );
+  });
+  await expect(page.locator(".hero-time")).toHaveText("15:00");
+  await expect.poll(() => centred(page, "Hour")).toBe("15");
+});
+
 test("days follow the month and a skipped hour is explained", async ({
   page,
 }) => {
@@ -195,7 +258,7 @@ test("the detected timezone can be replaced by typing or choosing", async ({
   await zoneField(page).fill("");
   await expect(page.locator(".hero-time")).toHaveText(["21:00", "07:00"]);
   // "la" is Los Angeles, but the finished word names no listed timezone.
-  await zoneField(page).pressSequentially("Lahore");
+  await zoneField(page).pressSequentially("Lakewood");
   await expect(page.locator(".detected-zone .field-note")).toContainText(
     "Still using CST · US Central Standard or CST · China Standard",
   );

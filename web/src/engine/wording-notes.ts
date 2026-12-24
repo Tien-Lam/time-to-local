@@ -1,3 +1,4 @@
+import { usRegions } from "./zones";
 import {
   abbreviations,
   clockEnd,
@@ -29,8 +30,8 @@ export interface ZoneNote {
 }
 
 const token = `(?:${offset}|${iana}|${abbreviations})\\b(?!/)`;
-const named = `(?:${token}|(?:US[ \\t])?(?:Pacific|Eastern|Central|Mountain)(?:[ \\t]time)?\\b|(?:${names})\\b)`;
-const place = `(?:(?:${countries})\\b|\\p{L}(?:[\\p{L}.'-]*\\p{L})?(?:[ \\t]\\p{L}(?:[\\p{L}.'-]*\\p{L})?){0,2})(?=[ \\t]{0,3}(?:$|[\\n.,;:)]))`;
+const named = `(?:${token}|(?:US[ \\t])?(?:${usRegions})(?:[ \\t]time)?\\b|(?:${names})\\b)`;
+const place = `(?:(?:${countries})\\b|\\p{L}(?:[\\p{L}.'-]*\\p{L})?(?:[ \\t]\\p{L}(?:[\\p{L}.'-]*\\p{L})?){0,3})(?=[ \\t]{0,3}(?:$|[\\n.,;:)]))`;
 const verb =
   "(?:are|is|shown|listed|given|displayed|stated|quoted|noted|below|above|in|as|local[ \\t]to)";
 
@@ -66,7 +67,7 @@ const COLUMN = rule(
 );
 // "Central time" on a line of its own. "ART" and "EAT" may be ordinary words.
 const ALONE = rule(
-  `^(?<keep>[ \\t]{0,3})\\(?(?<zone>(?:UTC|GMT|[ECMP][SD]?T|[CEW]ES?T|BST|IST|JST|KST|SGT|HKT|A[CEW]S?D?T|NZS?D?T|AK[SD]T|HST)\\b|${offset}|${iana}|(?:US[ \\t])?(?:Pacific|Eastern|Central|Mountain)[ \\t]time\\b|(?:${names})\\b)\\)?[ \\t]{0,3}(?=\\n)`,
+  `^(?<keep>[ \\t]{0,3})\\(?(?<zone>(?:UTC|GMT|[ECMP][SD]?T|[CEW]ES?T|BST|IST|JST|KST|SGT|HKT|A[CEW]S?D?T|NZS?D?T|AK[SD]T|HST)\\b|${offset}|${iana}|(?:US[ \\t])?(?:${usRegions})[ \\t]time\\b|(?:${names})\\b)\\)?[ \\t]{0,3}(?=\\n)`,
   "gim",
 );
 // The Zoom list "Time: Apr 7, 2026 09:00 AM PT / Every week on Tue / ...".

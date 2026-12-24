@@ -1,9 +1,12 @@
-import { cityZones } from "./zones";
+import { US_REGIONS } from "./abbreviations";
+import { dayStem } from "./calendar-words";
+import { cityZones, usRegions } from "./zones";
 import {
   abbreviations,
   clockEnd,
   gap,
   iana,
+  laterDate,
   month,
   offset,
   rule,
@@ -16,6 +19,8 @@ const zone = `(?:${abbreviations}|${offset}|${iana})\\b`;
 const clockWithZone = `${clockEnd}(?:${gap}\\(?${zone}\\)?)?`;
 const relativeDay = "(?:today|tonight|tomorrow)\\b";
 const dayAfter = `(?=${gap},?${gap}(?:on[ \\t](?:the[ \\t])?)?(?:${weekday}|${relativeDay}|${writtenDate}|\\d{1,2}(?:st|nd|rd|th)\\b))`;
+// A place may also stand before "next Friday" and "2/1/2027".
+const placeDayAfter = `(?:${dayAfter}|(?=${gap},?${gap}(?:on[ \\t])?${laterDate}))`;
 const lineBefore = (match: RegExpMatchArray) =>
   match.input!.slice(
     match.input!.lastIndexOf("\n", match.index! - 1) + 1,
@@ -52,7 +57,10 @@ export const DATES: Rule[] = [
   ],
   // "Fridays | 9:00 PM", "Saturday @ 8pm", "Saturdays at 8pm".
   [
-    /\b(?<!every[ \t]|each[ \t])(?<day>(?:mon|tues|wednes|thurs|fri|satur|sun)day)s\b/gi,
+    new RegExp(
+      `\\b(?<!every[ \\t]|each[ \\t])(?<day>(?:${dayStem})day)s\\b`,
+      "gi",
+    ),
     ({ groups }) => `every ${groups!.day}`,
   ],
   [rule(`(?<keep>\\b${weekday})${gap}\\|${gap}(?=\\d)`), () => " "],
@@ -96,20 +104,20 @@ export const DATES: Rule[] = [
   // "3pm in London on Friday".
   [
     rule(
-      `(?<keep>${clockEnd}${gap})(?:US[ \\t])?(?<region>Pacific|Eastern|Central|Mountain)(?:[ \\t]Time)?\\b${dayAfter}`,
+      `(?<keep>${clockEnd}${gap})(?:US[ \\t])?(?<region>${usRegions})(?:[ \\t]Time)?\\b${dayAfter}`,
     ),
-    ({ groups }) => `${groups!.region[0].toUpperCase()}T`,
+    ({ groups }) => US_REGIONS[groups!.region.toLowerCase()],
   ],
   [
     rule(
-      `(?<keep>${clockEnd}${gap})(?:in[ \\t])?(?<city>\\p{L}[\\p{L}.'-]+(?:[ \\t]\\p{L}[\\p{L}.'-]+){0,2}?)(?:[ \\t]time)?${dayAfter}`,
+      `(?<keep>${clockEnd}${gap}),?[ \\t]?(?<in>(?:in|at)[ \\t])?(?<city>\\p{L}[\\p{L}.'-]+(?:[ \\t]\\p{L}[\\p{L}.'-]+){0,3}?)(?:[ \\t]time)?${placeDayAfter}`,
       "giu",
     ),
     ({ groups }) => {
-      const zones = /^\p{Lu}/u.test(groups!.city)
-        ? cityZones(groups!.city)
-        : [];
-      return zones.length === 1 ? zones[0] : undefined;
+      const { city, in: placed } = groups!;
+      const zones =
+        placed || /^\p{Lu}/u.test(city) ? cityZones(city, !!placed) : [];
+      return zones.length === 1 ? ` ${zones[0]}` : undefined;
     },
   ],
   [

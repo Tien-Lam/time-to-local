@@ -1,91 +1,40 @@
+import {
+  NAMED_OFFSETS,
+  REGIONAL,
+  SHARED,
+  SINGLE,
+  US_REGIONS,
+} from "./abbreviations";
+import {
+  AUSTRALIAN_STATES,
+  COUNTRIES,
+  COUNTRY_CODES,
+  COUNTRY_ZONES,
+  EVERYDAY_NAMES,
+  FORMER_ZONES,
+  NAMESAKES,
+  PLACES,
+  STATES,
+} from "./gazetteer";
 import { temporal as Temporal } from "./temporal";
 
-export const FIXED: Record<string, number> = {
-  UTC: 0,
-  GMT: 0,
-  ZULU: 0,
-  EST: -300,
-  EDT: -240,
-  CDT: -300,
-  MST: -420,
-  MDT: -360,
-  PST: -480,
-  PDT: -420,
-  AKST: -540,
-  AKDT: -480,
-  HST: -600,
-  NST: -210,
-  NDT: -150,
-  WET: 0,
-  WEST: 60,
-  CET: 60,
-  CEST: 120,
-  EET: 120,
-  EEST: 180,
-  MSK: 180,
-  JST: 540,
-  KST: 540,
-  HKT: 480,
-  SGT: 480,
-  PHT: 480,
-  ICT: 420,
-  WIB: 420,
-  PKT: 300,
-  NPT: 345,
-  AEST: 600,
-  AEDT: 660,
-  ACST: 570,
-  ACDT: 630,
-  AWST: 480,
-  NZST: 720,
-  NZDT: 780,
-  WAT: 60,
-  CAT: 120,
-  EAT: 180,
-  SAST: 120,
-  BRT: -180,
-  ART: -180,
-  TRT: 180,
-  // Chrono's built-in offsets for these predate changes in the IANA rules.
-  VET: -240,
-  PYT: -180,
-  ALMT: 300,
-  YEKT: 300,
-  OMST: 360,
-  NOVT: 420,
-  KRAT: 420,
-  IRKT: 480,
-  YAKT: 540,
-  VLAT: 600,
-  MAGT: 660,
-};
-export const AMBIGUOUS: Record<string, [number, string][]> = {
-  CST: [
-    [-360, "US Central Standard"],
-    [480, "China Standard"],
-  ],
-  IST: [
-    [330, "India Standard"],
-    [60, "Irish Standard"],
-  ],
-  BST: [
-    [60, "British Summer"],
-    [360, "Bangladesh Standard"],
-  ],
-  AST: [
-    [-240, "Atlantic Standard"],
-    [180, "Arabia Standard"],
-  ],
-};
-export const REGIONAL: Record<string, string> = {
-  PT: "America/Los_Angeles",
-  ET: "America/New_York",
-  CT: "America/Chicago",
-  MT: "America/Denver",
-  AT: "America/Halifax",
-  AET: "Australia/Sydney",
-  NZT: "Pacific/Auckland",
-};
+/** "Pacific|Eastern|…", without a group. */
+export const usRegions = Object.keys(US_REGIONS)
+  .map((region) => region[0].toUpperCase() + region.slice(1))
+  .join("|");
+
+const signed = (minutes: number) => `UTC${offsetZone(minutes)}`;
+/** Abbreviations with one meaning, in minutes ahead of UTC. */
+export const FIXED: Record<string, number> = Object.fromEntries(
+  Object.entries(SINGLE).map(([name, { offset }]) => [name, offset]),
+);
+/** Abbreviations with several, each with its label. */
+export const AMBIGUOUS: Record<string, [number, string][]> = Object.fromEntries(
+  Object.entries(SHARED).map(([name, meanings]) => [
+    name,
+    Object.entries(meanings).map(([label, { offset }]) => [offset, label]),
+  ]),
+);
 const SEASONAL: Record<string, [region: string, other: string]> = {
   EST: ["America/New_York", "EDT"],
   EDT: ["America/New_York", "EST"],
@@ -114,72 +63,17 @@ export function seasonNote(
  * Full names of fixed zones, as the token that means the same. A name settles
  * what a shared abbreviation cannot, so India Standard Time is not "IST".
  */
-export const ZONE_NAMES: Record<string, string> = {
-  "coordinated universal time": "UTC",
-  "greenwich mean time": "GMT",
-  "eastern standard time": "EST",
-  "eastern daylight time": "EDT",
-  "central standard time": "UTC-06:00",
-  "central daylight time": "CDT",
-  "mountain standard time": "MST",
-  "mountain daylight time": "MDT",
-  "pacific standard time": "PST",
-  "pacific daylight time": "PDT",
-  "alaska standard time": "AKST",
-  "alaska daylight time": "AKDT",
-  "hawaii standard time": "HST",
-  "hawaii-aleutian standard time": "HST",
-  "atlantic standard time": "UTC-04:00",
-  "atlantic daylight time": "UTC-03:00",
-  "newfoundland standard time": "NST",
-  "newfoundland daylight time": "NDT",
-  "western european time": "WET",
-  "western european summer time": "WEST",
-  "central european time": "CET",
-  "central european standard time": "CET",
-  "central european summer time": "CEST",
-  "eastern european time": "EET",
-  "eastern european standard time": "EET",
-  "eastern european summer time": "EEST",
-  "british summer time": "UTC+01:00",
-  "irish standard time": "UTC+01:00",
-  "moscow standard time": "MSK",
-  "arabia standard time": "UTC+03:00",
-  "arabian standard time": "UTC+03:00",
-  "gulf standard time": "UTC+04:00",
-  "pakistan standard time": "PKT",
-  "india standard time": "UTC+05:30",
-  "indian standard time": "UTC+05:30",
-  "nepal time": "NPT",
-  "bangladesh standard time": "UTC+06:00",
-  "indochina time": "ICT",
-  "western indonesia time": "WIB",
-  "china standard time": "UTC+08:00",
-  "hong kong time": "HKT",
-  "singapore time": "SGT",
-  "singapore standard time": "SGT",
-  "philippine time": "PHT",
-  "philippine standard time": "PHT",
-  "japan standard time": "JST",
-  "korea standard time": "KST",
-  "korean standard time": "KST",
-  "australian western standard time": "AWST",
-  "australian central standard time": "ACST",
-  "australian central daylight time": "ACDT",
-  "australian eastern standard time": "AEST",
-  "australian eastern daylight time": "AEDT",
-  "new zealand standard time": "NZST",
-  "new zealand daylight time": "NZDT",
-  "west africa time": "WAT",
-  "west africa standard time": "WAT",
-  "central africa time": "CAT",
-  "east africa time": "EAT",
-  "south africa standard time": "SAST",
-  "south african standard time": "SAST",
-  "brasilia time": "BRT",
-  "brasília time": "BRT",
-  "argentina time": "ART",
-};
+export const ZONE_NAMES: Record<string, string> = Object.fromEntries([
+  ...Object.entries(SINGLE).flatMap(([token, { names = [] }]) =>
+    names.map((name) => [name, token]),
+  ),
+  ...Object.values(SHARED)
+    .flatMap((meanings) => Object.values(meanings))
+    .flatMap(({ offset, names = [] }) =>
+      names.map((name) => [name, signed(offset)]),
+    ),
+  ...Object.entries(NAMED_OFFSETS),
+]);
 /**
  * Windows, Outlook and Teams print "(UTC-05:00) Eastern Time (US & Canada)"
  * with the winter offset all year. These are its labels for regions that move
@@ -220,129 +114,52 @@ export const WINDOWS_LABELS: Record<string, string> = {
   "+10:00 Hobart": "Australia/Hobart",
   "+12:00 Auckland, Wellington": "Pacific/Auckland",
 };
-/** Countries that keep one clock, so naming the country names the zone. */
-export const COUNTRIES: Record<string, string> = {
-  uk: "Europe/London",
-  "u.k.": "Europe/London",
-  "united kingdom": "Europe/London",
-  britain: "Europe/London",
-  england: "Europe/London",
-  scotland: "Europe/London",
-  wales: "Europe/London",
-  ireland: "Europe/Dublin",
-  france: "Europe/Paris",
-  germany: "Europe/Berlin",
-  italy: "Europe/Rome",
-  netherlands: "Europe/Amsterdam",
-  belgium: "Europe/Brussels",
-  switzerland: "Europe/Zurich",
-  austria: "Europe/Vienna",
-  poland: "Europe/Warsaw",
-  sweden: "Europe/Stockholm",
-  norway: "Europe/Oslo",
-  denmark: "Europe/Copenhagen",
-  finland: "Europe/Helsinki",
-  greece: "Europe/Athens",
-  turkey: "Europe/Istanbul",
-  israel: "Asia/Jerusalem",
-  egypt: "Africa/Cairo",
-  nigeria: "Africa/Lagos",
-  kenya: "Africa/Nairobi",
-  "south africa": "Africa/Johannesburg",
-  uae: "Asia/Dubai",
-  "saudi arabia": "Asia/Riyadh",
-  india: "Asia/Kolkata",
-  pakistan: "Asia/Karachi",
-  bangladesh: "Asia/Dhaka",
-  thailand: "Asia/Bangkok",
-  vietnam: "Asia/Ho_Chi_Minh",
-  malaysia: "Asia/Kuala_Lumpur",
-  philippines: "Asia/Manila",
-  china: "Asia/Shanghai",
-  taiwan: "Asia/Taipei",
-  japan: "Asia/Tokyo",
-  korea: "Asia/Seoul",
-  "south korea": "Asia/Seoul",
-};
-const aliases: Record<string, string> = {
-  nyc: "America/New_York",
-  "new york": "America/New_York",
-  dc: "America/New_York",
-  la: "America/Los_Angeles",
-  sf: "America/Los_Angeles",
-  "san francisco": "America/Los_Angeles",
-  "san diego": "America/Los_Angeles",
-  seattle: "America/Los_Angeles",
-  portland: "America/Los_Angeles",
-  "las vegas": "America/Los_Angeles",
-  boston: "America/New_York",
-  miami: "America/New_York",
-  atlanta: "America/New_York",
-  philadelphia: "America/New_York",
-  dallas: "America/Chicago",
-  houston: "America/Chicago",
-  austin: "America/Chicago",
-  minneapolis: "America/Chicago",
-  "salt lake city": "America/Denver",
-  mumbai: "Asia/Kolkata",
-  delhi: "Asia/Kolkata",
-  bangalore: "Asia/Kolkata",
-  beijing: "Asia/Shanghai",
-  osaka: "Asia/Tokyo",
-  "cape town": "Africa/Johannesburg",
-  rio: "America/Sao_Paulo",
-  melbourne: "Australia/Melbourne",
-  brisbane: "Australia/Brisbane",
-  "abu dhabi": "Asia/Dubai",
-  barcelona: "Europe/Madrid",
-  milan: "Europe/Rome",
-  munich: "Europe/Berlin",
-  "washington dc": "America/New_York",
-  ottawa: "America/Toronto",
-  montreal: "America/Toronto",
-  "rio de janeiro": "America/Sao_Paulo",
-  brasilia: "America/Sao_Paulo",
-  edinburgh: "Europe/London",
-  geneva: "Europe/Zurich",
-  bern: "Europe/Zurich",
-  frankfurt: "Europe/Berlin",
-  kiev: "Europe/Kyiv",
-  "tel aviv": "Asia/Jerusalem",
-  chennai: "Asia/Kolkata",
-  bengaluru: "Asia/Kolkata",
-  pune: "Asia/Kolkata",
-  shenzhen: "Asia/Shanghai",
-  hanoi: "Asia/Ho_Chi_Minh",
-  canberra: "Australia/Sydney",
-  wellington: "Pacific/Auckland",
-  hawaii: "Pacific/Honolulu",
-  pacific: "America/Los_Angeles",
-  eastern: "America/New_York",
-  central: "America/Chicago",
-  mountain: "America/Denver",
-};
-export const cityAliases = Object.keys(aliases);
-const norm = (s: string) =>
-  s
+/** The form in which names are compared: "São Paulo", "St. John’s", "D.C.". */
+export const normalizeName = (name: string) =>
+  name
     .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
+    .replace(/[\p{Diacritic}.’']/gu, "")
+    .replaceAll("ł", "l")
+    .replaceAll("_", " ")
     .toLowerCase()
     .trim();
+const lastPart = (zone: string) => zone.split("/").at(-1)!.replaceAll("_", " ");
+/** Every timezone that the picker offers, each under its present name. */
 export const zoneIds = [
   ...new Set([
     "UTC",
-    ...Intl.supportedValuesOf("timeZone"),
-    ...Object.values(aliases),
+    ...Intl.supportedValuesOf("timeZone").map((zone) =>
+      validZone(FORMER_ZONES[zone] ?? "-") ? FORMER_ZONES[zone] : zone,
+    ),
+    ...PLACES.map(([zone]) => zone),
   ]),
 ].sort();
+const shownNames = new Map(PLACES.map(([zone, shown]) => [zone, shown]));
 const cities = new Map<string, Set<string>>();
 for (const zone of zoneIds) {
   if (!zone.includes("/")) continue;
-  const name = norm(zone.split("/").at(-1)!.replaceAll("_", " "));
+  const name = normalizeName(lastPart(zone));
   cities.set(name, new Set([...(cities.get(name) || []), zone]));
 }
-for (const [city, zone] of Object.entries(aliases))
-  cities.set(city, new Set([zone]));
+/** Places that the picker offers beside the timezones themselves. */
+export const placeNames: { name: string; zone: string }[] = [
+  ...PLACES.flatMap(([zone, ...names]) =>
+    names.map((name) => ({ name, zone })),
+  ),
+  ...Object.entries(US_REGIONS).map(([region, token]) => ({
+    name: region[0].toUpperCase() + region.slice(1),
+    zone: REGIONAL[token],
+  })),
+];
+/** Countries with one clock, as the picker shows them. */
+export const countryNames = Object.entries(COUNTRIES).map(([name, zone]) => ({
+  name: /^(?:uk|uae)$/.test(name)
+    ? name.toUpperCase()
+    : name.replace(/\b\p{L}/gu, (letter) => letter.toUpperCase()),
+  zone,
+}));
+for (const { name, zone } of placeNames)
+  cities.set(normalizeName(name), new Set([zone]));
 
 export function validZone(zone: string): boolean {
   try {
@@ -362,13 +179,35 @@ export function offsetZone(minutes: number): string {
 export function zoneName(zone: string): string {
   if (zone === "UTC") return "UTC";
   if (/^[+-]/.test(zone)) return `UTC${zone}`;
-  return zone.split("/").at(-1)!.replaceAll("_", " ");
+  return shownNames.get(FORMER_ZONES[zone] ?? zone) ?? lastPart(zone);
 }
 export function offsetMinutes(zone: string, now: string): number {
   return (
     Temporal.Instant.from(now).toZonedDateTimeISO(zone).offsetNanoseconds / 60e9
   );
 }
+const offsetCache = new Map<string, [number, number]>();
+/** A zone's offsets in January and July; a fixed zone repeats one. */
+function offsetsOf(zone: string): [number, number] {
+  let offsets = offsetCache.get(zone);
+  if (!offsets) {
+    offsets = [
+      offsetMinutes(zone, "2026-01-15T00:00:00Z"),
+      offsetMinutes(zone, "2026-07-15T00:00:00Z"),
+    ];
+    offsetCache.set(zone, offsets);
+  }
+  return offsets;
+}
+export const isFixed = (zone: string) => zone === "UTC" || /^[+-]/.test(zone);
+/** Two regions must always agree; a fixed offset may be one season of either. */
+export function agree(a: string, b: string): boolean {
+  const [left, right] = [offsetsOf(a), offsetsOf(b)];
+  return isFixed(a) || isFixed(b)
+    ? left.some((minutes) => right.includes(minutes))
+    : left[0] === right[0] && left[1] === right[1];
+}
+
 export function editDistance(a: string, b: string): number {
   let row = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
@@ -383,15 +222,87 @@ export function editDistance(a: string, b: string): number {
   }
   return row[b.length];
 }
-/** Zones of an exactly named city, without the spelling correction below. */
-export const cityZones = (name: string): string[] => [
-  ...(cities.get(norm(name)) ?? []),
-];
+/**
+ * Zones of an exactly named city, without the spelling correction below. An
+ * everyday word or name counts only where the text places it, as "in" does.
+ */
+export const cityZones = (name: string, placed = false): string[] =>
+  !placed && EVERYDAY_NAMES.test(name.trim())
+    ? []
+    : [...(cities.get(normalizeName(name)) ?? [])];
+/** What a state, country or its code can mean, states of the US first. */
+const regionMeanings = new Map<string, { key: string; zones: string[] }[]>();
+const addRegion = (written: string, key: string, zones: string[]) =>
+  regionMeanings.set(written, [
+    ...(regionMeanings.get(written) ?? []),
+    { key, zones },
+  ]);
+for (const [name, code, ...zones] of [...STATES, ...AUSTRALIAN_STATES]) {
+  addRegion(name.toLowerCase(), code.toLowerCase(), zones);
+  addRegion(code, code.toLowerCase(), zones);
+}
+for (const [name, zones] of Object.entries(COUNTRY_ZONES))
+  addRegion(name, name, zones);
+for (const [code, name] of Object.entries(COUNTRY_CODES))
+  addRegion(code, name, COUNTRY_ZONES[name]);
+export const regionNames = [...regionMeanings.keys()];
+
+/**
+ * The zone of "Denver, CO", "Cambridge, UK" or "Portland, ME". A city that is
+ * known stays where it is unless the region holds a listed namesake. A region
+ * that disagrees with it otherwise gives nothing, as does one with two clocks.
+ */
+export function placeInRegion(
+  city: string,
+  region: string,
+): string | undefined {
+  const meanings =
+    regionMeanings.get(region) ??
+    (/^\p{Lu}/u.test(region) || region === region.toLowerCase()
+      ? regionMeanings.get(region.toLowerCase())
+      : undefined);
+  if (!meanings) return;
+  const name = normalizeName(city);
+  const namesake = meanings.find(({ key }) =>
+    Object.hasOwn(NAMESAKES, `${name}, ${key}`),
+  );
+  if (namesake) return NAMESAKES[`${name}, ${namesake.key}`];
+  const own = cityZones(city, true);
+  const zones = meanings.flatMap((meaning) => meaning.zones);
+  if (own.length)
+    return (
+      own.find((zone) => zones.includes(zone)) ??
+      own.find((zone) => zones.some((other) => agree(zone, other)))
+    );
+  // "Eilat, IL" and "Batumi, Georgia" may each be in two countries.
+  return meanings.length === 1 && zones.length === 1 ? zones[0] : undefined;
+}
+/** The US state that a known city is written with but does not lie in. */
+export function contradictingState(
+  city: string,
+  region: string,
+): string | undefined {
+  const meanings =
+    regionMeanings.get(region) ?? regionMeanings.get(region.toLowerCase());
+  const state = STATES.find(
+    ([, code]) => code.toLowerCase() === meanings?.[0].key,
+  );
+  // "in London, New York" and "in London, NY" may be lists, and "in Chicago,
+  // CT" names its timezone.
+  if (meanings?.length !== 1 || !state || /^(?:NY|WA)$/.test(state[1])) return;
+  const own = cityZones(city, true);
+  if (
+    !own.length ||
+    (REGIONAL[region] && own.some((zone) => agree(zone, REGIONAL[region])))
+  )
+    return;
+  return placeInRegion(city, region) ? undefined : state[0];
+}
 export function resolveCity(query: string): {
   zones: string[];
   corrected?: string;
 } {
-  const q = norm(query);
+  const q = normalizeName(query);
   const exact = cities.get(q);
   if (exact) return { zones: [...exact] };
   // Short names and prefix guesses are too easy to misinterpret.
@@ -417,6 +328,14 @@ export function resolveZone(
       : undefined;
   }
   if (validZone(value.trim())) return value.trim();
+  const country = COUNTRIES[value.trim().toLowerCase()];
+  if (country) return country;
+  const [, city, region] = value.match(/^\s*([^,]+),\s*([^,]+?)\s*$/) ?? [];
+  if (city) {
+    // "denver, co" and "Washington, D.C."
+    const code = region.replaceAll(".", "").toUpperCase();
+    return placeInRegion(city, code.length <= 3 ? code : region);
+  }
   const { zones } = resolveCity(value);
   return zones.length === 1 ? zones[0] : undefined;
 }
@@ -462,10 +381,10 @@ export function explicitZones(text: string): ZoneChoice[] | undefined {
       return [{ zone: REGIONAL[abbr], label: zoneName(REGIONAL[abbr]) }];
   }
   const region = text.match(
-    /\b(?:US\s+)?(Pacific|Eastern|Central|Mountain)(?:\s+Time)?\b/i,
+    new RegExp(`\\b(?:US\\s+)?(${usRegions})(?:\\s+Time)?\\b`, "i"),
   );
   if (region) {
-    const zone = aliases[region[1].toLowerCase()];
+    const zone = REGIONAL[US_REGIONS[region[1].toLowerCase()]];
     return [{ zone, label: zoneName(zone) }];
   }
   return undefined;

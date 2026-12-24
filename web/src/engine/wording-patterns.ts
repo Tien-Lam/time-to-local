@@ -1,4 +1,7 @@
-import { AMBIGUOUS, COUNTRIES, FIXED, REGIONAL, ZONE_NAMES } from "./zones";
+import { REGIONAL } from "./abbreviations";
+import { daySpellings, monthSpellings } from "./calendar-words";
+import { COUNTRIES } from "./gazetteer";
+import { AMBIGUOUS, FIXED, ZONE_NAMES } from "./zones";
 
 export interface Wording {
   text: string;
@@ -111,9 +114,7 @@ export const abbreviations = alternatives(
   Object.keys({ ...FIXED, ...AMBIGUOUS, ...REGIONAL }),
 );
 export const isAbbreviation = new RegExp(`^(?:${abbreviations})$`);
-export const calendarWord =
-  "(?:mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:rs?(?:day)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?|" +
-  "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\b";
+export const calendarWord = `(?:${daySpellings}|${monthSpellings})\\b`;
 export const gap = "[ \\t]{0,3}";
 export const clockEnd =
   "(?:\\d[ \\t]?[ap]\\.?m\\b\\.?|\\d[:.]\\d\\d\\b|\\b\\d{4}[ \\t]hours|\\bnoon\\b|\\bmidnight\\b)";
@@ -122,14 +123,15 @@ export const clockOrDateEnd = `${clockEnd}(?:[^\\n;()\\[\\]]{1,40}\\b\\d{4}\\b)?
 export const offset = "(?:UTC|GMT)[ \\t]?[+-]\\d{1,2}(?::?[0-5]\\d)?";
 
 export const iana = "(?:[A-Z][A-Za-z0-9_+-]*/)+[A-Za-z0-9_+-]+";
-export const weekday =
-  "(?:mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:rs?(?:day)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)\\b";
-export const month =
-  "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\b\\.?";
+export const weekday = `(?:${daySpellings})\\b`;
+export const month = `(?:${monthSpellings})\\b\\.?`;
 /** A date with its month written out, or an ISO date. */
 export const writtenDate =
   `(?:${weekday}\\.?,?[ \\t]{0,2})?(?:${month}[ \\t]\\d{1,2}(?:st|nd|rd|th)?\\b(?:,?[ \\t]\\d{4}\\b)?|` +
   `\\d{1,2}(?:st|nd|rd|th)?[ \\t](?:of[ \\t])?${month}(?:,?[ \\t]\\d{4}\\b)?|\\d{4}-\\d\\d-\\d\\d\\b)`;
+
+/** "next Friday", or a numeric date with its year. */
+export const laterDate = `(?:(?:this|next|coming)[ \\t]${weekday}|\\d{1,2}[/.-]\\d{1,2}[/.-]\\d{2,4}\\b)`;
 
 export type Rule = [RegExp, (match: RegExpMatchArray) => string | undefined];
 export const rule = (pattern: string, flags = "gi") =>

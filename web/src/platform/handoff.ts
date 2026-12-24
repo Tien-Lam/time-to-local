@@ -1,3 +1,4 @@
+import { MAX_INPUT } from "../engine/limits";
 const DB = "chronoshift-handoff";
 export function openHandoff(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -26,7 +27,7 @@ export async function consumeShare(key: string): Promise<string | undefined> {
           Date.now() - entry.created >= 0 &&
           Date.now() - entry.created < 300_000 &&
           typeof entry.text === "string" &&
-          entry.text.length <= 10_000
+          entry.text.length <= MAX_INPUT
         )
           value = entry.text;
         store.clear(); // Single-use handoff; remove any abandoned entries too.
@@ -60,7 +61,7 @@ export async function clearAbandonedShares(): Promise<void> {
 }
 const UPDATE = "chronoshift.update-draft";
 export function preserveForUpdate(text: string): boolean {
-  if (text.length > 10_000) return false;
+  if (text.length > MAX_INPUT) return false;
   try {
     sessionStorage.setItem(
       UPDATE,
@@ -81,7 +82,7 @@ export function consumeUpdate(): string | undefined {
       Date.now() - entry.created >= 0 &&
       Date.now() - entry.created < 300_000 &&
       typeof entry.text === "string" &&
-      entry.text.length <= 10_000
+      entry.text.length <= MAX_INPUT
       ? entry.text
       : undefined;
   } catch {
