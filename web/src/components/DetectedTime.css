@@ -41,90 +41,13 @@
 }
 .detected-editor {
   margin-top: 8px;
-  padding: 8px;
+  padding: 12px;
   border: 1px solid var(--border);
   border-radius: 16px;
   background: var(--well);
 }
-.wheels {
-  --wheel-row: 2.25rem;
-  --wheel-rows: 3;
-  display: grid;
-  gap: 8px;
-}
-.wheel-group {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  justify-content: center;
-}
-/* One band runs behind every column of a group. */
-.wheel-group::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset-inline: 0;
-  top: calc(50% - var(--wheel-row) / 2);
-  height: var(--wheel-row);
-  border-radius: 8px;
-  background: var(--soft);
-}
-.wheel {
-  --wheel-inset: calc((var(--wheel-rows) - 1) / 2 * var(--wheel-row));
-  flex: 1 1 0;
-  min-width: 0;
-  max-width: 5.5rem;
-  height: calc(var(--wheel-rows) * var(--wheel-row));
-  padding-block: var(--wheel-inset);
-  overflow-x: hidden;
-  overflow-y: scroll;
-  overscroll-behavior: contain;
-  /* Recentering and value changes must not be second-guessed by the browser. */
-  overflow-anchor: none;
-  scroll-snap-type: y mandatory;
-  scrollbar-width: none;
-  touch-action: pan-y;
-  cursor: grab;
-  user-select: none;
-  -webkit-user-select: none;
-  border-radius: 8px;
-  font-size: 1.125rem;
-  font-variant-numeric: tabular-nums;
-  -webkit-mask-image: linear-gradient(
-    transparent,
-    #000 40%,
-    #000 60%,
-    transparent
-  );
-  mask-image: linear-gradient(transparent, #000 40%, #000 60%, transparent);
-}
-.wheel::-webkit-scrollbar {
-  display: none;
-}
-.wheel[data-dragging] {
-  scroll-snap-type: none;
-  cursor: grabbing;
-}
-/* The outline sits inside the mask, on the readable centre row. */
-.wheel:focus-visible {
-  outline: none;
-}
-.wheel-group:has(.wheel:focus-visible)::before {
-  outline: 1px solid var(--control-border);
-}
-.wheel-row {
-  height: var(--wheel-row);
-  line-height: var(--wheel-row);
-  text-align: center;
-  white-space: nowrap;
-  scroll-snap-align: center;
-}
-.wheel:focus-visible .wheel-row {
-  color: var(--accent);
-}
 .detected-zone {
   margin-top: 12px;
-  padding-inline: 4px;
 }
 .detected-zone > label {
   margin: 0 0 6px;
@@ -137,40 +60,4 @@
 }
 .detected-done {
   color: var(--accent);
-}
-@container (min-width: 420px) {
-  .wheels {
-    --wheel-rows: 5;
-    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-    gap: 12px;
-  }
-}
-/* Tilt rows away from the centre where scrolling can drive it natively. */
-@media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: view()) {
-    .wheel-row {
-      animation: wheel-tilt linear both;
-      animation-timeline: view(block);
-    }
-  }
-}
-@keyframes wheel-tilt {
-  from {
-    transform: perspective(300px) rotateX(-55deg) scale(0.86);
-  }
-  50% {
-    transform: none;
-  }
-  to {
-    transform: perspective(300px) rotateX(55deg) scale(0.86);
-  }
-}
-@media (forced-colors: active) {
-  .wheel-group::before {
-    border: 1px solid Highlight;
-  }
-  .wheel:focus-visible {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
-  }
 }

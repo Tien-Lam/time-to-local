@@ -49,10 +49,26 @@ import { Checkbox } from "./components/ui/Checkbox";
 import { StatusIndicator } from "./components/ui/StatusIndicator";
 import { Disclosure } from "./components/Disclosure";
 import { About, GITHUB_URL } from "./components/About";
+import { SimpleConverter, TIME_FORMATS } from "./components/SimpleConverter";
 import { ConverterGuide, ConverterIntro } from "./components/ConverterGuide";
 import { SITE_TITLE } from "./site";
 import { PopoverVisibilityContext } from "./components/ResizeSafePopover";
 import { useTouchFeedback } from "./components/useTouchFeedback";
+
+const VIEWS = {
+  message: { hash: "#converter", title: SITE_TITLE },
+  time: { hash: "#time", title: "Pick a time — Time to Local" },
+  about: { hash: "#about", title: "About — Time to Local" },
+};
+type View = keyof typeof VIEWS;
+const currentView = (): View =>
+  location.hash === VIEWS.about.hash
+    ? "about"
+    : location.hash === VIEWS.time.hash
+      ? "time"
+      : "message";
+
+const ZONE_KEYS = ["target", "source", "pickFrom", "pickTo"] as const;
 
 const examples = [
   "April 9, 2026 3pm in Tokyo",
@@ -75,10 +91,18 @@ export default function App({
   useTouchFeedback();
   const [initializing, setInitializing] = useState(booting);
   const [text, setText] = useState("");
-  const [aboutOpen, setAboutOpen] = useState(
-    () => !booting && location.hash === "#about",
+  const [view, setView] = useState<View>(() =>
+    booting ? "message" : currentView(),
   );
-  const previousAbout = useRef(false);
+  const aboutOpen = view === "about";
+  const previousView = useRef(view);
+  /** The tab that About returns to. */
+  const tab = useRef<Exclude<View, "about">>("message");
+  if (view !== "about") tab.current = view;
+  /** The tab that any Copy feedback belongs to. */
+  const copyTab = useRef(tab.current);
+  // Like the message, a picked time stays in memory.
+  const [picked, setPicked] = useState<string>();
   const [entering, setEntering] = useState(
     // Static panels start their CSS-only entrance with the HTML. Hydration
     // retains that presentation instead of hiding/restarting painted content.
@@ -87,6 +111,7 @@ export default function App({
   const [prefs, setPrefs] = useState(() =>
     booting ? DEFAULTS : loadPreferences(),
   );
+  const savedZones = useRef<Partial<Preferences>>({});
   const [device, setDevice] = useState(() =>
     booting ? "UTC" : deviceTimezone(),
   );
@@ -143,7 +168,7 @@ export default function App({
     if (!booting) return;
     setPrefs(loadPreferences());
     setDevice(deviceTimezone());
-    setAboutOpen(location.hash === "#about");
+    setView(currentView());
     setDetailedLogsChecked(detailedLogsEnabled());
     setInitializing(false);
   }, [booting]);
@@ -187,22 +212,30 @@ export default function App({
   };
 
   useEffect(() => {
-    const navigate = () => setAboutOpen(location.hash === "#about");
+    const navigate = () => setView(currentView());
     window.addEventListener("hashchange", navigate);
     return () => window.removeEventListener("hashchange", navigate);
   }, []);
   // Focus after hidden-page portals release their focus scopes.
   useEffect(() => {
-    document.title = aboutOpen ? "About — Time to Local" : SITE_TITLE;
-    if (aboutOpen) {
+    document.title = VIEWS[view].title;
+    const previous = previousView.current;
+    previousView.current = view;
+    if (view !== "about" && view !== copyTab.current) {
+      copyTab.current = view;
+      clearCopy();
+    }
+    if (view === "about") {
       document.getElementById("about-title")?.focus({ preventScroll: true });
       window.scrollTo(0, 0);
-    } else if (previousAbout.current) {
-      input.current?.focus({ preventScroll: true });
+    } else if (previous === "about") {
+      (view === "message"
+        ? input.current
+        : document.querySelector<HTMLElement>(".view-tabs [aria-current]")
+      )?.focus({ preventScroll: true });
       window.scrollTo(0, 0);
     }
-    previousAbout.current = aboutOpen;
-  }, [aboutOpen]);
+  }, [view]);
 
   useEffect(() => {
     const moved = () => copyFocusIntent.current++;
@@ -278,9 +311,14 @@ export default function App({
     }
   }, []);
   useEffect(() => {
-    if (!initializing && targetZone && sourceZone)
-      setPreferenceError(!savePreferences(prefs));
-  }, [initializing, prefs, targetZone, sourceZone]);
+    if (initializing) return;
+    // Text that names no timezone is not saved. It must not hold up the other
+    // choices either, as its field may be on another tab.
+    for (const key of ZONE_KEYS)
+      if (resolveZone(prefs[key], device) !== undefined)
+        savedZones.current[key] = prefs[key];
+    setPreferenceError(!savePreferences({ ...prefs, ...savedZones.current }));
+  }, [initializing, prefs, device]);
   useLayoutEffect(() => {
     if (initializing) return;
     const media = matchMedia("(prefers-color-scheme: dark)");
@@ -435,9 +473,13 @@ export default function App({
     // Display edits supersede imports and clipboard work without changing the
     // source interpretation or canceling a conversion already in flight.
     interactionVersion.current++;
+    setNewGroups(new Set());
+    clearCopy();
+  }
+  /** What was copied, or offered for copying, is no longer what is shown. */
+  function clearCopy() {
     copyRequest.current++;
     setManualCopy("");
-    setNewGroups(new Set());
     clearTimeout(copyReset.current);
     setCopyState(undefined);
     setNotice("");
@@ -678,10 +720,10 @@ export default function App({
     }
   }
   function copy(result: TimeResult) {
+    if (!targetZone || !sourceZone) return;
     return copyValue(copyText(result, displayOptions), result.id);
   }
   async function copyValue(value: string, resultId: string) {
-    if (!targetZone || !sourceZone) return;
     clearTimeout(copyReset.current);
     setCopyState(undefined);
     const copyId = ++copyRequest.current;
@@ -812,7 +854,7 @@ export default function App({
       <header className="topbar">
         <a
           className="brand"
-          href={aboutOpen ? "#converter" : base}
+          href={aboutOpen ? VIEWS[tab.current].hash : base}
           aria-label="Time to Local home"
         >
           <span className="brand-clock" aria-hidden="true" />
@@ -829,24 +871,62 @@ export default function App({
         </div>
       </header>
       {aboutOpen && (
-        <About updateNotice={updateNotice} notice={generalNotice} />
+        <About
+          updateNotice={updateNotice}
+          notice={generalNotice}
+          back={VIEWS[tab.current].hash}
+        />
       )}
-      <PopoverVisibilityContext.Provider value={!aboutOpen}>
+      <PopoverVisibilityContext.Provider value={view === "message"}>
         <main
           data-offline-ready={offline.ready}
           data-app-ready={!initializing}
           hidden={aboutOpen}
         >
           <h1 className="sr-only">Time zone converter</h1>
-          <ConverterIntro />
+          <nav className="view-tabs" aria-label="Ways to convert">
+            {(["message", "time"] as const).map((name) => (
+              <a
+                key={name}
+                href={VIEWS[name].hash}
+                aria-current={tab.current === name ? "page" : undefined}
+              >
+                {name === "message" ? "Message" : "Pick a time"}
+              </a>
+            ))}
+          </nav>
+          <ConverterIntro picking={tab.current === "time"} />
           <noscript>
             <p className="javascript-notice">
               Enable JavaScript to use the converter.
             </p>
           </noscript>
           {!aboutOpen && updateNotice}
+          {view === "time" && (
+            <PopoverVisibilityContext.Provider value>
+              <SimpleConverter
+                picked={picked}
+                onPick={(civil) => {
+                  clearCopy();
+                  setPicked(civil);
+                }}
+                choices={prefs}
+                onChoose={(choices) => {
+                  clearCopy();
+                  setPrefs((current) => ({ ...current, ...choices }));
+                }}
+                device={device}
+                locale={displayOptions.locale!}
+                copyState={copyState}
+                onCopy={(result, options) =>
+                  copyValue(copyText(result, options), result.id)
+                }
+              />
+            </PopoverVisibilityContext.Provider>
+          )}
           <div
             className="workspace"
+            hidden={tab.current !== "message"}
             data-entering={entering}
             inert={initializing}
             aria-busy={initializing}
@@ -855,7 +935,7 @@ export default function App({
               <div className="panel-heading input-heading">
                 <h2 id="input-title">Message</h2>
                 {/* Kept away from Send's corner, where a press by habit would
-                    replace or erase the message. */}
+                  replace or erase the message. */}
                 <div>
                   {text && (
                     <ActionButton
@@ -1169,11 +1249,7 @@ export default function App({
                   setPrefs({ ...prefs, hourCycle });
                   invalidateDisplay();
                 }}
-                options={[
-                  { id: "auto", label: "Auto" },
-                  { id: "12", label: "12-hour" },
-                  { id: "24", label: "24-hour" },
-                ]}
+                options={TIME_FORMATS}
               />
               <Disclosure
                 open={optionsOpen}
@@ -1366,6 +1442,7 @@ export default function App({
                   setDetailedLogsChecked(false);
                   resetPreferences();
                   setPrefs({ ...DEFAULTS });
+                  setPicked(undefined);
                   setReferenceDate("");
                   referenceValidity.current = true;
                   setReferenceValid(true);

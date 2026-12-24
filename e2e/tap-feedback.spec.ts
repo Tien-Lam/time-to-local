@@ -251,6 +251,8 @@ test("touch feedback clears on release, cancellation, scroll and drag, including
   await page.evaluate(() => window.scrollBy(0, 100));
   await expect(appearance).not.toHaveAttribute("data-touch-pressed", "");
   await stop(cdp);
+  // The guide leaves room to scroll on below the settings.
+  await openHelp(page);
   const disclosure = page.locator(".options-trigger");
   const scrollBox = await start(cdp, disclosure);
   const previousScroll = await page.evaluate(() => scrollY);

@@ -65,8 +65,9 @@ helper. Removing the remaining delegated scope requires equivalent native tests.
 DateChoice remains a specialized DatePicker with segmented editing, incomplete
 validity, reset, calendar focus and locale semantics. AppearanceChoice/ZoneChoice
 keep their Select/ComboBox triggers, filtering, typed-vs-selected-vs-focused distinction
-and hover/Tab behavior, sharing the adopted Input and Popover shell. Wheel is a
-native scroller with spin button semantics; React Aria has no equivalent. Native
+and hover/Tab behavior, sharing the adopted Input and Popover shell.
+DateTimeChoice combines the same segmented fields and calendar with a native range
+input for the time of day; it loads in DateChoice's deferred chunk. Native
 editor/manual-copy textareas keep caret, selection, IME and context menus; native
 diagnostic checkbox keeps browser semantics. These are explicit bounded migration
 exceptions, not claims of adopting every shadcn recipe.

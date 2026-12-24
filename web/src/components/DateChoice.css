@@ -140,7 +140,7 @@
   stroke-linejoin: round;
 }
 .choice-popover.calendar-popover {
-  width: min(302px, var(--trigger-width, 302px));
+  width: 302px;
   min-width: 0;
   max-width: calc(100vw - 24px);
 }

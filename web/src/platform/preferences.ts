@@ -5,6 +5,9 @@ export interface Preferences {
   dateOrder: "mdy" | "dmy";
   theme: "dark" | "light" | "system";
   design: "command" | "aqua";
+  /** Timezones of the "Pick a time" tab. Blank means the device's own. */
+  pickFrom: string;
+  pickTo: string;
 }
 export const DEFAULTS: Preferences = {
   target: "",
@@ -13,6 +16,8 @@ export const DEFAULTS: Preferences = {
   dateOrder: "mdy",
   theme: "dark",
   design: "command",
+  pickFrom: "UTC",
+  pickTo: "",
 };
 const KEY = "chronoshift.preferences.v1";
 export function loadPreferences(): Preferences {
@@ -29,6 +34,11 @@ export function loadPreferences(): Preferences {
         ? raw.theme
         : "dark",
       design: raw.design === "aqua" ? "aqua" : "command",
+      pickFrom:
+        typeof raw.pickFrom === "string"
+          ? raw.pickFrom.slice(0, 80)
+          : DEFAULTS.pickFrom,
+      pickTo: typeof raw.pickTo === "string" ? raw.pickTo.slice(0, 80) : "",
     };
   } catch {
     return { ...DEFAULTS };
@@ -43,12 +53,12 @@ export function savePreferences(value: Preferences): boolean {
     )
       localStorage.removeItem(KEY);
     else {
-      // Keep the original preference shape for the default design and legacy clients.
-      const { design, ...original } = value;
-      localStorage.setItem(
-        KEY,
-        JSON.stringify(design === "aqua" ? value : original),
-      );
+      // Keep the original preference shape for later additions left at their
+      // default, as legacy clients expect.
+      const stored: Partial<Preferences> = { ...value };
+      for (const key of ["design", "pickFrom", "pickTo"] as const)
+        if (value[key] === DEFAULTS[key]) delete stored[key];
+      localStorage.setItem(KEY, JSON.stringify(stored));
     }
     return true;
   } catch {

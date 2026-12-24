@@ -1,6 +1,11 @@
-import { Fragment, useRef, type ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { ActionButton } from "./ui/ActionButton";
-import { ControlIcon } from "./ui/ControlIcon";
+import {
+  CopyFeedback,
+  DayShift,
+  HeroTime,
+  type CopyState,
+} from "./ConvertedTime";
 import { DetectedTime, describeReading } from "./DetectedTime";
 import { formatResult, rangeLabel } from "../engine/time";
 import {
@@ -17,28 +22,6 @@ import type { ResultGroup } from "../engine/presentation";
 import type { Edit, Edits } from "../engine/edits";
 import { sourceCivil } from "../engine/edits";
 import type { ConversionOptions, TimeResult } from "../engine/types";
-
-type CopyState = { id: string; state: "success" | "failure" } | undefined;
-
-function CopyFeedback({
-  id,
-  state,
-  label = "Copy",
-}: {
-  id: string;
-  state: CopyState;
-  label?: string;
-}) {
-  return state?.id === id && state.state === "success" ? (
-    <>
-      <ControlIcon name="check" className="copy-check" size="1em" /> Copied
-    </>
-  ) : state?.id === id && state.state === "failure" ? (
-    "Retry"
-  ) : (
-    label
-  );
-}
 
 /** Where the message's time applies: its zone, places and UTC offset. */
 function Source({
@@ -186,9 +169,6 @@ export function ResultCard({
   onEdit: (group: string, edit: Edit | undefined) => void;
 }) {
   const pair = rangePair(group);
-  // A turning wheel commits as Copy is pressed. If that reveals a second
-  // interpretation, the user has not chosen one yet.
-  const pressedAmbiguous = useRef(false);
   const reversed = endsBeforeStart(group);
   const rangeId = `copy-${group.id}`;
   const mentions = [...new Set(group.entries.map((entry) => entry.group))].map(
@@ -211,13 +191,7 @@ export function ResultCard({
         }
         data-copy-state={copyState?.id === result.id ? copyState.state : "idle"}
         aria-label={`Copy ${range ? range + ": " : ""}${d.time ? d.time + " · " : ""}${d.date} · ${d.zone} · ${sourceDescription(result)}`}
-        onPressStart={() => {
-          pressedAmbiguous.current = group.ambiguous;
-        }}
-        onPress={() => {
-          if (group.ambiguous && !pressedAmbiguous.current) return;
-          onCopy(result);
-        }}
+        onPress={() => onCopy(result)}
       >
         <CopyFeedback
           id={result.id}
@@ -307,38 +281,14 @@ export function ResultCard({
                       >
                         <div className="result-output">
                           {range && <p className="range-label">{range}</p>}
-                          {d.time && (
-                            <div className="hero-time">
-                              {d.time
-                                .split(/(\s+[ap]m)$/i)
-                                .filter(Boolean)
-                                .map((part, index) => (
-                                  <span
-                                    className={
-                                      index === 0
-                                        ? "time-number"
-                                        : "clock-suffix"
-                                    }
-                                    key={index}
-                                  >
-                                    {part}
-                                  </span>
-                                ))}
-                            </div>
-                          )}
+                          {d.time && <HeroTime time={d.time} />}
                           <div className="result-when">
                             <p
                               className={`result-date${result.dateOnly ? " hero-date" : ""}`}
                             >
                               {d.date}
                             </p>
-                            {d.dateShift !== 0 && (
-                              <span className="day-shift">
-                                {d.dateShift > 0 ? "+" : ""}
-                                {d.dateShift} day
-                                {Math.abs(d.dateShift) !== 1 ? "s" : ""}
-                              </span>
-                            )}
+                            <DayShift days={d.dateShift} />
                             {/* The offset is the only thing that tells these
                                 clock times apart. */}
                             {(targetRepeats(result, options.targetZone) ||
@@ -370,7 +320,7 @@ export function ResultCard({
                 );
               })}
               {/* Editing can add or settle alternatives above. A fixed key and
-                  place keep the open wheels mounted while that happens. */}
+                  place keep the open fields mounted while that happens. */}
               <DetectedTime
                 key="detected"
                 entries={mention}

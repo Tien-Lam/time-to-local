@@ -12,7 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - GitHub Pages hosting, verified updates/rollback, exact web fixtures and browser/offline checks.
 - Desktop, phone, tablet and foldable layouts with safe-area and hinge-aware enhancements.
 
-- Detected dates, times and timezones can be corrected in the result, with spinning wheels for the date and time, before they are converted.
+- Detected dates, times and timezones can be corrected in the result before they are converted.
+- A Pick a time tab converts one date and time between two timezones, without a message.
 - Results name up to three places that use the source timezone's abbreviation, and show its UTC offset.
 - Time format (Auto, 12-hour or 24-hour) is a switch beside the results, and date order (month/day or day/month) is a switch under the message, each showing every choice. The Display preferences section is gone.
 
@@ -20,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- Dates and times are set by typing, with a calendar, or by dragging along the day. This replaces the scrolling wheels, which were awkward with a mouse.
 - Places, countries, timezone abbreviations and date words each have one list, shared by reading, the timezone picker and the results.
 - The converted time comes first in each result, and on phones it no longer needs scrolling. How it was read, its original text and single-end copies of a range are folded into one line below it.
 - Convert to, Date order, Time format and the defaults for a missing timezone or date form one settings block: beside the results on wide screens, below them on phones, where a Settings link leads to it.
