@@ -122,9 +122,6 @@ test("typing, pasted text and conversion settings update without submission", as
   page,
 }) => {
   await page.goto("/");
-  await expect(
-    page.getByRole("button", { name: "Convert", exact: true }),
-  ).toHaveCount(0);
   await enterZone(page, "UTC");
   const input = page.getByLabel("Message with a date or time");
   await input.pressSequentially("June 18, 2026 at 5:20pm in Tokyo", {

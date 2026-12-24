@@ -129,6 +129,7 @@ export default function App({
   const input = useRef<HTMLTextAreaElement>(null),
     copyField = useRef<HTMLTextAreaElement>(null);
   const resultPanel = useRef<HTMLElement>(null);
+  const resultHeading = useRef<HTMLHeadingElement>(null);
   /** Results whose details are unfolded, so a changed setting keeps them so. */
   const openDetails = useRef(new Set<string>());
   const settingsHeading = useRef<HTMLHeadingElement>(null);
@@ -649,6 +650,17 @@ export default function App({
     // Clipboard success must not reopen a mobile keyboard after permission UI.
     // Leave focus where the user (or browser) put it while the read was pending.
   }
+  /** Conversion is already live. Sending finishes the message: it closes a
+   * touch keyboard, shows the result and tries again after an error. */
+  function send() {
+    if (!draft.current.trim()) {
+      input.current?.focus();
+      return;
+    }
+    if (error) invalidate(true);
+    resultHeading.current?.focus({ preventScroll: true });
+    resultPanel.current?.scrollIntoView({ block: "nearest" });
+  }
   async function paste() {
     const importId = ++importRequest.current,
       version = interactionVersion.current;
@@ -842,6 +854,29 @@ export default function App({
             <section className="input-panel" aria-labelledby="input-title">
               <div className="panel-heading input-heading">
                 <h2 id="input-title">Message</h2>
+                {/* Kept away from Send's corner, where a press by habit would
+                    replace or erase the message. */}
+                <div>
+                  {text && (
+                    <ActionButton
+                      type="button"
+                      className="muted"
+                      onPress={() => {
+                        edit("");
+                        input.current?.focus();
+                      }}
+                    >
+                      Clear
+                    </ActionButton>
+                  )}
+                  <ActionButton
+                    type="button"
+                    preventFocusOnPress
+                    onPress={paste}
+                  >
+                    Paste
+                  </ActionButton>
+                </div>
               </div>
               <label className="sr-only" htmlFor="message">
                 Message with a date or time
@@ -862,6 +897,17 @@ export default function App({
                   setComposing(false);
                   edit(event.currentTarget.value);
                 }}
+                onKeyDown={(event) => {
+                  // Enter alone stays a new line, as pasted messages have many.
+                  if (
+                    event.key !== "Enter" ||
+                    !(event.ctrlKey || event.metaKey) ||
+                    event.nativeEvent.isComposing
+                  )
+                    return;
+                  event.preventDefault();
+                  if (!event.repeat) send();
+                }}
                 spellCheck={false}
                 aria-describedby="input-help"
               />
@@ -877,28 +923,14 @@ export default function App({
                 >
                   {exampleIndex ? "Next example" : "Try example"}
                 </ActionButton>
-                <div>
-                  <ActionButton
-                    type="button"
-                    variant="outline"
-                    preventFocusOnPress
-                    onPress={paste}
-                  >
-                    Paste
-                  </ActionButton>
-                  {text && (
-                    <ActionButton
-                      type="button"
-                      className="text-button muted"
-                      onPress={() => {
-                        edit("");
-                        input.current?.focus();
-                      }}
-                    >
-                      Clear
-                    </ActionButton>
-                  )}
-                </div>
+                <ActionButton
+                  type="button"
+                  variant="outline"
+                  className="send-button"
+                  onPress={send}
+                >
+                  Send
+                </ActionButton>
                 <span
                   id="input-help"
                   className={
@@ -924,6 +956,8 @@ export default function App({
               <div className="panel-heading result-heading">
                 <h2
                   id="result-title"
+                  ref={resultHeading}
+                  tabIndex={-1}
                   aria-label={
                     !initializing && targetZone
                       ? `Converted time in ${zoneName(targetZone)}`

@@ -21,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - The converted time comes first in each result, and on phones it no longer needs scrolling. How it was read, its original text and single-end copies of a range are folded into one line below it.
 - Convert to, Date order, Time format and the defaults for a missing timezone or date form one settings block: beside the results on wide screens, below them on phones, where a Settings link leads to it.
 - Only Copy is solidly coloured; chosen settings are outlined. The guide, diagnostics and reset are under Help and support.
+- Send sits below the message, where Paste used to be, and takes you to the result; Ctrl/Cmd+Enter does the same. Paste and Clear moved up beside the Message heading.
 
 ### Removed
 

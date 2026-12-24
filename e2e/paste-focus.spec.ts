@@ -89,8 +89,7 @@ test("keyboard Paste succeeds once without moving focus into the message", async
   await page.goto("/");
   const input = page.locator("#message");
   await input.fill("draft");
-  await input.press("Tab");
-  await page.keyboard.press("Tab");
+  await input.press("Shift+Tab");
   const paste = page.getByRole("button", { name: "Paste", exact: true });
   await expect(paste).toBeFocused();
   await page.keyboard.press("Enter");

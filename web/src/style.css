@@ -247,11 +247,27 @@ main {
 }
 .result-panel {
   container-type: inline-size;
+  scroll-margin-block: 16px;
   background: var(--surface);
   box-shadow: inset 0 1px 0 #ffffff15;
 }
 .panel-heading {
   margin-bottom: 12px;
+}
+.input-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  /* Very large text puts the buttons on a row of their own. */
+  flex-wrap: wrap;
+  gap: 16px 12px;
+}
+.input-heading > div {
+  display: flex;
+  gap: 4px;
+  margin-inline-start: auto;
+  /* The buttons' height must not push the message down. */
+  margin-block: -8px;
 }
 .settings-shortcut.action-button {
   display: none;
@@ -523,10 +539,6 @@ input::placeholder {
   flex-wrap: wrap;
   margin-top: 8px;
 }
-.input-tools > div {
-  display: flex;
-  gap: 4px;
-}
 /* Borderless buttons line their text up with the content around them. */
 .input-tools > .text-button,
 .numeric-interpretation .text-button,
@@ -536,7 +548,7 @@ footer .text-button,
 :is(.options-trigger, .settings-trigger) {
   margin-inline-start: -12px;
 }
-.input-tools > div > .text-button,
+.input-heading > div > .text-button:last-child,
 footer .text-button {
   margin-inline-end: -12px;
 }
@@ -559,6 +571,9 @@ footer .text-button {
     color: var(--ink);
     background: var(--soft);
   }
+}
+.send-button {
+  min-inline-size: 92px;
 }
 .muted {
   color: var(--muted);
