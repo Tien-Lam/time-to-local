@@ -55,6 +55,7 @@ jobs:
     if: needs.prepare.result == 'success' && needs.prepare.outputs.reused != 'true'
     permissions:
       contents: read
+      actions: read
     uses: ./.github/workflows/web.yml
     with:
       publish-site: true
