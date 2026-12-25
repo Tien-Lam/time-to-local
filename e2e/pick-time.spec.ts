@@ -17,7 +17,7 @@ const part = (page: Page, type: string) =>
   page.locator(`.simple-converter [role="spinbutton"][data-type="${type}"]`);
 const zone = (page: Page, label: "From" | "To") =>
   page.getByRole("combobox", { name: `${label} timezone` });
-const hero = (page: Page) => page.locator(".simple-converter .hero-time");
+const hero = (page: Page) => page.locator(".picked-result .hero-time");
 /** Types a day-first date and a 24-hour time from their first parts. */
 async function type(page: Page, date: string, time: string) {
   await part(page, "day").focus();
@@ -34,13 +34,11 @@ test("a typed time converts between two chosen timezones", async ({ page }) => {
   await type(page, "09042026", "2130");
   // London is on UTC+1 and Sydney on UTC+10 on this date.
   await expect(hero(page)).toHaveText("06:30");
-  await expect(page.locator(".simple-converter .result-date")).toHaveText(
+  await expect(page.locator(".picked-result .result-date")).toHaveText(
     "Fri, 10 Apr 2026",
   );
-  await expect(page.locator(".simple-converter .day-shift")).toHaveText(
-    "+1 day",
-  );
-  await expect(page.locator(".simple-converter .result-zone")).toHaveText(
+  await expect(page.locator(".picked-result .day-shift")).toHaveText("+1 day");
+  await expect(page.locator(".picked-result .result-zone")).toHaveText(
     "UTC+10:00 Sydney · Sydney is 9 hours ahead of London",
   );
 
@@ -88,7 +86,7 @@ test("skipped and repeated times are explained instead of guessed", async ({
   await expect(page.getByRole("button", { name: /^Copy / })).toHaveCount(0);
   await type(page, "05042026", "0230");
   await expect(hero(page)).toHaveText(["15:30", "16:30"]);
-  await expect(page.locator(".simple-converter .range-label")).toHaveText([
+  await expect(page.locator(".picked-result .range-label")).toHaveText([
     "First occurrence",
     "Second occurrence",
   ]);
@@ -134,7 +132,7 @@ test("other updates on the page keep a half-typed date", async ({ page }) => {
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await part(page, "hour").focus();
   await expect(part(page, "day")).toHaveText("30");
-  await expect(page.locator(".simple-converter .result-date")).toHaveText(
+  await expect(page.locator(".picked-result .result-date")).toHaveText(
     "Thu, 30 Apr 2026",
   );
 });
@@ -244,7 +242,7 @@ test("a finger can drag along the day without scrolling the page", async ({
   const y = box.y + box.height / 2;
   const touch = await context(page);
   const at = (hour: number) =>
-    box.x + 12 + ((box.width - 24) * hour) / (1439 / 60);
+    box.x + 24 + ((box.width - 48) * hour) / (1439 / 60);
   await touch("touchStart", [{ x: at(0), y }]);
   for (let hour = 1; hour <= 12; hour++)
     await touch("touchMove", [{ x: at(hour), y }]);

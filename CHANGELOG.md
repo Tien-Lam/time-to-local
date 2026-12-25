@@ -12,6 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - GitHub Pages hosting, verified updates/rollback, exact web fixtures and browser/offline checks.
 - Desktop, phone, tablet and foldable layouts with safe-area and hinge-aware enhancements.
 
+- A sent or pasted message is shown again with its times converted in place, and Copy message takes that text. A time that could mean two things stays as it was sent.
+- An abbreviation with two meanings, such as CST, can be settled once for the whole message, and changed again.
 - Detected dates, times and timezones can be corrected in the result before they are converted.
 - A Pick a time tab converts one date and time between two timezones, without a message.
 - Results name up to three places that use the source timezone's abbreviation, and show its UTC offset.
@@ -21,6 +23,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- A new look, Skyline, replaces Original: each converted time stands in the sky of its hour, across the page. Light is the default for new visitors, saved choices are kept, and Aqua remains. The Message and Pick a time tabs moved into the header.
+- In Pick a time, the sun or moon in either sky can be dragged to set the time. Buttons beside the fields step by 15 minutes or return to now.
 - Dates and times are set by typing, with a calendar, or by dragging along the day. This replaces the scrolling wheels, which were awkward with a mouse.
 - Places, countries, timezone abbreviations and date words each have one list, shared by reading, the timezone picker and the results.
 - The converted time comes first in each result, and on phones it no longer needs scrolling. How it was read, its original text and single-end copies of a range are folded into one line below it.

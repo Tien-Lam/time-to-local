@@ -120,7 +120,7 @@ requested on the CLI. Baseline/browser/OS/architecture/font/version mismatch fai
 before pixel comparison. There is no automatic golden acceptance.
 
 Environment pins include Playwright/browser version, OS release/architecture,
-Geist SHA-256, DPR 1, en-AU, Australia/Sydney, 900px height, supported widths,
+Familjen Grotesk SHA-256, DPR 1, en-AU, Australia/Sydney, 900px height, supported widths,
 reduced motion and dark system preference. Explicit palette is part of each case.
 Deterministic screenshots disable animations only for the capture; native
 input/normal-motion journeys are separate tests. Screenshots cannot establish

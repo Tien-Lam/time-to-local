@@ -12,6 +12,42 @@ export function clockAt(instant: string, zone: string): string {
     .toString();
 }
 
+/** The same clock some minutes earlier or later, into another day if need be. */
+export function shiftClock(civil: string, minutes: number): string {
+  return Temporal.PlainDateTime.from(civil).add({ minutes }).toString();
+}
+
+/** A time on the source clock. Undefined elsewhere means the present. */
+export interface PickedTime {
+  civil: string;
+  /** The moment meant, where the clock alone would leave two. */
+  instant?: string;
+  /** Which of two results it was picked from. */
+  slot?: number;
+}
+
+/**
+ * The moment a clock is moved to from another one. Moving on through a change
+ * of the clocks never turns back: a skipped time lands past the gap, and a
+ * repeated one is the first of the two on the way.
+ */
+export function momentAt(clock: string, zone: string, from: string): string {
+  const target = Temporal.PlainDateTime.from(clock);
+  const forward = clock > clockAt(from, zone);
+  const { instants } = civilInstants(target, zone);
+  if (!instants.length)
+    return target
+      .toZonedDateTime(zone, { disambiguation: forward ? "later" : "earlier" })
+      .toInstant()
+      .toString();
+  const start = Date.parse(from);
+  return forward
+    ? (instants.find((instant) => Date.parse(instant) > start) ??
+        instants.at(-1)!)
+    : (instants.filter((instant) => Date.parse(instant) < start).at(-1) ??
+        instants[0]);
+}
+
 /** A chosen date and time in words, without converting it. */
 export function describeClock(
   civil: string,

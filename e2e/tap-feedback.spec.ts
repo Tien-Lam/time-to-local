@@ -80,14 +80,28 @@ test("touch presses use rounded palette feedback immediately across task control
   await expect(page.locator(".result .copy-button")).toBeVisible();
   const cdp = await context.newCDPSession(page);
   for (const theme of ["dark", "light"] as const) {
-    if (theme === "light") {
-      await choose(page, "Appearance", "command-light");
-    }
+    await choose(page, "Appearance", `command-${theme}`);
     const palette =
-      theme === "dark" ? "rgb(178, 237, 137)" : "rgb(142, 64, 41)";
-    const soft = theme === "dark" ? "rgb(34, 55, 42)" : "rgb(229, 221, 207)";
+      theme === "dark" ? "rgb(156, 199, 247)" : "rgb(27, 85, 176)";
+    const soft = theme === "dark" ? "rgb(29, 43, 78)" : "rgb(230, 237, 246)";
     let index = 0;
-    const probe = async (control: Locator, copy = false, selected = false) => {
+    const looks = {
+      quiet: { ring: palette, background: soft },
+      selected: {
+        ring: theme === "dark" ? "rgb(19, 29, 58)" : "rgb(255, 255, 255)",
+        background: palette,
+      },
+      primary:
+        theme === "dark"
+          ? { ring: "rgb(10, 26, 58)", background: "rgb(242, 245, 251)" }
+          : { ring: "rgb(255, 255, 255)", background: "rgb(10, 26, 58)" },
+      // Buttons on a sky look the same in both themes.
+      sky: { ring: "rgb(10, 26, 58)", background: "rgb(255, 255, 255)" },
+    };
+    const probe = async (
+      control: Locator,
+      look: keyof typeof looks = "quiet",
+    ) => {
       await control.scrollIntoViewIfNeeded();
       const before = await styles(control);
       expect(before.tap).toBe("rgba(0, 0, 0, 0)");
@@ -101,18 +115,8 @@ test("touch presses use rounded palette feedback immediately across task control
       const pressed = await styles(control);
       expect(pressed.box).toEqual(before.box);
       expect(pressed.shadow).toContain("inset");
-      expect(pressed.shadow).toContain(
-        copy
-          ? theme === "dark"
-            ? "rgb(16, 32, 14)"
-            : "rgb(255, 255, 255)"
-          : selected
-            ? theme === "dark"
-              ? "rgb(20, 30, 24)"
-              : "rgb(238, 232, 221)"
-            : palette,
-      );
-      expect(pressed.background).toBe(copy || selected ? palette : soft);
+      expect(pressed.shadow).toContain(looks[look].ring);
+      expect(pressed.background).toBe(looks[look].background);
       if (index++ < 3)
         await page.screenshot({
           path: info.outputPath(`${theme}-pressed-${index}.png`),
@@ -130,7 +134,6 @@ test("touch presses use rounded palette feedback immediately across task control
       ".appearance button",
       ".input-tools button.example-button",
       ".input-heading button:has-text('Paste')",
-      ".send-button",
       ".text-button:has-text('Clear')",
       ".options-trigger",
       ".choice-toggle",
@@ -138,7 +141,8 @@ test("touch presses use rounded palette feedback immediately across task control
       ".brand",
     ])
       await probe(page.locator(selector).first());
-    await probe(page.locator(".result .copy-button"), true);
+    await probe(page.locator(".send-button"), "primary");
+    await probe(page.locator(".result .copy-button"), "sky");
     await page.locator(".appearance button").tap();
     await probe(page.getByRole("option").first());
     await page.keyboard.press("Escape");
@@ -154,7 +158,7 @@ test("touch presses use rounded palette feedback immediately across task control
     await probe(page.locator(".date-choice-calendar-button"));
     await page.locator(".date-choice-calendar-button").tap();
     await probe(page.locator(".calendar-navigation").first());
-    await probe(page.locator(".calendar-day[data-selected]"), false, true);
+    await probe(page.locator(".calendar-day[data-selected]"), "selected");
     await probe(
       page
         .locator(
@@ -301,7 +305,8 @@ test("keyboard focus, forced colors, reduced motion and live System preserve tou
   const appearance = page.locator(".appearance button");
   await page.keyboard.press("Tab");
   await expect(page.locator(".brand")).toBeFocused();
-  await page.keyboard.press("Tab");
+  // The two tabs stand between the brand and Appearance.
+  for (let tab = 0; tab < 3; tab++) await page.keyboard.press("Tab");
   await expect(appearance).toBeFocused();
   expect((await styles(appearance)).outline).toBe("2px");
   await page.keyboard.press("Space");
@@ -327,7 +332,9 @@ test("keyboard focus, forced colors, reduced motion and live System preserve tou
   await stop(cdp);
   await appearance.focus();
   await page.keyboard.press("Shift+Tab");
-  await expect(page.locator(".brand")).toBeFocused();
+  await expect(
+    page.getByRole("link", { name: "Pick a time", exact: true }),
+  ).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(appearance).toBeFocused();
   expect((await styles(appearance)).outline).toBe("2px");

@@ -28,9 +28,9 @@ test("intro holds the editor position while its body font finishes downloading",
       range.selectNodeContents(e);
       return {
         font: getComputedStyle(e).fontFamily,
-        fontLoaded: document.fonts.check("15px Geist"),
+        fontLoaded: document.fonts.check('16px "Familjen Grotesk"'),
         fontStatus: [...document.fonts]
-          .filter((face) => face.family.includes("Geist"))
+          .filter((face) => face.family.includes("Familjen Grotesk"))
           .map((face) => face.status),
         lines: new Set([...range.getClientRects()].map((r) => r.top)).size,
         height: e.getBoundingClientRect().height,
@@ -41,7 +41,8 @@ test("intro holds the editor position while its body font finishes downloading",
   // Model Linux, where the default stack falls through to sans-serif/Arial.
   // macOS's native fallback has different metrics and does not reproduce the wrap.
   await page.evaluate(() => {
-    document.documentElement.style.fontFamily = "Geist, Arial, sans-serif";
+    document.documentElement.style.fontFamily =
+      '"Familjen Grotesk", Arial, sans-serif';
   });
   const before = await measure();
   releaseFont();

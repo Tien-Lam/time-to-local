@@ -83,6 +83,34 @@ function phraseZone(written: string): Phrase | undefined {
   const zones = cityZones(place, true);
   return zones.length === 1 ? known(zones[0]) : undefined;
 }
+/** Whether the words that give a time already name a timezone at their end. */
+export function endsWithZone(text: string): boolean {
+  const words = text.replace(/[)\]]$/, "").split(/[ \t([]+/);
+  return [1, 2, 3, 4].some((count) => {
+    const last = words.slice(-count).join(" ");
+    return count <= words.length && !/^\d/.test(last) && !!phraseZone(last);
+  });
+}
+/** The length of a timezone or place named straight after a time, if it is this
+ * one: " Tokyo", ", London time", " (Paris)". */
+export function zoneAfter(text: string, zone: string): number {
+  const words = text.match(
+    /^,?[ \t]?(\(?)((?:[\p{L}][\p{L}.'/+-]*[ \t]?){1,4})/u,
+  );
+  if (!words) return 0;
+  const start = words[0].length - words[2].length;
+  let phrase = words[2].trimEnd();
+  while (phrase) {
+    const bare = phrase.replace(/\.$/, "");
+    if (phraseZone(bare)?.zones.some((own) => own === zone)) {
+      const end = start + bare.length;
+      if (!words[1]) return end;
+      return text[end] === ")" ? end + 1 : 0;
+    }
+    phrase = phrase.replace(/(?:^|[ \t])[^ \t]+$/, "");
+  }
+  return 0;
+}
 /** One zone for everything a bracket says, or nothing if any part is unclear. */
 function bracketZone(written: string): Phrase | undefined {
   const whole = phraseZone(written);

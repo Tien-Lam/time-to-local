@@ -265,7 +265,7 @@ for (const theme of ["light", "dark"] as const) {
       "data-design",
       "command",
     );
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
     await expect(page.getByLabel("Message with a date or time")).toHaveValue(
       draft,
     );
@@ -402,7 +402,7 @@ for (const theme of ["light", "dark"] as const) {
       .getByLabel("Message with a date or time")
       .fill("July 15, 2026 3pm CST");
     await expect(
-      page.getByText("2 possible interpretations", { exact: true }),
+      page.getByText("CST could mean two places.", { exact: true }),
     ).toBeVisible();
     await page.setViewportSize({ width: 280, height: 960 });
     expect(
@@ -421,9 +421,17 @@ for (const theme of ["light", "dark"] as const) {
       path: info.outputPath(`aqua-${theme}-960.png`),
       fullPage: true,
     });
-    await page
-      .getByRole("button", { name: "Show target timezones", exact: true })
-      .click();
+    const show = page.getByRole("button", {
+      name: "Show target timezones",
+      exact: true,
+    });
+    // Scrolling dismisses an open list, so reach the settings first.
+    await show.scrollIntoViewIfNeeded();
+    await page.evaluate(
+      () =>
+        new Promise((done) => requestAnimationFrame(() => setTimeout(done))),
+    );
+    await show.click();
     await expect(page.getByRole("listbox")).toBeVisible();
     expect(
       (

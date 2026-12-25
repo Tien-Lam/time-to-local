@@ -110,7 +110,7 @@ for (const rootSize of [24, 32])
           expect(day.text).toBeLessThanOrEqual(day.cell - 2);
         await page.screenshot({
           path: info.outputPath(
-            `enlarged-${width}-${fallback ? "fallback" : "geist"}.png`,
+            `enlarged-${width}-${fallback ? "fallback" : "bundled"}.png`,
           ),
           fullPage: true,
         });

@@ -44,7 +44,7 @@ test("Send takes the submit corner and never pastes, clears or edits the message
   await send.click();
   await expect(input).toHaveValue(message);
   // Leaving the field closes a touch keyboard.
-  await expect(page.locator("#result-title")).toBeFocused();
+  await expect(page.locator("#input-title")).toBeFocused();
   await expect(page.locator(".result")).toHaveCount(1);
   await expect(page.locator(".hero-time")).toBeInViewport();
   expect(await page.evaluate(() => (window as any).pasteReads)).toBeUndefined();
@@ -58,7 +58,8 @@ test("Send brings a result below the fold into view", async ({ page }) => {
   await page.evaluate(() => scrollTo(0, 0));
   await expect(page.locator(".hero-time")).not.toBeInViewport();
   await page.getByRole("button", { name: "Send", exact: true }).click();
-  await expect(page.locator(".hero-time")).toBeInViewport({ ratio: 1 });
+  // The converted time stands in the message itself, which takes its place.
+  await expect(page.locator(".rewritten mark")).toBeInViewport({ ratio: 1 });
 });
 
 test("Ctrl or Command with Enter sends, and Enter alone starts a new line", async ({
@@ -72,7 +73,7 @@ test("Ctrl or Command with Enter sends, and Enter alone starts a new line", asyn
   await expect(input).toBeFocused();
   await input.press("ControlOrMeta+Enter");
   await expect(input).toHaveValue(`${message}\n`);
-  await expect(page.locator("#result-title")).toBeFocused();
+  await expect(page.locator("#input-title")).toBeFocused();
   await expect(page.locator(".result")).toHaveCount(1);
 });
 

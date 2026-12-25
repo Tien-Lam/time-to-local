@@ -14,7 +14,7 @@ export const DEFAULTS: Preferences = {
   source: "",
   hourCycle: "auto",
   dateOrder: "mdy",
-  theme: "dark",
+  theme: "light",
   design: "command",
   pickFrom: "UTC",
   pickTo: "",
@@ -32,7 +32,7 @@ export function loadPreferences(): Preferences {
       dateOrder: raw.dateOrder === "dmy" ? "dmy" : "mdy",
       theme: ["dark", "light", "system"].includes(raw.theme)
         ? raw.theme
-        : "dark",
+        : DEFAULTS.theme,
       design: raw.design === "aqua" ? "aqua" : "command",
       pickFrom:
         typeof raw.pickFrom === "string"

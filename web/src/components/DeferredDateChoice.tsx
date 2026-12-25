@@ -100,7 +100,10 @@ export function DeferredDateTimeChoice(props: DateTimeChoiceProps) {
   if (controls) return <controls.DateTimeChoice {...props} />;
   const timed = props.civil.includes("T");
   return (
-    <div className="date-time date-time-pending" data-timed={timed}>
+    <div
+      className="date-time date-time-pending"
+      data-timed={timed && !props.sliderless}
+    >
       <Pending label={timed ? "Date and time" : "Date"} {...state} />
     </div>
   );

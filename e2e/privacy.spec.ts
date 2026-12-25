@@ -25,14 +25,14 @@ for (const legacyDesign of ["lens", "command"])
     );
     await page.reload();
     await expect(page.getByLabel("Convert to")).toHaveValue("Tokyo");
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
     await expect(page.locator("html")).toHaveAttribute(
       "data-design",
       "command",
     );
     await expect(
       page.getByRole("button", {
-        name: "Original Dark Appearance",
+        name: "Skyline Light Appearance",
         exact: true,
       }),
     ).toBeVisible();
@@ -50,7 +50,7 @@ for (const legacyDesign of ["lens", "command"])
         source: "UTC",
         hourCycle: "24",
         dateOrder: "dmy",
-        theme: "dark",
+        theme: "light",
       });
     await page.getByRole("button", { name: /More options/ }).click();
     await openHelp(page);

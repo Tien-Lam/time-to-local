@@ -103,6 +103,15 @@ export const CHARACTERS: Rule[] = [
         : undefined;
     },
   ],
+  // Discord writes italics as "_8pm EST_".
+  [
+    /(?<keep>^|[\s(*~])_{1,3}(?=\d)/g,
+    ({ 0: marks }) => marks.replace(/_/g, " "),
+  ],
+  [
+    /(?<keep>[\p{L}\d])_{1,3}(?=$|[\s.,;:!?)*~])/gu,
+    ({ 0: marks }) => " ".repeat(marks.length),
+  ],
   // Full-width "１５：００（JST）".
   [
     /[\uFF01-\uFF5E]/g,
