@@ -16,6 +16,9 @@ export function Rewritten({
 }) {
   const length = passages.reduce((sum, { text }) => sum + text.length, 0);
   const long = length > 600;
+  const undated = passages.find(
+    (passage) => passage.kind === "open" && passage.dayUnclear,
+  );
   return (
     <>
       <div
@@ -47,7 +50,11 @@ export function Rewritten({
         })}
       </div>
       {passages.some(({ kind }) => kind === "open") && (
-        <p className="rewritten-note">Underlined times are as sent.</p>
+        <p className="rewritten-note">
+          Underlined times are as sent.
+          {undated &&
+            ` “${undated.text}” may be on another day. To convert it, set its date below.`}
+        </p>
       )}
     </>
   );

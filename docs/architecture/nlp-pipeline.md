@@ -24,6 +24,10 @@ The reference day is resolved in the source zone. Date context may apply within 
 
 Explicit offsets and standard/daylight abbreviations remain fixed offsets. Regional PT/ET/CT/MT and IANA zones use event-date DST rules. Supported ambiguous abbreviations retain all labeled alternatives. Curated offline city aliases and unique bounded typo matches need no geocoder.
 
+A clock such as `5:00 EST` leaves its half of the day open and offers am and pm, like `5 EST`. It is read as written where the message shows a 24-hour clock (`15:00`, `05:00`), beside zones written that way (UTC, CET), or where a list settles it (`11:00`, `12:30`, `1:30` on lines of their own). "Midnight tonight", "1am Friday night" and `24:00` end the date they are written with; the converter moves them to the next morning and says so.
+
+`engine/unread-dates.ts` finds dates that no calendar has (`30 Feb`) and days named in other languages (`Freitag`). They are hidden from Chrono, warned about, and the times that would have taken them are left out instead of falling back to today. Month names of other languages beside a day are read (`15 mai 2026`). A date that contradicts its written weekday keeps its result with a warning.
+
 Temporal returns both valid instants for a repeated DST local time and a warning for a nonexistent local time. Unknown zones/cities and unsupported vague expressions require correction rather than an invented answer. See [the product contract](../planning/web-product-contract.md) for exact independent examples.
 
 ## Merge and display

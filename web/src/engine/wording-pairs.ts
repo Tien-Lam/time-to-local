@@ -1,11 +1,17 @@
+import { monthStart } from "./calendar-words";
 import {
+  abbreviations,
   calendarWord,
   clockEnd,
   gap,
+  month,
+  offset,
   rule,
+  weekday,
   writtenDate,
 } from "./wording-patterns";
 import type { Rule } from "./wording-patterns";
+import { usRegions } from "./zones";
 
 /** A standard and a daylight abbreviation, as the region that uses both. */
 const SEASONS: [string, string, string][] = [
@@ -41,8 +47,55 @@ const writesClock = (text: string) => {
   return clockIn[1];
 };
 
+const zoneAhead = `(?:${gap}(?:\\(?(?:${abbreviations})\\)?|${offset})(?![\\w/])|${gap}(?:${usRegions})(?:[ \\t]time)?\\b)?`;
+const oneClock = `(?:${clock}[ \\t]?(?:-|–|to)[ \\t]?)?(?:${clock}|noon|midnight)(?<=${clockEnd})`;
+const eitherDay = `(?<!(?:${weekday}|\\d(?:st|nd|rd|th)?),[ \\t])(?<one>${weekday}|today|tomorrow|${month}[ \\t]\\d{1,2}(?:st|nd|rd|th)?|\\d{1,2}(?:st|nd|rd|th)?(?:[ \\t]${month}|(?=[ \\t]or[ \\t]\\d{1,2}(?:st|nd|rd|th)?[ \\t]${month})))[ \\t]or[ \\t](?:on[ \\t])?(?<two>${weekday}|today|tomorrow|${month}[ \\t]\\d{1,2}(?:st|nd|rd|th)?\\b|\\d{1,2}(?:(?:st|nd|rd|th)\\b)?(?:[ \\t]${month})?(?![\\d:.]|[ \\t]?[ap]\\.?m))(?<year>,?[ \\t]\\d{4}(?![\\d:]))?`;
+/** Both days of "Tue or Wed" and "Jan 5 or 6", each in full. */
+function twoDays(
+  groups: Record<string, string | undefined>,
+): string[] | undefined {
+  const [one, two, year = ""] = [groups.one!, groups.two!, groups.year];
+  const days = bothDays(one, two);
+  // A year after "Dec 31 or 1" could be either.
+  const unclear = year && (!/\d/.test(one) || days?.[1].startsWith("jan "));
+  return unclear ? undefined : days?.map((day) => day + year);
+}
+function bothDays(one: string, two: string): string[] | undefined {
+  if (!/^\d+(?:st|nd|rd|th)?$/i.test(two))
+    // "5 or 6 January"
+    return /^\d+(?:st|nd|rd|th)?$/i.test(one)
+      ? [`${one} ${two.replace(/^\S+[ \t]/, "")}`, two]
+      : [one, two];
+  const named = rule(`^(${month})[ \\t]\\d`, "i").exec(one)?.[1];
+  if (!named) return;
+  // "Dec 31 or 1" goes into the next month.
+  const months = monthStart.split("|");
+  const at = months.indexOf(named.slice(0, 3).toLowerCase());
+  const next = parseInt(one.match(/\d+/)![0]) > 24 && parseInt(two) < 8;
+  return [one, `${next ? months[(at + 1) % 12] : named} ${two}`];
+}
+
 /** Two timezones written for one time, and a TV schedule's "8/7c". */
 export const PAIRS: Rule[] = [
+  // "Tue or Wed 9am PT", "Jan 5 or 6, 9am PT", "9am PT Tue or Wed": two times.
+  [
+    rule(
+      `(?<!\\bor[ \\t]|[\\w,&/-][ \\t]?(?:and|&)[ \\t])\\b${eitherDay},?[ \\t](?:at[ \\t])?(?<clock>${oneClock}${zoneAhead})`,
+    ),
+    ({ groups }) =>
+      twoDays(groups!)
+        ?.map((day) => `${day} ${groups!.clock}`)
+        .join(" or "),
+  ],
+  [
+    rule(
+      `(?<![\\d:.])(?<clock>${oneClock}${zoneAhead}),?[ \\t](?:on[ \\t])?${eitherDay}(?!,?[ \\t](?:at[ \\t])?\\d)`,
+    ),
+    ({ groups }) =>
+      twoDays(groups!)
+        ?.map((day) => `${groups!.clock} ${day}`)
+        .join(" or "),
+  ],
   // "10am PST/PDT", "9am-6pm EST or EDT": whichever the date is in.
   [
     rule(

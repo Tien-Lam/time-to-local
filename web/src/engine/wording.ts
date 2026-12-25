@@ -152,9 +152,10 @@ const windowsLabels = new Map(
   ]),
 );
 const ZONES: Rule[] = [
-  // Word processors and PDFs replace the ASCII sign inside an offset. An en or
+  // Word processors, PDFs and web pages replace the ASCII sign inside an offset,
+  // such as with the minus sign of "UTC−5". An en or
   // em dash may also join a range ("3pm UTC–5pm"), so it needs a lone hour.
-  [/(?<keep>\b(?:UTC|GMT)[ \t]?)[\u2010\u2011](?=\d)/gi, () => "-"],
+  [/(?<keep>\b(?:UTC|GMT)[ \t]?)[\u2010\u2011\u2212](?=\d)/gi, () => "-"],
   [/(?<keep>\b(?:UTC|GMT)[ \t]?)[\uFF0B\uFE62](?=\d)/gi, () => "+"],
   [
     /(?<keep>\d[ \t]?(?:[ap]\.?m\.?[ \t]?)?(?:UTC|GMT))[–—](?=(?:0?\d|1[0-2])(?:$|[\n,;|)]|\.(?!\d)))/gim,

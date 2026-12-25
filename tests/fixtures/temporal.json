@@ -402,10 +402,9 @@
     "warning": "Invalid timezone offset"
   },
   {
-    "name": "unsupported unicode offset minus",
+    "name": "unicode offset minus",
     "text": "July 15, 2026 3pm UTC−5",
-    "instants": [],
-    "warning": "Invalid timezone offset"
+    "instants": ["2026-07-15T20:00:00Z"]
   },
   {
     "name": "IANA numeric suffix identity",
@@ -19370,7 +19369,8 @@
     "name": "real text: Wednesday, April 9, 3:00 PM - 4:30 PM EST",
     "text": "Wednesday, April 9, 3:00 PM - 4:30 PM EST",
     "instants": ["2026-04-09T20:00:00Z", "2026-04-09T21:30:00Z"],
-    "sourceZone": "Asia/Kathmandu"
+    "sourceZone": "Asia/Kathmandu",
+    "warning": "9 April 2026 is a Thursday, not a Wednesday"
   },
   {
     "name": "real text: 12:05-12:55am UTC",
@@ -19443,7 +19443,8 @@
     "text": "January 9, 2027 (Fri) 15:00 UTC",
     "instants": ["2027-01-09T15:00:00Z"],
     "now": "2026-12-23T12:00:00Z",
-    "sourceZone": "Asia/Kathmandu"
+    "sourceZone": "Asia/Kathmandu",
+    "warning": "9 January 2027 is a Saturday, not a Friday"
   },
   {
     "name": "real text: April 23, 2026 (Thursday) 15:00 GMT / 10:00 EST",
@@ -19480,7 +19481,8 @@
     "text": "Thu Dec 23 3pm UTC",
     "instants": ["2026-12-23T15:00:00Z"],
     "now": "2026-12-23T12:00:00Z",
-    "sourceZone": "Asia/Kathmandu"
+    "sourceZone": "Asia/Kathmandu",
+    "warning": "23 December 2026 is a Wednesday, not a Thursday"
   },
   {
     "name": "real text: Standup 9am UTC, 10am UTC tomorrow",
@@ -23662,5 +23664,991 @@
     "text": "April 9, 2026 3pm in Adak, AK",
     "instants": ["2026-04-10T00:00:00Z"],
     "sourceZone": "Asia/Kathmandu"
+  },
+  {
+    "name": "report: Submissions close midnight tonight ET",
+    "text": "Submissions close midnight tonight ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-09T04:00:00Z"],
+    "assumption": "Next day after 2026-04-08"
+  },
+  {
+    "name": "report: 12 tonight ET",
+    "text": "12 tonight ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-09T04:00:00Z"]
+  },
+  {
+    "name": "report: 1am tonight ET",
+    "text": "1am tonight ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-09T05:00:00Z"]
+  },
+  {
+    "name": "report: at 1 ET tonight",
+    "text": "at 1 ET tonight",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-09T05:00:00Z"]
+  },
+  {
+    "name": "report: Friday night at midnight ET",
+    "text": "Friday night at midnight ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-11T04:00:00Z"]
+  },
+  {
+    "name": "report: Friday midnight ET",
+    "text": "Friday midnight ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-10T04:00:00Z"]
+  },
+  {
+    "name": "report: midnight to 2am tonight ET",
+    "text": "midnight to 2am tonight ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-09T04:00:00Z", "2026-04-09T06:00:00Z"]
+  },
+  {
+    "name": "report: 9pm tonight ET",
+    "text": "9pm tonight ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-09T01:00:00Z"]
+  },
+  {
+    "name": "report: Movie night 12:00 Saturday ET",
+    "text": "Movie night 12:00 Saturday ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-11T16:00:00Z"]
+  },
+  {
+    "name": "report: Tuesday 9am ET to Thursday 5pm ET",
+    "text": "Tuesday 9am ET to Thursday 5pm ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-14T13:00:00Z", "2026-04-16T21:00:00Z"],
+    "endpoints": ["start", "end"]
+  },
+  {
+    "name": "report: Friday 9pm to Friday 1am ET",
+    "text": "Friday 9pm to Friday 1am ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-11T01:00:00Z", "2026-04-11T05:00:00Z"]
+  },
+  {
+    "name": "report: 9am to 5:00 ET",
+    "text": "9am to 5:00 ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T13:00:00Z", "2026-04-08T21:00:00Z"]
+  },
+  {
+    "name": "report: 9pm-12:00 ET",
+    "text": "9pm-12:00 ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-09T01:00:00Z", "2026-04-09T04:00:00Z"]
+  },
+  {
+    "name": "report: 11pm to 5:00 ET",
+    "text": "11pm to 5:00 ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-09T03:00:00Z", "2026-04-09T09:00:00Z"]
+  },
+  {
+    "name": "report: Top 10, Friday at 8pm ET",
+    "text": "Top 10, Friday at 8pm ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-11T00:00:00Z"]
+  },
+  {
+    "name": "report: Q3 review, room 12, April 20 at 3pm UTC",
+    "text": "Q3 review, room 12, April 20 at 3pm UTC",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-20T15:00:00Z"]
+  },
+  {
+    "name": "report: Meet 5pm tomorrow at 10 Downing St",
+    "text": "Meet 5pm tomorrow at 10 Downing St",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-09T21:00:00Z"]
+  },
+  {
+    "name": "report: 3pm AT",
+    "text": "3pm AT",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T18:00:00Z"]
+  },
+  {
+    "name": "report: Meeting the 20th at 3pm ET",
+    "text": "Meeting the 20th at 3pm ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-20T19:00:00Z"]
+  },
+  {
+    "name": "report: 4pm ET the 15th",
+    "text": "4pm ET the 15th",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-15T20:00:00Z"]
+  },
+  {
+    "name": "report: the 5th floor at 3pm ET",
+    "text": "the 5th floor at 3pm ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T19:00:00Z"]
+  },
+  {
+    "name": "report: 2026-04-10T15:00:00.123456Z",
+    "text": "2026-04-10T15:00:00.123456Z",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-10T15:00:00.123Z"]
+  },
+  {
+    "name": "report: 2026-04-10 15:00:00Z",
+    "text": "2026-04-10 15:00:00Z",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-10T15:00:00Z"]
+  },
+  {
+    "name": "report: 2026-04-10T15:00:00.123456789+02:00",
+    "text": "2026-04-10T15:00:00.123456789+02:00",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-10T13:00:00.123Z"]
+  },
+  {
+    "name": "report: 11:00 Welcome / 12:30 Lunch / 1:30 Workshop / 4:00 Wrap",
+    "text": "11:00 Welcome\n12:30 Lunch\n1:30 Workshop\n4:00 Wrap",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": [
+      "2026-04-08T15:00:00Z",
+      "2026-04-08T16:30:00Z",
+      "2026-04-08T17:30:00Z",
+      "2026-04-08T20:00:00Z"
+    ]
+  },
+  {
+    "name": "report: Meet at 5:00 EST",
+    "text": "Meet at 5:00 EST",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T10:00:00Z", "2026-04-08T22:00:00Z"],
+    "interpretations": ["Read as am", "Read as pm"]
+  },
+  {
+    "name": "report: Meet at 05:00 EST",
+    "text": "Meet at 05:00 EST",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T10:00:00Z"]
+  },
+  {
+    "name": "report: 15:00 and 5:00 EST",
+    "text": "15:00 and 5:00 EST",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T20:00:00Z", "2026-04-08T10:00:00Z"]
+  },
+  {
+    "name": "report: 5:00 EST tonight",
+    "text": "5:00 EST tonight",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T22:00:00Z"]
+  },
+  {
+    "name": "report: 9:00-5:00 ET",
+    "text": "9:00-5:00 ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": [
+      "2026-04-08T13:00:00Z",
+      "2026-04-09T01:00:00Z",
+      "2026-04-08T21:00:00Z",
+      "2026-04-09T09:00:00Z"
+    ],
+    "interpretations": [
+      "Starting am",
+      "Starting pm",
+      "Starting am",
+      "Starting pm"
+    ]
+  },
+  {
+    "name": "report: 9:00 UTC",
+    "text": "9:00 UTC",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T09:00:00Z"]
+  },
+  {
+    "name": "report: 9:00-17:00 ET",
+    "text": "9:00-17:00 ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T13:00:00Z", "2026-04-08T21:00:00Z"]
+  },
+  {
+    "name": "report: 15 mai 2026 15:00 CET",
+    "text": "15 mai 2026 15:00 CET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-05-15T14:00:00Z"]
+  },
+  {
+    "name": "report: 15 de mayo de 2026 a las 15:00 CET",
+    "text": "15 de mayo de 2026 a las 15:00 CET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-05-15T14:00:00Z"]
+  },
+  {
+    "name": "report: 15 мая 2026 15:00 MSK",
+    "text": "15 мая 2026 15:00 MSK",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-05-15T12:00:00Z"]
+  },
+  {
+    "name": "report: 5月15日(金) 15:00 JST",
+    "text": "5月15日(金) 15:00 JST",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-05-15T06:00:00Z"]
+  },
+  {
+    "name": "report: Freitag 15:00 CET",
+    "text": "Freitag 15:00 CET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": [],
+    "warning": "Couldn't read the day “Freitag”"
+  },
+  {
+    "name": "report: mañana a las 3pm EST",
+    "text": "mañana a las 3pm EST",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": [],
+    "warning": "Couldn't read the day “mañana”"
+  },
+  {
+    "name": "report: Friday, May 15 (Freitag) 3pm CET",
+    "text": "Friday, May 15 (Freitag) 3pm CET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-05-15T14:00:00Z"]
+  },
+  {
+    "name": "report: Ask Domingo at 3pm ET",
+    "text": "Ask Domingo at 3pm ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T19:00:00Z"]
+  },
+  {
+    "name": "report: 5pm EST on 30 Feb 2027",
+    "text": "5pm EST on 30 Feb 2027",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": [],
+    "warning": "“30 Feb 2027” isn't a date in the calendar"
+  },
+  {
+    "name": "report: Feb 29 2027 3pm ET",
+    "text": "Feb 29 2027 3pm ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": [],
+    "warning": "“Feb 29 2027” isn't a date in the calendar"
+  },
+  {
+    "name": "report: Feb 29 3pm ET",
+    "text": "Feb 29 3pm ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2028-02-29T20:00:00Z"]
+  },
+  {
+    "name": "report: April 31: / 5pm ET raid / 6pm ET boss",
+    "text": "April 31:\n5pm ET raid\n6pm ET boss",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": [],
+    "warning": "“April 31” isn't a date in the calendar"
+  },
+  {
+    "name": "report: April 9 3pm ET, not April 31",
+    "text": "April 9 3pm ET, not April 31",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-09T19:00:00Z"],
+    "warning": "“April 31” isn't a date in the calendar"
+  },
+  {
+    "name": "report: 13/13/2026 3pm ET",
+    "text": "13/13/2026 3pm ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": [],
+    "warning": "“13/13/2026” isn't a date in the calendar"
+  },
+  {
+    "name": "report: 2026-02-30 15:00 UTC",
+    "text": "2026-02-30 15:00 UTC",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": [],
+    "warning": "“2026-02-30” isn't a date in the calendar"
+  },
+  {
+    "name": "report: Friday the 11th at 3pm ET",
+    "text": "Friday the 11th at 3pm ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": [],
+    "warning": "No month close by has a “Friday the 11th”"
+  },
+  {
+    "name": "report: Friday the 10th 3pm ET",
+    "text": "Friday the 10th 3pm ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-10T19:00:00Z"]
+  },
+  {
+    "name": "report: First Monday of May at 3pm EST",
+    "text": "First Monday of May at 3pm EST",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-05-04T20:00:00Z"]
+  },
+  {
+    "name": "report: Friday 29 December 2026 8pm London",
+    "text": "Friday 29 December 2026 8pm London",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-12-29T20:00:00Z"],
+    "warning": "29 December 2026 is a Tuesday, not a Friday"
+  },
+  {
+    "name": "report: Sat 9/1/2027 8pm London",
+    "text": "Sat 9/1/2027 8pm London",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2027-01-09T20:00:00Z"],
+    "dateOrder": "mdy"
+  },
+  {
+    "name": "report: Fri 9/1/2027 8pm London",
+    "text": "Fri 9/1/2027 8pm London",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2027-09-01T19:00:00Z"],
+    "dateOrder": "mdy",
+    "warning": "1 September 2027 is a Wednesday, not a Friday"
+  },
+  {
+    "name": "report: Lunch at 12pm EST in the office",
+    "text": "Lunch at 12pm EST in the office",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T17:00:00Z"]
+  },
+  {
+    "name": "report: 3pm EST at Starbucks",
+    "text": "3pm EST at Starbucks",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T20:00:00Z"]
+  },
+  {
+    "name": "report: Lunch at noon in Rome at Mario's",
+    "text": "Lunch at noon in Rome at Mario's",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T10:00:00Z"]
+  },
+  {
+    "name": "report: Meet at 3pm in the office tomorrow",
+    "text": "Meet at 3pm in the office tomorrow",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-09T19:00:00Z"]
+  },
+  {
+    "name": "report: Kickoff 3pm Birmingham",
+    "text": "Kickoff 3pm Birmingham",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": [],
+    "warning": "Couldn't identify the city “Birmingham"
+  },
+  {
+    "name": "report: Tokyo 3pm",
+    "text": "Tokyo 3pm",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T06:00:00Z"]
+  },
+  {
+    "name": "report: Tokyo - 3pm",
+    "text": "Tokyo - 3pm",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T06:00:00Z"]
+  },
+  {
+    "name": "report: 15:30 April 20 GMT",
+    "text": "15:30 April 20 GMT",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-20T15:30:00Z"]
+  },
+  {
+    "name": "report: 3pm EDT on April 20 at 5 Main St",
+    "text": "3pm EDT on April 20 at 5 Main St",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-20T19:00:00Z"]
+  },
+  {
+    "name": "report: 4pm Sydney in London?",
+    "text": "4pm Sydney in London?",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T06:00:00Z"]
+  },
+  {
+    "name": "report: Webinar 9am-11am Paris 5 January 2027",
+    "text": "Webinar 9am-11am Paris 5 January 2027",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2027-01-05T08:00:00Z", "2027-01-05T10:00:00Z"]
+  },
+  {
+    "name": "report: Tokyo 9am Jan 5 2027",
+    "text": "Tokyo 9am Jan 5 2027",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2027-01-05T00:00:00Z"]
+  },
+  {
+    "name": "report: Tue or Wed 9am PT",
+    "text": "Tue or Wed 9am PT",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-14T16:00:00Z", "2026-04-15T16:00:00Z"]
+  },
+  {
+    "name": "report: Meeting Jan 5 or 6 2027, 9am PT",
+    "text": "Meeting Jan 5 or 6 2027, 9am PT",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2027-01-05T17:00:00Z", "2027-01-06T17:00:00Z"]
+  },
+  {
+    "name": "report: 9 or 10am PT",
+    "text": "9 or 10am PT",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T16:00:00Z", "2026-04-08T17:00:00Z"]
+  },
+  {
+    "name": "report: 15h30 Paris",
+    "text": "15h30 Paris",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T13:30:00Z"]
+  },
+  {
+    "name": "report: 14.30 London",
+    "text": "14.30 London",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T13:30:00Z"]
+  },
+  {
+    "name": "report: 24:00 UTC 31 Dec 2026",
+    "text": "24:00 UTC 31 Dec 2026",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2027-01-01T00:00:00Z"]
+  },
+  {
+    "name": "report: 20:00-24:00 UTC April 12",
+    "text": "20:00-24:00 UTC April 12",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-12T20:00:00Z", "2026-04-13T00:00:00Z"]
+  },
+  {
+    "name": "report: April 9 at 13pm UTC",
+    "text": "April 9 at 13pm UTC",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-09T13:00:00Z"]
+  },
+  {
+    "name": "report: 1798124400000",
+    "text": "1798124400000",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-12-24T15:00:00Z"]
+  },
+  {
+    "name": "report: The raid is now at 3pm UTC",
+    "text": "The raid is now at 3pm UTC",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T15:00:00Z"]
+  },
+  {
+    "name": "report: an unreal date leaves the sentence before it alone",
+    "text": "Meet at 17:00 EST. Then 30 Feb 2027 5pm UTC",
+    "now": "2026-04-08T12:00:00Z",
+    "instants": ["2026-04-08T22:00:00Z"],
+    "warning": "“30 Feb 2027” isn't a date in the calendar"
+  },
+  {
+    "name": "review: 5:30-7:15 ET",
+    "text": "5:30-7:15 ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": [
+      "2026-04-08T09:30:00Z",
+      "2026-04-08T21:30:00Z",
+      "2026-04-08T11:15:00Z",
+      "2026-04-08T23:15:00Z"
+    ],
+    "interpretations": [
+      "Starting am",
+      "Starting pm",
+      "Starting am",
+      "Starting pm"
+    ]
+  },
+  {
+    "name": "review: 12:30-1:30 ET",
+    "text": "12:30-1:30 ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T16:30:00Z", "2026-04-08T17:30:00Z"]
+  },
+  {
+    "name": "review: noon-1:00 ET",
+    "text": "noon-1:00 ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T16:00:00Z", "2026-04-08T17:00:00Z"]
+  },
+  {
+    "name": "review: The 2nd and final call is at 3pm EST",
+    "text": "The 2nd and final call is at 3pm EST",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T20:00:00Z"]
+  },
+  {
+    "name": "review: The 3rd in the series starts 3pm EST",
+    "text": "The 3rd in the series starts 3pm EST",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T20:00:00Z"]
+  },
+  {
+    "name": "review: Tomorrow the 1st and 2nd teams meet at 3pm EST",
+    "text": "Tomorrow the 1st and 2nd teams meet at 3pm EST",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-09T20:00:00Z"]
+  },
+  {
+    "name": "review: Order 2 mai tais at 5pm ET",
+    "text": "Order 2 mai tais at 5pm ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T21:00:00Z"]
+  },
+  {
+    "name": "review: Grab 3 mars bars at 4pm",
+    "text": "Grab 3 mars bars at 4pm",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T20:00:00Z"]
+  },
+  {
+    "name": "review: Interview with Dr. Freitag at 4pm ET",
+    "text": "Interview with Dr. Freitag at 4pm ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T20:00:00Z"]
+  },
+  {
+    "name": "review: 15:00 CET Montag",
+    "text": "15:00 CET Montag",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": [],
+    "warning": "Couldn't read the day “Montag”"
+  },
+  {
+    "name": "review: Call me at 3 or 4pm tomorrow",
+    "text": "Call me at 3 or 4pm tomorrow",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-09T19:00:00Z", "2026-04-09T20:00:00Z"]
+  },
+  {
+    "name": "review: Friday 2 or 3pm ET",
+    "text": "Friday 2 or 3pm ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-10T18:00:00Z", "2026-04-10T19:00:00Z"]
+  },
+  {
+    "name": "review: 9, 10 or 11am PT tomorrow",
+    "text": "9, 10 or 11am PT tomorrow",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-09T18:00:00Z"]
+  },
+  {
+    "name": "review: Dec 31 or 1 9am PT",
+    "text": "Dec 31 or 1 9am PT",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-12-31T17:00:00Z", "2027-01-01T17:00:00Z"]
+  },
+  {
+    "name": "review: 5 or 6 May 9am PT",
+    "text": "5 or 6 May 9am PT",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-05-05T16:00:00Z", "2026-05-06T16:00:00Z"]
+  },
+  {
+    "name": "review: 00:00-24:00 ET on April 20",
+    "text": "00:00-24:00 ET on April 20",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-20T04:00:00Z", "2026-04-21T04:00:00Z"]
+  },
+  {
+    "name": "review: Finish within 24:00 hours",
+    "text": "Finish within 24:00 hours",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": []
+  },
+  {
+    "name": "review: Friday at 24:00 UTC",
+    "text": "Friday at 24:00 UTC",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-11T00:00:00Z"]
+  },
+  {
+    "name": "review: Wed 4/8, 4/9 at 3pm EST",
+    "text": "Wed 4/8, 4/9 at 3pm EST",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-09T20:00:00Z"]
+  },
+  {
+    "name": "review: Friday 12 at night EST",
+    "text": "Friday 12 at night EST",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-11T05:00:00Z"]
+  },
+  {
+    "name": "review: 2h30 Paris to London",
+    "text": "2h30 Paris to London",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": []
+  },
+  {
+    "name": "review: 11:00 Friday 10 Apr (New York time)",
+    "text": "11:00 Friday 10 Apr (New York time)",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-10T15:00:00Z"]
+  },
+  {
+    "name": "review 2: noon-2pm PT Friday",
+    "text": "noon-2pm PT Friday",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-10T19:00:00Z", "2026-04-10T21:00:00Z"]
+  },
+  {
+    "name": "review 2: midnight to 4:00 ET Friday",
+    "text": "midnight to 4:00 ET Friday",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-10T04:00:00Z", "2026-04-10T08:00:00Z"]
+  },
+  {
+    "name": "review 2: noon-3 PT",
+    "text": "noon-3 PT",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T19:00:00Z"]
+  },
+  {
+    "name": "review 2: 5pm PT in Room 7 May 14",
+    "text": "5pm PT in Room 7 May 14",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-05-15T00:00:00Z"]
+  },
+  {
+    "name": "review 2: 9 or 10am tomorrow PT",
+    "text": "9 or 10am tomorrow PT",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-09T17:00:00Z"]
+  },
+  {
+    "name": "review 2: 12:00-6:00 UTC",
+    "text": "12:00-6:00 UTC",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": [
+      "2026-04-08T00:00:00Z",
+      "2026-04-08T12:00:00Z",
+      "2026-04-08T06:00:00Z",
+      "2026-04-08T18:00:00Z"
+    ]
+  },
+  {
+    "name": "review 2: Call with Lisa Sonntag, 3pm ET",
+    "text": "Call with Lisa Sonntag, 3pm ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T19:00:00Z"]
+  },
+  {
+    "name": "review 2: Freitag Abend 20:00 CET",
+    "text": "Freitag Abend 20:00 CET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": [],
+    "warning": "Couldn't read the day “Freitag”"
+  },
+  {
+    "name": "review 2: vendredi soir 20:00 CET",
+    "text": "vendredi soir 20:00 CET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": [],
+    "warning": "Couldn't read the day “vendredi”"
+  },
+  {
+    "name": "review 2: 3pm EST el viernes",
+    "text": "3pm EST el viernes",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": [],
+    "warning": "Couldn't read the day “viernes”"
+  },
+  {
+    "name": "review 2: Treffen am Freitag gegen 15:00 CET",
+    "text": "Treffen am Freitag gegen 15:00 CET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": [],
+    "warning": "Couldn't read the day “Freitag”"
+  },
+  {
+    "name": "review 2: May 6 or 5, 9am PT",
+    "text": "May 6 or 5, 9am PT",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-05-06T16:00:00Z", "2026-05-05T16:00:00Z"]
+  },
+  {
+    "name": "review 2: Raid - Friday 29 December 2026 8pm EST",
+    "text": "Raid - Friday 29 December 2026 8pm EST",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-12-30T01:00:00Z"],
+    "warning": "29 December 2026 is a Tuesday, not a Friday"
+  },
+  {
+    "name": "review 3: noon to midnight Saturday",
+    "text": "noon to midnight Saturday",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-11T16:00:00Z", "2026-04-12T04:00:00Z"]
+  },
+  {
+    "name": "review 3: 8pm-midnight ET on Saturday",
+    "text": "8pm-midnight ET on Saturday",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-12T00:00:00Z", "2026-04-12T04:00:00Z"]
+  },
+  {
+    "name": "review 3: 6pm until midnight PT Friday",
+    "text": "6pm until midnight PT Friday",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-11T01:00:00Z", "2026-04-11T07:00:00Z"]
+  },
+  {
+    "name": "review 3: noon to 1:30 ET Friday",
+    "text": "noon to 1:30 ET Friday",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-10T16:00:00Z", "2026-04-10T17:30:00Z"]
+  },
+  {
+    "name": "review 3: 3 or 4pm tomorrow in Tokyo",
+    "text": "3 or 4pm tomorrow in Tokyo",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-09T07:00:00Z"]
+  },
+  {
+    "name": "review 3: 3pm ET in Section 9 May 5",
+    "text": "3pm ET in Section 9 May 5",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-05-05T19:00:00Z"]
+  },
+  {
+    "name": "review 3: 10pm-1am ET Friday night",
+    "text": "10pm-1am ET Friday night",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-11T02:00:00Z", "2026-04-11T05:00:00Z"]
+  },
+  {
+    "name": "review 3: Party 9pm-2am Saturday night ET",
+    "text": "Party 9pm-2am Saturday night ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-12T01:00:00Z", "2026-04-12T06:00:00Z"]
+  },
+  {
+    "name": "review 3: 8pm to midnight Friday night EST",
+    "text": "8pm to midnight Friday night EST",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-11T01:00:00Z", "2026-04-11T05:00:00Z"]
+  },
+  {
+    "name": "review 3: midnight to 2am Friday night EST",
+    "text": "midnight to 2am Friday night EST",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-11T05:00:00Z", "2026-04-11T07:00:00Z"]
+  },
+  {
+    "name": "review 3: noon to noon Saturday ET",
+    "text": "noon to noon Saturday ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-11T16:00:00Z", "2026-04-12T16:00:00Z"]
+  },
+  {
+    "name": "review 3: midnight to midnight Friday ET",
+    "text": "midnight to midnight Friday ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-10T04:00:00Z", "2026-04-11T04:00:00Z"]
+  },
+  {
+    "name": "review 3: 10pm-12 ET Saturday night",
+    "text": "10pm-12 ET Saturday night",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-12T02:00:00Z", "2026-04-12T04:00:00Z"]
+  },
+  {
+    "name": "review 3: 9pm-12:30 ET Friday night",
+    "text": "9pm-12:30 ET Friday night",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-11T01:00:00Z", "2026-04-11T04:30:00Z"]
+  },
+  {
+    "name": "review 3: noon to noon Saturday EST",
+    "text": "noon to noon Saturday EST",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-11T17:00:00Z", "2026-04-12T17:00:00Z"]
+  },
+  {
+    "name": "review 3: noon to noon Saturday UTC",
+    "text": "noon to noon Saturday UTC",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-11T12:00:00Z", "2026-04-12T12:00:00Z"]
+  },
+  {
+    "name": "review 3: noon to noon Saturday PT",
+    "text": "noon to noon Saturday PT",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-11T19:00:00Z", "2026-04-12T19:00:00Z"]
+  },
+  {
+    "name": "review 3: noon ET to noon PT Friday",
+    "text": "noon ET to noon PT Friday",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-10T16:00:00Z", "2026-04-10T19:00:00Z"]
+  },
+  {
+    "name": "review 3: 10pm-3 ET Friday night",
+    "text": "10pm-3 ET Friday night",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-11T02:00:00Z", "2026-04-11T07:00:00Z"]
+  },
+  {
+    "name": "review 3: 9am-5 ET",
+    "text": "9am-5 ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T13:00:00Z", "2026-04-08T21:00:00Z"]
+  },
+  {
+    "name": "review 3: Friday 9am to 5 ET",
+    "text": "Friday 9am to 5 ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-10T13:00:00Z", "2026-04-10T21:00:00Z"]
+  },
+  {
+    "name": "review 3: Friday 9pm-12 ET",
+    "text": "Friday 9pm-12 ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-11T01:00:00Z", "2026-04-11T04:00:00Z"]
   }
 ]
