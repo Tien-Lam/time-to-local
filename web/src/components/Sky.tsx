@@ -52,7 +52,6 @@ export function Sky({
   span = 1,
   children,
   ground,
-  sweep,
 }: {
   minute: number;
   /** Which stretch of the landscape to show. Undefined shows it all. */
@@ -61,8 +60,6 @@ export function Sky({
   span?: number;
   children: ReactNode;
   ground?: ReactNode;
-  /** A slider over the sun or moon, which then follows it across the day. */
-  sweep?: ReactNode;
 }) {
   const colours = skyAt(minute);
   const { sun, across, up } = bodyAt(minute);
@@ -70,7 +67,6 @@ export function Sky({
     <div
       className="sky"
       data-body={sun ? "sun" : "moon"}
-      data-sweep={!!sweep || undefined}
       data-wide={place === undefined || undefined}
       style={
         {
@@ -82,20 +78,16 @@ export function Sky({
           "--sky-near": colours.near,
           "--sky-across": across.toFixed(4),
           "--sky-up": up.toFixed(4),
-          "--sky-day": (minute / 1439).toFixed(4),
         } as CSSProperties
       }
     >
       <div className="sky-air">
-        <div className="sky-heaven">
-          <div aria-hidden="true">
-            {!sun &&
-              STARS.map(([left, top]) => (
-                <i key={left} style={{ left: `${left}%`, top: `${top}%` }} />
-              ))}
-            <span className="sky-body" />
-          </div>
-          {sweep}
+        <div className="sky-heaven" aria-hidden="true">
+          {!sun &&
+            STARS.map(([left, top]) => (
+              <i key={left} style={{ left: `${left}%`, top: `${top}%` }} />
+            ))}
+          <span className="sky-body" />
         </div>
         <div className="sky-text">{children}</div>
       </div>

@@ -1,19 +1,31 @@
-import { useMemo, useRef, useState, type FocusEvent } from "react";
-import { parseDate, parseTime } from "@internationalized/date";
+import {
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FocusEvent,
+} from "react";
+import { parseDate, parseDateTime, parseTime } from "@internationalized/date";
 import {
   DateInput,
   DatePicker,
-  DateSegment,
   Group,
   Label,
 } from "react-aria-components/DatePicker";
 import { TimeField } from "react-aria-components/TimeField";
 import { I18nProvider } from "react-aria-components/I18nProvider";
 import type { ConversionOptions } from "../engine/types";
-import { DaySlider } from "./DaySlider";
+import { DateTimeWheels } from "./DateTimeWheels";
+import { SteppedSegment } from "./SteppedSegment";
 import { CalendarButton, CalendarPopover } from "./CalendarPopover";
 import "./DateChoice.css";
 import "./DateTimeChoice.css";
+
+/** What was changed: the date, the time, or both when a step passes midnight. */
+export interface DateTimePart {
+  date?: string;
+  time?: string;
+}
 
 export interface DateTimeChoiceProps {
   /** "2026-04-09", or with a time, "2026-04-09T15:00:00". */
@@ -23,14 +35,25 @@ export interface DateTimeChoiceProps {
   /** Dates are Gregorian, whatever calendar this locale prefers. */
   locale: string;
   hourCycle: ConversionOptions["hourCycle"];
-  onChange: (part: { date: string } | { time: string }) => void;
-  /** Leaves out the slider, where something else sweeps the day. */
-  sliderless?: boolean;
+  onChange: (part: DateTimePart) => void;
+  /** Steps the moment, where one is known, instead of only the clock. */
+  onStep?: (minutes: number) => void;
 }
 
 /** A year is typed one digit at a time, and "2" is not yet a year. The end
  * leaves room for other timezones and range ends before five-digit years. */
 const isYear = (year: number) => year >= 1000 && year <= 9000;
+
+/** Meetings start on the quarter hour. Any other minute can be typed. */
+const MINUTES = 15;
+
+// The CSS that holds the space while loading asks the same.
+const TOUCH = "(pointer: coarse)";
+function onTouchChange(notify: () => void) {
+  const query = matchMedia(TOUCH);
+  query.addEventListener("change", notify);
+  return () => query.removeEventListener("change", notify);
+}
 
 /** Whether focus is leaving a field with some of its parts still empty. */
 function leavesUnfinished(event: FocusEvent<Element>): boolean {
@@ -42,9 +65,9 @@ function leavesUnfinished(event: FocusEvent<Element>): boolean {
 }
 
 /**
- * One date and time, set in whichever way suits the hand: typed part by part
- * with a number keypad or arrow keys, picked from a calendar, or dragged along
- * the day. Every way changes the same value at once.
+ * One date and time: typed part by part with a keyboard or number keypad, or
+ * picked from a calendar. A mouse also gets arrows on every part, and a finger
+ * the wheels it knows from its phone.
  */
 export function DateTimeChoice({
   civil,
@@ -52,7 +75,7 @@ export function DateTimeChoice({
   locale,
   hourCycle,
   onChange,
-  sliderless,
+  onStep,
 }: DateTimeChoiceProps) {
   const [open, setOpen] = useState(false);
   // An unfinished part goes back to the value in use when its field is left.
@@ -79,15 +102,46 @@ export function DateTimeChoice({
     setTyped(undefined);
     setDateReset((count) => count + 1);
   }
-  const clock = (hour: number, minute?: number) =>
-    new Intl.DateTimeFormat(locale, {
-      hour: "numeric",
-      ...(minute === undefined ? {} : { minute: "2-digit" }),
-      ...(hourCycle && hourCycle !== "auto"
-        ? { hour12: hourCycle === "12" }
-        : {}),
-      timeZone: "UTC",
-    }).format(Date.UTC(2000, 0, 1, hour, minute ?? 0));
+  const touch = useSyncExternalStore(
+    onTouchChange,
+    () => matchMedia(TOUCH).matches,
+  );
+  function step(type: string, direction: 1 | -1) {
+    const now = parseDateTime(civil).set({ millisecond: 0 });
+    const day = civil.slice(0, 10);
+    if (type === "day" || type === "month" || type === "year") {
+      const next = parseDate(day).add({ [`${type}s`]: direction });
+      if (!isYear(next.year)) return;
+      // Typing that is not a date yet gives way to the one in use.
+      setTyped(undefined);
+      return onChange({ date: next.toString() });
+    }
+    // The same day's morning or afternoon.
+    if (type === "dayPeriod")
+      return onChange({
+        time: now
+          .set({ hour: (now.hour + 12) % 24 })
+          .toString()
+          .slice(11),
+      });
+    const past = now.minute % MINUTES;
+    const minutes =
+      type === "hour"
+        ? 60 * direction
+        : direction > 0
+          ? MINUTES - past
+          : -(past || MINUTES);
+    if (type !== "second" && onStep) return onStep(minutes);
+    const next = now
+      .add(type === "second" ? { seconds: direction } : { minutes })
+      .toString();
+    onChange({
+      // A day that did not change can still be one of two readings.
+      ...(next.slice(0, 10) === day ? {} : { date: next.slice(0, 10) }),
+      time: next.slice(11),
+    });
+  }
+  const arrows = touch ? undefined : step;
   const weekday = new Intl.DateTimeFormat(locale, {
     weekday: "long",
     timeZone: "UTC",
@@ -129,10 +183,7 @@ export function DateTimeChoice({
           >
             <DateInput key={dateReset} className="date-input choice-trigger">
               {(segment) => (
-                <DateSegment
-                  className="date-choice-segment"
-                  segment={segment}
-                />
+                <SteppedSegment segment={segment} onStep={arrows} />
               )}
             </DateInput>
             <CalendarButton label="Choose date" />
@@ -140,57 +191,43 @@ export function DateTimeChoice({
           <CalendarPopover open={open} />
         </DatePicker>
         {time && (
-          <>
-            <TimeField
-              key={timeReset}
-              className="date-choice date-time-time"
-              value={time}
-              onChange={(next) => {
-                // Hidden milliseconds belong to a detected time, not this one.
-                if (next)
-                  onChange({ time: next.set({ millisecond: 0 }).toString() });
-              }}
-              granularity={seconds ? "second" : "minute"}
-              hourCycle={
-                hourCycle === "12" ? 12 : hourCycle === "24" ? 24 : undefined
-              }
-              onBlur={(event) => {
-                if (leavesUnfinished(event)) setTimeReset((count) => count + 1);
-              }}
-            >
-              <Label className="date-choice-label">Time</Label>
-              <div className="date-choice-control">
-                <DateInput className="date-input choice-trigger">
-                  {(segment) => (
-                    <DateSegment
-                      className="date-choice-segment"
-                      segment={segment}
-                    />
-                  )}
-                </DateInput>
-              </div>
-            </TimeField>
-            {!sliderless && (
-              <DaySlider
-                label="Time of day"
-                minutes={time.hour * 60 + time.minute}
-                text={clock(time.hour, time.minute)}
-                hours={[0, 6, 12, 18].map((hour) => clock(hour))}
-                onChange={(minutes) =>
-                  onChange({
-                    time: time
-                      .set({
-                        hour: Math.floor(minutes / 60),
-                        minute: minutes % 60,
-                        second: 0,
-                        millisecond: 0,
-                      })
-                      .toString(),
-                  })
-                }
-              />
-            )}
-          </>
+          <TimeField
+            key={timeReset}
+            className="date-choice date-time-time"
+            value={time}
+            onChange={(next) => {
+              // Hidden milliseconds belong to a detected time, not this one.
+              if (next)
+                onChange({ time: next.set({ millisecond: 0 }).toString() });
+            }}
+            granularity={seconds ? "second" : "minute"}
+            hourCycle={
+              hourCycle === "12" ? 12 : hourCycle === "24" ? 24 : undefined
+            }
+            onBlur={(event) => {
+              if (leavesUnfinished(event)) setTimeReset((count) => count + 1);
+            }}
+          >
+            <Label className="date-choice-label">Time</Label>
+            <div className="date-choice-control">
+              <DateInput className="date-input choice-trigger">
+                {(segment) => (
+                  <SteppedSegment segment={segment} onStep={arrows} />
+                )}
+              </DateInput>
+            </div>
+          </TimeField>
+        )}
+        {touch && (
+          <DateTimeWheels
+            civil={civil}
+            seconds={seconds}
+            locale={locale}
+            hour12={
+              hourCycle && hourCycle !== "auto" ? hourCycle === "12" : undefined
+            }
+            onChange={onChange}
+          />
         )}
       </div>
     </I18nProvider>

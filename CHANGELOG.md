@@ -24,8 +24,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 ### Changed
 
 - A new look, Skyline, replaces Original: each converted time stands in the sky of its hour, across the page. Light is the default for new visitors, saved choices are kept, and Aqua remains. The Message and Pick a time tabs moved into the header.
-- In Pick a time, the sun or moon in either sky can be dragged to set the time. Buttons beside the fields step by 15 minutes or return to now.
-- Dates and times are set by typing, with a calendar, or by dragging along the day. This replaces the scrolling wheels, which were awkward with a mouse.
+- In Pick a time, the date, time and timezones come first, above both skies.
+- Dates and times are set by typing or with a calendar. A mouse also gets arrows on each part, and a phone keeps its scrolling wheels.
 - Places, countries, timezone abbreviations and date words each have one list, shared by reading, the timezone picker and the results.
 - The converted time comes first in each result, and on phones it no longer needs scrolling. How it was read, its original text and single-end copies of a range are folded into one line below it.
 - Convert to, Date order, Time format and the defaults for a missing timezone or date form one settings block: beside the results on wide screens, below them on phones, where a Settings link leads to it.

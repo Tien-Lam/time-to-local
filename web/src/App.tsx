@@ -61,7 +61,7 @@ import { Disclosure } from "./components/Disclosure";
 import { About, GITHUB_URL } from "./components/About";
 import type { PickedTime } from "./engine/pick";
 import { SimpleConverter, TIME_FORMATS } from "./components/SimpleConverter";
-import { ConverterGuide, ConverterIntro } from "./components/ConverterGuide";
+import { ConverterGuide } from "./components/ConverterGuide";
 import { SITE_TITLE } from "./site";
 import { PopoverVisibilityContext } from "./components/ResizeSafePopover";
 import { useTouchFeedback } from "./components/useTouchFeedback";
@@ -987,8 +987,10 @@ export default function App({
           hidden={aboutOpen}
         >
           <h1 className="sr-only">Time zone converter</h1>
-          {(!rewriting || tab.current === "time") && (
-            <ConverterIntro picking={tab.current === "time"} />
+          {!rewriting && tab.current !== "time" && (
+            <p className="converter-intro">
+              Paste a message to see its times in your timezone.
+            </p>
           )}
           <noscript>
             <p className="javascript-notice">
