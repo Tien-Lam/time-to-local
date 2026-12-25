@@ -88,6 +88,7 @@ test("numeric interpretation has a working contextual correction without changin
   page,
 }) => {
   await page.goto("/");
+  await choose(page, "Date order", "mdy");
   const input = page.getByLabel("Message with a date or time");
   await input.fill("04/09/2026 3pm UTC");
   await expect(page.locator(".numeric-interpretation")).toContainText(
@@ -177,15 +178,16 @@ test("DST error and source-picker alternatives guide deliberate recovery", async
   await source.scrollIntoViewIfNeeded();
   await source.click();
   await source.fill("CST");
-  await expect(page.locator(".choice-guidance")).toContainText(
-    "CST has multiple meanings",
-  );
   await expect(source).toHaveAttribute("aria-expanded", "true");
   await expect(source).toHaveAttribute("aria-controls", /.+/);
   const list = page.locator(
     `[id="${await source.getAttribute("aria-controls")}"]`,
   );
-  await expect(list.getByRole("option")).toHaveCount(2);
+  await expect(list.getByRole("option")).toHaveText([
+    "UTC-06:00CST: US Central Standard",
+    "UTC+08:00CST: China Standard",
+    "Central TimeAmerica/Chicago",
+  ]);
   await list.getByRole("option", { name: "UTC-06:00", exact: true }).click();
   await expect(page.locator(".hero-time")).toHaveText("21:00");
 });
@@ -225,7 +227,7 @@ test("first-use guidance and contextual reference date coexist with separate pre
   await page.goto("/");
   await page.getByRole("button", { name: "Try example", exact: true }).click();
   const input = page.getByLabel("Message with a date or time");
-  await expect(input).toHaveValue("April 9, 2026 3pm in Tokyo");
+  await expect(input).toHaveValue(/^\w+ \d+, \d{4} 3pm in Tokyo$/);
   await expect(page.locator(".hero-time")).toHaveText("06:00");
   await expect(
     page.getByRole("button", { name: "Next example", exact: true }),

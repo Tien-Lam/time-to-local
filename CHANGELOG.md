@@ -28,12 +28,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Dates and times are set by typing or with a calendar. A mouse also gets arrows on each part, and a phone keeps its scrolling wheels.
 - Places, countries, timezone abbreviations and date words each have one list, shared by reading, the timezone picker and the results.
 - The converted time comes first in each result, and on phones it no longer needs scrolling. How it was read, its original text and single-end copies of a range are folded into one line below it.
-- Convert to, Date order, Time format and the defaults for a missing timezone or date form one settings block: beside the results on wide screens, below them on phones, where a Settings link leads to it.
+- Date order, Time format and the defaults for a missing timezone or date form one settings block: beside the results on wide screens, below them on phones. Convert to stands with the results it changes.
+- Pressing a timezone field selects what it holds and opens the list, so typing replaces it. The list opens with UTC and well-known timezones, and a search puts exact names first.
+- Date order follows the region of the browser's language until one is chosen. A converted message says which order was read, with a button for the other, and which day was assumed when none was written.
+- The example messages use a date about a month ahead.
 - Only Copy is solidly coloured; chosen settings are outlined. The guide, diagnostics and reset are under Help and support.
 - Send sits below the message, where Paste used to be, and takes you to the result; Ctrl/Cmd+Enter does the same. Paste and Clear moved up beside the Message heading.
 
 ### Fixed
 
+- Timezone fields find abbreviations and everyday names, such as PST, Pacific Time and California.
+- The logo no longer erases the message.
+- Changing a setting in one tab no longer undoes one changed in another.
+- Pick a time reads four typed digits, such as 1530, as a 24-hour time, and moves a day past the end of its month to the last day.
 - A date after a city is no longer dropped when the city is in lower case, follows "at", or stands before a numeric date or "next Friday".
 
 ### Removed

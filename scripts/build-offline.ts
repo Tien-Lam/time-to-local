@@ -21,7 +21,7 @@ const { html, styles } = await inlineStyles(
   base,
 );
 const policy = webCsp(styles);
-const shell = await initialShell(base);
+const shell = await initialShell();
 const shellMarker = /<div id="root">\s*<!-- converter-shell -->\s*<\/div>/;
 if (!shellMarker.test(html)) throw new Error("Missing initial shell marker");
 const rendered = html.replace(

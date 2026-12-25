@@ -35,15 +35,19 @@ function ZoneField({
   label,
   value,
   device,
+  typing,
+  onTyping,
   onChange,
 }: {
   id: string;
   label: string;
   value: string;
   device: string;
+  typing: boolean;
+  onTyping: (typing: boolean) => void;
   onChange: (value: string) => void;
 }) {
-  const known = resolveZone(value, device) !== undefined;
+  const known = typing || resolveZone(value, device) !== undefined;
   return (
     <>
       <label htmlFor={id}>{label}</label>
@@ -54,6 +58,7 @@ function ZoneField({
         onChange={onChange}
         placeholder={`${zoneName(device)} (your timezone)`}
         invalid={!known}
+        onEditingChange={onTyping}
         triggerLabel={`Show timezones to convert ${label.toLowerCase()}`}
       />
     </>
@@ -100,11 +105,16 @@ export function SimpleConverter({
       window.removeEventListener("focus", refresh);
     };
   }, [picked]);
-  const from = resolveZone(choices.pickFrom, device);
-  const to = resolveZone(choices.pickTo, device);
-  // The fields keep showing a date while a timezone's name is being typed.
-  const lastFrom = useRef(from ?? device);
-  if (from) lastFrom.current = from;
+  // Everything waits in place while a timezone's name is being typed.
+  const [typing, setTyping] = useState<"from" | "to">();
+  const namedFrom = resolveZone(choices.pickFrom, device);
+  const namedTo = resolveZone(choices.pickTo, device);
+  const lastFrom = useRef(namedFrom ?? device);
+  const lastTo = useRef(namedTo ?? device);
+  if (namedFrom) lastFrom.current = namedFrom;
+  if (namedTo) lastTo.current = namedTo;
+  const from = namedFrom ?? (typing === "from" ? lastFrom.current : undefined);
+  const to = namedTo ?? (typing === "to" ? lastTo.current : undefined);
   const civil = picked?.civil ?? clockAt(now, lastFrom.current);
   const options: ConversionOptions = {
     sourceZone: lastFrom.current,
@@ -184,6 +194,8 @@ export function SimpleConverter({
             label="From"
             value={choices.pickFrom}
             device={device}
+            typing={typing === "from"}
+            onTyping={(next) => setTyping(next ? "from" : undefined)}
             onChange={(pickFrom) => onChoose({ pickFrom })}
           />
           <ZoneField
@@ -191,6 +203,8 @@ export function SimpleConverter({
             label="To"
             value={choices.pickTo}
             device={device}
+            typing={typing === "to"}
+            onTyping={(next) => setTyping(next ? "to" : undefined)}
             onChange={(pickTo) => onChoose({ pickTo })}
           />
           <ActionButton

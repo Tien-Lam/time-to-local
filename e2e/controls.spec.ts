@@ -259,10 +259,11 @@ test("choice menus support keyboard selection, Escape and pointer dismissal", as
   // Both switches show every alternative without opening anything.
   await expect(
     page.getByRole("radio", { name: "Month/day 04/09 = Apr 9" }),
-  ).toBeChecked();
+  ).toBeVisible();
+  // As dates are written in Australia, this browser's region.
   await expect(
     page.getByRole("radio", { name: "Day/month 04/09 = 4 Sep" }),
-  ).toBeVisible();
+  ).toBeChecked();
   const time = (value: string) => segment(page, "Time format", value);
   await expect(time("auto")).toBeChecked();
   await time("auto").focus();
@@ -272,7 +273,6 @@ test("choice menus support keyboard selection, Escape and pointer dismissal", as
   await expect(time("24")).toBeChecked();
   await expect(time("24")).toBeFocused();
 
-  await choose(page, "Date order", "dmy");
   await enterZone(page, "UTC");
   await page
     .getByLabel("Message with a date or time")
@@ -360,7 +360,7 @@ for (const label of ["Convert to", "Source timezone"]) {
       await expect(input).toHaveValue("UTC");
       await input.scrollIntoViewIfNeeded();
       if (opening === "keyboard") {
-        await input.click();
+        await input.focus();
         await input.press("ArrowDown");
         await expect(
           page.locator('[role="option"][data-value="UTC"]'),
@@ -461,6 +461,10 @@ test("timezone search preserves freeform offsets and recovers from empty and inv
   await expect(page.locator('[role="option"][data-value]')).toHaveCount(0);
   await target.press("Escape");
   await expect(target).toHaveValue("Definitely/Not-A-Timezone");
+  // The result waits while a name is being typed, and goes once it is left.
+  await expect(page.locator(".hero-time")).toHaveText(/3:00 pm/i);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await target.press("Tab");
   await expect(target).toHaveAttribute("aria-invalid", "true");
   await expect(page.locator(".result")).toHaveCount(0);
   await expect(page.getByRole("alert")).toContainText(/timezone/i);
@@ -567,7 +571,7 @@ test("hovering timezone suggestions preserves typed values while explicit select
     // opening the popup; React Aria intentionally dismisses on that scroll.
     await input.scrollIntoViewIfNeeded();
     await input.click();
-    await expect(input).toHaveAttribute("aria-expanded", "false");
+    await expect(input).toHaveAttribute("aria-expanded", "true");
     await input.fill("Tokyo");
     await expect(input).toHaveAttribute("aria-expanded", "true");
     const reopenedSuggestions = page.locator(

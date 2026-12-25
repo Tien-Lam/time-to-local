@@ -1,7 +1,7 @@
 import { test, expect } from "./fixtures";
 import { choose, enterZone, segment } from "./choices";
 
-test("the page shows the answer first and links to the settings below it", async ({
+test("the page shows the answer first, with the target timezone above it", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 568 });
@@ -13,9 +13,7 @@ test("the page shows the answer first and links to the settings below it", async
   });
   await page.goto("/");
   const input = page.getByLabel("Message with a date or time");
-  const shortcut = page.getByRole("button", { name: "Settings" });
   const options = page.getByRole("button", { name: /More options/ });
-  await expect(shortcut).toHaveCount(0);
   await expect(options).toHaveAttribute("aria-expanded", "false");
   const message = "April 9, 2026 3:15:30pm in Tokyo";
   await input.fill(message);
@@ -24,14 +22,11 @@ test("the page shows the answer first and links to the settings below it", async
   // The converted time needs no scrolling, even on a small phone.
   expect(await page.evaluate(() => scrollY)).toBe(0);
   await expect(page.locator(".hero-time")).toBeInViewport({ ratio: 1 });
-  expect((await shortcut.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await shortcut.click();
-  await expect(page.locator("#settings-title")).toBeFocused();
-  await expect(page.locator("#target-zone")).toBeInViewport();
-  await expect(page.locator("#date-order")).toBeInViewport();
-  await expect(page.locator("#time-format")).toBeInViewport();
-  await page.keyboard.press("Tab");
-  await expect(page.locator("#target-zone")).toBeFocused();
+  const target = page.locator("#target-zone");
+  await expect(target).toBeInViewport({ ratio: 1 });
+  expect((await target.boundingBox())!.y).toBeLessThan(
+    (await page.locator(".hero-time").boundingBox())!.y,
+  );
   await expect(input).toHaveValue(message);
   await input.fill("no time in this message");
   await expect(page.getByRole("alert")).toContainText("No time found");
@@ -39,8 +34,11 @@ test("the page shows the answer first and links to the settings below it", async
   await page.setViewportSize({ width: 1280, height: 720 });
   await input.fill(message);
   await expect(page.locator(".hero-time")).toHaveText(/6:15:30 am/i);
-  // The settings follow the skies here too.
-  await expect(shortcut).toBeVisible();
+  await expect(target).toBeInViewport({ ratio: 1 });
+  // A finished message keeps it there too.
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.locator(".rewritten")).toBeVisible();
+  await expect(target).toBeInViewport({ ratio: 1 });
 });
 
 test("settings below the results stay put while a change is worked out", async ({
@@ -52,10 +50,10 @@ test("settings below the results stay put while a change is worked out", async (
     .getByLabel("Message with a date or time")
     .fill("04/09/2026 3pm UTC\n04/10/2026 3pm UTC\n04/11/2026 3pm UTC");
   await expect(page.locator(".hero-time")).toHaveCount(3);
-  await page.getByRole("button", { name: "Settings" }).click();
+  await page.locator("#date-order").scrollIntoViewIfNeeded();
   const positions = await page.evaluate(async () => {
     const choice = document.querySelector<HTMLInputElement>(
-      '#date-order input[value="dmy"]',
+      '#date-order input[value="mdy"]',
     )!;
     const seen: number[] = [choice.getBoundingClientRect().y];
     choice.click();
@@ -67,16 +65,17 @@ test("settings below the results stay put while a change is worked out", async (
     return seen;
   });
   await expect(page.locator(".numeric-interpretation").first()).toContainText(
-    "Read as day/month",
+    "Read as month/day",
   );
   for (const y of positions)
     expect(Math.abs(y - positions[0])).toBeLessThanOrEqual(1);
-  // A timezone being typed has no result either.
+  // The results stay while another timezone is being typed.
   const target = page.locator("#target-zone");
   await target.click();
   const before = (await target.boundingBox())!.y;
   await target.pressSequentially("Tok");
-  await expect(page.locator(".result")).toHaveCount(0);
+  await expect(target).toHaveValue("Tok");
+  await expect(page.locator(".hero-time")).toHaveCount(3);
   expect(Math.abs((await target.boundingBox())!.y - before)).toBeLessThan(2);
 });
 
@@ -184,7 +183,7 @@ test("touch-sized controls and keyboard navigation remain usable in a short view
   ).toBeVisible();
 });
 
-test("a message typed over an invalid timezone gets a link to fix it and no old gap", async ({
+test("a message typed over an invalid timezone stays beside the field to fix and leaves no old gap", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -202,7 +201,6 @@ test("a message typed over an invalid timezone gets a link to fix it and no old 
   await expect
     .poll(async () => (await panel.boundingBox())!.height)
     .toBeLessThan(full - 100);
-  await page.getByRole("button", { name: "Settings" }).click();
   await expect(page.locator("#target-zone")).toBeInViewport();
 });
 
@@ -277,7 +275,7 @@ test("a message without a time does not bring back an older height", async ({
   await input.fill("no time in this message");
   await expect(page.getByRole("alert")).toContainText("No time found");
   const panel = page.locator(".result-panel");
-  await segment(page, "Date order", "dmy").click();
+  await segment(page, "Date order", "mdy").click();
   await expect(panel).toHaveAttribute("aria-busy", "true");
   expect((await panel.boundingBox())!.height).toBeLessThan(300);
 });
@@ -290,12 +288,12 @@ test("changing a setting keeps unfolded details open", async ({ page }) => {
   const details = page.locator(".provenance").first();
   await details.locator("summary").click();
   await expect(details).toHaveAttribute("open", "");
-  const choice = segment(page, "Date order", "dmy");
+  const choice = segment(page, "Date order", "mdy");
   await choice.scrollIntoViewIfNeeded();
   const before = (await choice.boundingBox())!.y;
   await choice.click();
   await expect(page.locator(".numeric-interpretation")).toContainText(
-    "Read as day/month",
+    "Read as month/day",
   );
   await expect(details).toHaveAttribute("open", "");
   expect(Math.abs((await choice.boundingBox())!.y - before)).toBeLessThan(2);

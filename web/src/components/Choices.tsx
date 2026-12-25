@@ -1,5 +1,12 @@
 import { ResizeSafePopover } from "./ResizeSafePopover";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+} from "react";
 import {
   Select,
   SelectValue,
@@ -10,22 +17,19 @@ import {
 } from "react-aria-components/Select";
 import { Input } from "./ui/Input";
 import { ControlIcon } from "./ui/ControlIcon";
-import { ComboBox } from "react-aria-components/ComboBox";
+import { ComboBox, ComboBoxStateContext } from "react-aria-components/ComboBox";
 import { Group } from "react-aria-components/Group";
+import { resolveZone, zoneName } from "../engine/zones";
 import {
-  AMBIGUOUS,
-  normalizeName,
-  offsetZone,
-  countryNames,
-  placeNames,
-  zoneIds,
-  zoneName,
-} from "../engine/zones";
-import { FORMER_ZONES } from "../engine/gazetteer";
+  optionId,
+  searchZones,
+  openingOptions,
+  timezoneOptions,
+  type ZoneOption as Option,
+} from "../engine/zone-search";
 import { diagnostic } from "../platform/diagnostics";
 import type { Preferences } from "../platform/preferences";
 
-type Option = { id: string; label: string; description?: string };
 type ChoiceProps = {
   id: string;
   label: string;
@@ -40,7 +44,7 @@ function ChoiceItems({
   byValue = false,
   emptyMessage = "No matches. Try a city, timezone or UTC offset.",
 }: {
-  options: Option[];
+  options: readonly Option[];
   byValue?: boolean;
   emptyMessage?: string;
 }) {
@@ -151,63 +155,28 @@ export function AppearanceChoice({
   );
 }
 
-const timezoneOptions: Option[] = [
-  { id: "UTC", label: "UTC" },
-  ...zoneIds
-    .filter((zone) => zone !== "UTC")
-    .map((zone) => ({ id: zone, label: zoneName(zone), description: zone })),
-  ...[...placeNames, ...countryNames]
-    // The timezone itself is already listed under its own name.
-    .filter(
-      ({ name, zone }, index, all) =>
-        normalizeName(name) !== normalizeName(zoneName(zone)) &&
-        all.findIndex((place) => place.name === name) === index,
-    )
-    .map(({ name, zone }) => ({ id: name, label: name, description: zone })),
-];
-// Abbreviations denote fixed offsets; choosing a regional city would silently
-// replace their meaning in summer. Require an explicit choice of fixed offset.
-for (const [abbreviation, meanings] of Object.entries(AMBIGUOUS)) {
-  for (const [minutes, meaning] of meanings) {
-    const id = offsetZone(minutes);
-    const existing = timezoneOptions.find((option) => option.id === id);
-    if (existing) existing.description += ` · ${abbreviation}: ${meaning}`;
-    else
-      timezoneOptions.push({
-        id,
-        label: `UTC${id}`,
-        description: `${abbreviation}: ${meaning} · fixed offset`,
-      });
-  }
+/** Pressing a field that holds a timezone is asking for another one: its text
+ * is selected, so that typing replaces it, and the list opens. */
+function ZoneInput(props: ComponentProps<typeof Input>) {
+  const list = useContext(ComboBoxStateContext);
+  const entering = useRef(false);
+  return (
+    <Input
+      {...props}
+      onPointerDown={({ currentTarget }) => {
+        entering.current = document.activeElement !== currentTarget;
+      }}
+      onClick={({ currentTarget }) => {
+        // A second press places the caret, and a drag selects a part.
+        if (!entering.current) return;
+        entering.current = false;
+        if (currentTarget.selectionStart === currentTarget.selectionEnd)
+          currentTarget.setSelectionRange(0, currentTarget.value.length);
+        if (!list?.isOpen) list?.open(null, "manual");
+      }}
+    />
+  );
 }
-const placeIds = new Set(
-  [...placeNames, ...countryNames].map(({ name }) => name),
-);
-const searchText = new Map(
-  timezoneOptions.map((option) => [
-    option.id,
-    normalizeName(`${option.id} ${option.label} ${option.description || ""}`),
-  ]),
-);
-/** "New York" finds that city, and "America/New_York" every place on its clock. */
-const matches = (option: string, query: string) =>
-  (placeIds.has(option) && !query.includes("/")
-    ? normalizeName(option)
-    : (searchText.get(option) ?? normalizeName(option))
-  ).includes(normalizeName(query));
-const optionIds = new Set(timezoneOptions.map((option) => option.id));
-const placeByName = new Map(
-  [...placeIds].map((name) => [normalizeName(name), name]),
-);
-/** The option of a value saved under an earlier spelling or timezone name. */
-const optionId = (value: string) =>
-  [
-    value,
-    FORMER_ZONES[value],
-    value === value.toLowerCase()
-      ? placeByName.get(normalizeName(value))
-      : undefined,
-  ].find((id) => id !== undefined && optionIds.has(id));
 
 export function ZoneChoice({
   id,
@@ -218,24 +187,39 @@ export function ZoneChoice({
   describedBy,
   invalid,
   triggerLabel,
+  onEditingChange,
 }: ChoiceProps & {
   placeholder: string;
   describedBy?: string;
   invalid?: boolean;
   triggerLabel: string;
+  /** Whether the text is being typed, and may not name a timezone yet. */
+  onEditingChange?: (editing: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
   // React Aria builds ListBox collections even while their popovers are closed.
   // Keep the selected item available for first keyboard focus. Populate the full
   // collection on first opening and retain it through dismissal and exit.
   const [choicesLoaded, setChoicesLoaded] = useState(false);
+  /** What the list is searched for. Opening it by hand on a timezone
+   * already named shows the opening list. */
+  const [query, setQuery] = useState("");
   const [editing, setEditing] = useState(false);
+  /** Typed text chooses nothing yet. Otherwise "EST" would close the list on
+   * the other choices as soon as it named one. */
+  const [typed, setTyped] = useState(false);
   const [draft, setDraft] = useState(value);
   const selectedOptions = useMemo(
     () => timezoneOptions.filter((option) => option.id === optionId(value)),
     [value],
   );
-  const options = choicesLoaded ? timezoneOptions : selectedOptions;
+  const selected = selectedOptions[0]?.id;
+  const found = useMemo(
+    () => (query.trim() ? searchZones(query) : openingOptions(selected)),
+    [query, selected],
+  );
+  const options = choicesLoaded ? found : selectedOptions;
+  const resolved = resolveZone(value, "");
   const displayValue = editing
     ? draft
     : selectedOptions.length
@@ -249,12 +233,16 @@ export function ZoneChoice({
       onChange(next);
     }
   };
-  const ambiguous = Object.hasOwn(AMBIGUOUS, value.trim().toUpperCase());
   return (
     <ComboBox
       className="choice-combo"
-      onOpenChange={(next) => {
+      onOpenChange={(next, trigger) => {
         if (next) setChoicesLoaded(true);
+        if (next && trigger === "manual") {
+          // An unfinished name keeps its suggestions.
+          setQuery(resolved ? "" : displayValue);
+          setTyped(false);
+        }
         setOpen(next);
       }}
       aria-label={label}
@@ -262,39 +250,51 @@ export function ZoneChoice({
       onInputChange={(next) => {
         if (next !== displayValue) {
           setDraft(next);
+          setQuery(next);
+          setTyped(true);
+          setChoicesLoaded(true);
           commit(next);
         }
       }}
-      value={optionId(value) ?? null}
+      value={typed ? null : (optionId(value) ?? null)}
       onChange={(key) => {
         if (key !== null) {
           setDraft(String(key));
+          setTyped(false);
           commit(String(key));
         }
       }}
-      defaultItems={options}
-      defaultFilter={matches}
+      items={options}
       allowsCustomValue
       allowsEmptyCollection
       isInvalid={invalid}
       validationBehavior="aria"
     >
       <Group className="choice-control">
-        <Input
+        <ZoneInput
           id={id}
           placeholder={placeholder}
           aria-describedby={describedBy}
           autoComplete="off"
-          onFocus={() => {
+          onFocus={({ currentTarget }) => {
+            // As the Tab key does. The list's button and a tap on the middle
+            // of the field move focus here without a press of their own. Focus
+            // is also announced again while someone types.
+            if (!editing) currentTarget.select();
             // Focusing must not replace the displayed city with its IANA ID:
             // that changes the text/caret while the user starts an edit.
             setDraft(displayValue);
             setEditing(true);
+            onEditingChange?.(true);
             diagnostic("ui.zone-focus", {
               field: id === "target-zone" ? "target-zone" : "source-zone",
             });
           }}
-          onBlur={() => setEditing(false)}
+          onBlur={() => {
+            setEditing(false);
+            setTyped(false);
+            onEditingChange?.(false);
+          }}
         />
         <Button
           className="choice-toggle"
@@ -317,14 +317,12 @@ export function ZoneChoice({
         containerPadding={12}
         isNonModal
       >
-        {ambiguous && (
-          <p className="choice-guidance">
-            {value.trim().toUpperCase()} has multiple meanings. Choose a fixed
-            offset below, or search for the sender’s city. Regional cities
-            account for daylight saving time.
-          </p>
-        )}
-        <ChoiceItems options={options} byValue />
+        <ChoiceItems
+          options={options}
+          byValue
+          // "UTC+8" and "Denver, CO" work without standing in the list.
+          emptyMessage={resolved ? zoneName(resolved) : undefined}
+        />
       </ResizeSafePopover>
     </ComboBox>
   );

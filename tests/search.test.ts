@@ -5,7 +5,7 @@ import { WEB_CSP } from "../scripts/csp";
 import { initialShell } from "../scripts/initial-shell";
 
 test("initial HTML explains the converter and contains valid head-only search metadata", async () => {
-  const shell = await initialShell("/");
+  const shell = await initialShell();
   const html = searchMetadata(
     (await Bun.file("web/index.html").text()).replace(
       "<!-- converter-shell -->",

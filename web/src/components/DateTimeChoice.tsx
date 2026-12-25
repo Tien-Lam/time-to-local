@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -53,6 +54,28 @@ function onTouchChange(notify: () => void) {
   const query = matchMedia(TOUCH);
   query.addEventListener("change", notify);
   return () => query.removeEventListener("change", notify);
+}
+
+/** The part of a date or time that an event belongs to. */
+const partOf = (target: EventTarget | null) =>
+  target instanceof HTMLElement ? target.dataset.type : undefined;
+
+/** The last day of the month, where the field shows a day past it. The field
+ * itself corrects such a date only when it is left. */
+function correctedDate(field: Element): string | undefined {
+  const [year, month, day] = ["year", "month", "day"].map((type) => {
+    const part = field.querySelector(
+      `[role="spinbutton"][data-type="${type}"]`,
+    );
+    return part?.hasAttribute("data-placeholder")
+      ? 0
+      : Number(part?.getAttribute("aria-valuenow"));
+  });
+  if (!isYear(year) || !month || !day) return;
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return day > last
+    ? new Date(Date.UTC(year, month - 1, last)).toISOString().slice(0, 10)
+    : undefined;
 }
 
 /** Whether focus is leaving a field with some of its parts still empty. */
@@ -141,6 +164,45 @@ export function DateTimeChoice({
       time: next.slice(11),
     });
   }
+  const root = useRef<HTMLDivElement>(null);
+  // Typing that the fields take one part at a time, read as a whole here.
+  const digits = useRef("");
+  const typedWhole = (event: InputEvent) => {
+    const part = partOf(event.target);
+    const field = (event.target as Element).closest(".date-input");
+    if (part === "day" || part === "month" || part === "year") {
+      // The field has the digit once this event is over.
+      setTimeout(() => {
+        const corrected = field?.isConnected && correctedDate(field);
+        // It keeps what was typed: "31" can still be followed by its month.
+        if (!corrected || corrected === civil.slice(0, 10)) return;
+        setTyped(dateText);
+        onChange({ date: corrected });
+      });
+      return;
+    }
+    if (!/^\d$/.test(event.data ?? "")) {
+      digits.current = "";
+      return;
+    }
+    // "1530" is a time on a 24-hour clock, also where the field counts to 12.
+    const typed =
+      part === "hour" && digits.current.length > 1 ? "" : digits.current;
+    digits.current = typed || part === "hour" ? typed + event.data : "";
+    const [, hour, minute] =
+      digits.current.match(/^(1[3-9]|2[0-3]|00)([0-5]\d)$/) ?? [];
+    if (hour) onChange({ time: `${hour}:${minute}:00` });
+    if (digits.current.length > 3) digits.current = "";
+  };
+  const whole = useRef(typedWhole);
+  whole.current = typedWhole;
+  useEffect(() => {
+    // React has no event for it. The parts listen first, being further in.
+    const listen = (event: InputEvent) => whole.current(event);
+    const field = root.current;
+    field?.addEventListener("beforeinput", listen);
+    return () => field?.removeEventListener("beforeinput", listen);
+  }, []);
   const arrows = touch ? undefined : step;
   const weekday = new Intl.DateTimeFormat(locale, {
     weekday: "long",
@@ -148,7 +210,16 @@ export function DateTimeChoice({
   }).format(date.toDate("UTC"));
   return (
     <I18nProvider locale={locale}>
-      <div className="date-time">
+      <div
+        className="date-time"
+        ref={root}
+        onPointerDown={() => {
+          digits.current = "";
+        }}
+        onKeyDown={({ key }) => {
+          if (key.length > 1) digits.current = "";
+        }}
+      >
         <DatePicker
           className="date-choice date-time-date"
           value={date}
