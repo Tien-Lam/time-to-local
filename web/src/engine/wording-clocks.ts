@@ -1,4 +1,4 @@
-import { dayStem, monthStart } from "./calendar-words";
+import { dateStart, dayStem, monthStart } from "./calendar-words";
 import {
   cityZones,
   explicitZones,
@@ -117,15 +117,49 @@ export const CHARACTERS: Rule[] = [
     /[\uFF01-\uFF5E]/g,
     ([character]) => String.fromCharCode(character.charCodeAt(0) - 0xfee0),
   ],
+  // "5月15日(金) 15:00" and "5월 15일", without a year.
   [
-    /(20\d\d)年[ \t]?(\d{1,2})月[ \t]?(\d{1,2})日/g,
+    /(?<![\d年년][ \t]?)(\d{1,2})[月월][ \t]?(\d{1,2})[日일](?:[ \t]?\([日月火水木金土일월화수목금토]\))?/g,
+    ([, monthNumber, day]) => {
+      const name = monthStart.split("|")[+monthNumber - 1];
+      return name && +day >= 1 && +day <= 31 ? `${+day} ${name} ` : undefined;
+    },
+  ],
+  [
+    /(20\d\d)[年년][ \t]?(\d{1,2})[月월][ \t]?(\d{1,2})[日일](?:[ \t]?\([日月火水木金土일월화수목금토]\))?/g,
     ([, year, monthNumber, day]) =>
       `${year}-${monthNumber.padStart(2, "0")}-${day.padStart(2, "0")}`,
   ],
 ];
 
+const isoTime = "[T ](?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d";
+const cityAhead =
+  "(?=[ \\t](?:in[ \\t])?(?<city>\\p{Lu}[\\p{L}.'-]*(?:[ \\t]\\p{Lu}[\\p{L}.'-]*){0,3}))";
+/** Whether the words after a clock start with the name of a city. */
+const namesCity = (phrase: string) => {
+  const words = phrase.split(/[ \t]/);
+  return words.some(
+    (_, i) => cityZones(words.slice(0, i + 1).join(" "), true).length,
+  );
+};
+
 /** Shorthand for clocks and ranges: "2000-2300 EST", "15h30", "7pmEST". */
 export const CLOCKS: Rule[] = [
+  // Logs write "2026-04-10T15:00:00.123456Z" and "2026-04-10 15:00:00.123Z". The
+  // parser reads milliseconds, and a "Z" only where a "T" stands before the clock.
+  [
+    rule(
+      `(?<![\\w-])(?<date>\\d{4}-\\d\\d-\\d\\d)(?<time>${isoTime})(?:[.,](?<fraction>\\d{1,12}))?(?<zone>Z|[+-]\\d\\d(?::?\\d\\d)?)?(?![\\w:])`,
+    ),
+    ({ 0: whole, groups }) => {
+      const { date, time, fraction, zone = "" } = groups!;
+      const milliseconds = fraction
+        ? `.${fraction.slice(0, 3).padEnd(3, "0")}`
+        : "";
+      const stamp = `${date}${zone ? "T" : time[0]}${time.slice(1)}${milliseconds}${zone}`;
+      return stamp === whole ? undefined : stamp;
+    },
+  ],
   // Calendar files: "DTSTART;TZID=America/Los_Angeles:20260407T080000".
   [
     /\bDT(?:START|END)(?:;VALUE=DATE-TIME)?(?:;TZID=(?<zone>[\w/+-]+))?:(?<year>\d{4})(?<month>\d\d)(?<day>\d\d)T(?<hour>\d\d)(?<minute>\d\d)\d\d(?<utc>Z)?\b/g,
@@ -228,8 +262,31 @@ export const CLOCKS: Rule[] = [
   ],
   // "20:00h CET" and "20:00 Uhr".
   [/(?<keep>(?<![\d:.])(?:[01]\d|2[0-3]):[0-5]\d)[ \t]?(?:h|Uhr)\b/g, () => ""],
+  // "15h30 Paris" and "14.30 London". "1h30" alone is as likely a duration.
+  [
+    rule(
+      `(?<![\\w:.,/$€£+-])(?<hour>[01]?\\d|2[0-3])(?:h|\\.)(?<minute>[0-5]\\d)${cityAhead}`,
+      "gu",
+    ),
+    ({ groups }) =>
+      namesCity(groups!.city) ? `${groups!.hour}:${groups!.minute}` : undefined,
+  ],
+  // "13pm" too.
+  [/(?<keep>(?<![\d:.,/$€£-])(?:1[3-9]|2[0-3]))[ \t]?pm\b/gi, () => ":00"],
   // "22:00pm" says the half of the day twice.
   [/(?<keep>(?<![\d:.])(?:1[3-9]|2[0-3]):[0-5]\d)[ \t]?pm\b/gi, () => ""],
+  // "9 or 10am PT", "11 or 12:30pm": the first hour comes before the second.
+  [
+    rule(
+      `(?<![\\w:.,/$€£+-]|(?:${dateStart})[a-z]{0,6}[ \\t])(?<from>(?:1[0-2]|[1-9])(?::[0-5]\\d)?)(?=[ \\t]or[ \\t](?<to>(?:1[0-2]|[1-9])(?::[0-5]\\d)?[ \\t]?(?<half>[ap])\\.?m\\b))`,
+    ),
+    ({ groups }) => {
+      const { from, to, half } = groups!;
+      const same = minutesOf(from) % 720 < minutesOf(to) % 720;
+      const first = half.toLowerCase();
+      return `${from}${same ? first : first === "a" ? "p" : "a"}m`;
+    },
+  ],
   // "8pm-late EST", "8pm+ EST": an open end leaves the start.
   [
     rule(
@@ -432,11 +489,11 @@ export const LABELS: Rule[] = [
         : undefined;
     },
   ],
-  // "London: 4pm", as an entry of its own. In "Austin: 4pm works for me" the
+  // "London: 4pm" or "London 4pm", as an entry of its own. In "Austin: 4pm works for me" the
   // label may be a person, and "London: 4pm - 5pm EST" writes its zone.
   [
     rule(
-      `(?<keep>${labelStart})(?<city>\\p{Lu}[\\p{L}.'-]*(?:[ \\t]\\p{Lu}[\\p{L}.'-]*){0,3}):[ \\t]{0,3}(?=${wholeClock}(?:${gap}(?:[-–]|to\\b)${gap}${wholeClock}(?!${gap},${gap}(?:on[ \\t])?(?:${weekday}|today\\b|tomorrow\\b|${writtenDate}))|${gap}(?:on[ \\t])?(?:${weekday}|today\\b|tomorrow\\b|${writtenDate}))?[ \\t]{0,3}(?:$|[\\n|;.]|,(?!${gap}\\d{4}\\b|${gap}(?:on[ \\t])?(?:${weekday}|today\\b|tomorrow\\b|${writtenDate})${gap},?${gap}\\(?(?:${zoneToken}|(?:${usRegions}|my|your|our|local)\\b)|${gap}\\(?(?:(?:and|or|&)[ \\t])?(?:${wholeClock}|${zoneToken}|(?:${usRegions}|my|your|our|local)\\b))|[-–—][ \\t]\\p{L}))`,
+      `(?<keep>${labelStart})(?<city>\\p{Lu}[\\p{L}.'-]*(?:[ \\t]\\p{Lu}[\\p{L}.'-]*){0,3})(?::[ \\t]{0,3}|[ \\t]{1,2}(?:[-–—][ \\t]{1,2})?)(?!${wholeClock}${gap}\\(?${zoneToken}\\b)(?=${wholeClock}(?:${gap}(?:[-–]|to\\b)${gap}${wholeClock}(?!${gap},${gap}(?:on[ \\t])?(?:${weekday}|today\\b|tomorrow\\b|${writtenDate}))|${gap}(?:on[ \\t])?(?:${weekday}|today\\b|tomorrow\\b|${writtenDate}))?[ \\t]{0,3}(?:$|[\\n|;.]|,(?!${gap}\\d{4}\\b|${gap}(?:on[ \\t])?(?:${weekday}|today\\b|tomorrow\\b|${writtenDate})${gap},?${gap}\\(?(?:${zoneToken}|(?:${usRegions}|my|your|our|local)\\b)|${gap}\\(?(?:(?:and|or|&)[ \\t])?(?:${wholeClock}|${zoneToken}|(?:${usRegions}|my|your|our|local)\\b))|[-–—][ \\t]\\p{L}))`,
       "giu",
     ),
     ({ groups }) => {

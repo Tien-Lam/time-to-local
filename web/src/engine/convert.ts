@@ -1,16 +1,20 @@
 import {
   dateParts,
   dayFirst,
+  endsItsDate,
   monthFirst,
   numericDateOrder,
   startsAfterUnrelatedDate,
   usesReferenceDate,
   usesReferenceYear,
   weekdayPlace,
+  wrongWeekday,
 } from "./parser";
 import type { ParsedComponents, ParsingResult } from "chrono-node";
 import type { Temporal as TemporalTypes } from "@js-temporal/polyfill";
 import { temporal as Temporal } from "./temporal";
+import { unmatchedDays, unreadDates } from "./unread-dates";
+import type { UnreadDate } from "./unread-dates";
 import { REGIONAL } from "./abbreviations";
 import { dateStart, dayStem, monthStart } from "./calendar-words";
 import {
@@ -44,6 +48,7 @@ import {
   rule,
   weekday,
 } from "./wording-patterns";
+import { SHARED_NAMES } from "./gazetteer";
 import { zoneIdentity } from "./zone-aliases";
 import type {
   Conversion,
@@ -126,6 +131,17 @@ function zonePrefixes(text: string) {
   });
 }
 
+/** Whether "15:00 +02:00" ends the text, unlike the ranges "9am-11am" and
+ * "09:00-11:00", whose end is later than their start. */
+function endsInOffset(text: string): boolean {
+  const [, from, hour] =
+    text.trimEnd().match(/(\d{1,2})?(?::\d\d)?[ \t]?[+\-−](\d{1,2}):\d\d$/) ??
+    [];
+  return (
+    hour !== undefined &&
+    !(from && /\d-\d{1,2}:\d\d$/.test(text.trimEnd()) && +hour > +from)
+  );
+}
 const ZONE_BEFORE_DATE = rule(
   `(${clockEnd}[ \\t]{1,3})(${IANA_TOKEN.source})(?=,?[ \\t]{1,3}(?:on[ \\t](?:the[ \\t])?)?(?:${calendarWord}|${laterDate}|tomorrow\\b|\\d{1,2}(?:st|nd|rd|th)?[ \\t]${calendarWord}|\\d{4}-\\d\\d))`,
 );
@@ -258,6 +274,137 @@ const RANGE_OFF = dayOff(OFF);
 const DAY_OFF = dayOff(
   `${OFF}|no[ \\t](?:class(?:es)?|meetings?|calls?|sessions?|shows?|games?|streams?|raids?|stand-?ups?|lessons?|practice|events?)|not[ \\t][a-z]+|none|skip(?:ped|ping)?|exclud(?:ed|ing)|except(?:ed)?|moved|postponed|rescheduled|deadline|due|unavailable|away|out`,
 );
+/** "to April 9", "- 4/11", or the 11 of "April 8-11"; not an overnight end. */
+const statesOwnDay = (
+  rest: string,
+  start: ParsedComponents,
+  end: ParsedComponents,
+) => {
+  if (RANGE_TO_DATE.test(rest)) return true;
+  if (!end.isCertain("day")) return false;
+  const days = componentDate(start).until(componentDate(end)).days;
+  return (
+    days > 1 || (days === 1 && end.get("hour")! >= (start.get("hour") ?? 0))
+  );
+};
+/** A clock such as "5:00" with neither am nor pm, nor the zero of "05:00". */
+const COLON_CLOCK =
+  /(?<![\d:.,+\-−/T])(?:(?<=\d[-–—])|(?<![-–—]))([1-9]|1[0-2]):([0-5]\d)(?![:.]?\d|[ \t]?[ap]\.?m\b)/gi;
+/** "15:00", "09:00", "0:30" or "10:00 hrs", which only a 24-hour clock writes. */
+const FULL_DAY =
+  /\d[ \t]?(?:hrs|Uhr)\b|(?<![\d:.,+−/]|(?:UTC|GMT)[ \t]?-)(?:0\d?|1[3-9]|2[0-4]):[0-5]\d(?!\d|[ \t]?[ap]\.?m\b)/i;
+/** Timezones whose times are written on a 24-hour clock. */
+const FULL_DAY_ZONE =
+  /(?:\d|\b)Z\b|\b(?:UTC|GMT|CES?T|EES?T|WES?T|MSK|JST)\b|[+\-−]\d\d:?\d\d\b/;
+/** Between the ends of a range that chrono read as two times. */
+const RANGE_MARK = /^[^\S\n]*(?:[-–—→]|->|=>|to|till?|until)[^\S\n]*$/i;
+/**
+ * What each clock of a message says about its half of the day: nothing where the
+ * clock settles it itself, "open" where both are possible, or the one that the
+ * times before it leave. In "11:00, 12:30, 1:30" on lines of their own, 1:30 is
+ * in the afternoon.
+ */
+function readColonClocks(
+  text: string,
+  times: {
+    index: number;
+    text: string;
+    start: ParsedComponents;
+    end?: ParsedComponents | null;
+    dated: boolean;
+  }[],
+): ("open" | [0 | 12] | undefined)[] {
+  if (FULL_DAY.test(text)) return [];
+  const writesFullDay = (words: string, index: number) => {
+    const all =
+      words +
+      (text
+        .slice(index + words.length)
+        .match(
+          /^[ \t]?\(?(?:[A-Z]{1,5}(?:[+\-−]\d+)?|[+\-−]\d\d:?\d\d)\b/,
+        )?.[0] ?? "");
+    return FULL_DAY_ZONE.test(all) || /\d{4}-\d\d-\d\d/.test(words);
+  };
+  const own = times.map(({ text: words, start, end, index }) => {
+    const clocks = [...words.matchAll(COLON_CLOCK)];
+    return !clocks.length ||
+      !start.isCertain("hour") ||
+      start.isCertain("meridiem") ||
+      end?.isCertain("meridiem") ||
+      // "April 9 10:00 - April 10 2:00" gives each end its own date.
+      (end && statesOwnDay(words.replace(/^[^]*?\d:\d\d/, ""), start, end)) ||
+      // "5:00 this evening" was read with its words.
+      start.get("hour") !== +clocks[0][1] ||
+      /\d[ \t]?[ap]\.?m\b|\bnoon\b|midnight/i.test(words) ||
+      // "9:00-5:00 CET" is still a working day rather than twenty hours.
+      ((!clocks[1] ||
+        clocks[1][1] === "12" ||
+        +clocks[1][1] >= +clocks[0][1]) &&
+        writesFullDay(words, index))
+      ? undefined
+      : { hour: +clocks[0][1], minute: +clocks[0][2] };
+  });
+  // Rows of one list, where each time follows the one above it.
+  const heads = times.map(({ index }) =>
+    /(?:^|\n)[^\p{L}\d\n]*$/u.test(text.slice(Math.max(0, index - 12), index)),
+  );
+  const rows = own.filter((clock, i) => clock && heads[i]).length;
+  let last: number | undefined;
+  return times.map((time, i) => {
+    const clock = own[i];
+    const previous = times[i - 1];
+    if (
+      time.dated ||
+      (previous &&
+        /\n[ \t]*\n/.test(
+          text.slice(previous.index + previous.text.length, time.index),
+        ))
+    )
+      last = undefined;
+    const next = times[i + 1];
+    // "11:00 → 1:00 pm" ends within half a day.
+    if (
+      clock &&
+      next?.start.isCertain("meridiem") &&
+      RANGE_MARK.test(text.slice(time.index + time.text.length, next.index))
+    ) {
+      const length =
+        (next.start.get("hour")! * 60 +
+          (next.start.get("minute") ?? 0) -
+          (clock.hour % 12) * 60 -
+          clock.minute +
+          1440) %
+        1440;
+      return [length > 0 && length <= 720 ? 0 : 12];
+    }
+    if (!clock || !heads[i] || rows < 3) {
+      const { start } = time;
+      if (!clock && start.isCertain("hour") && heads[i])
+        last = start.get("hour")! * 60 + (start.get("minute") ?? 0);
+      return clock && clock.hour < 12 ? "open" : undefined;
+    }
+    const am = (clock.hour % 12) * 60 + clock.minute;
+    const pm = am + 720;
+    // The day of a schedule starts in the morning, unless it starts before 7.
+    const half =
+      last === undefined
+        ? clock.hour === 12
+          ? 12
+          : clock.hour >= 7
+            ? 0
+            : undefined
+        : am >= last
+          ? 0
+          : pm >= last
+            ? 12
+            : undefined;
+    last = half === undefined ? undefined : half ? pm : am;
+    return half === undefined ? "open" : [half];
+  });
+}
+const DAY_NAMES =
+  "Sunday Monday Tuesday Wednesday Thursday Friday Saturday".split(" ");
+const dayNameOf = (weekday: number) => DAY_NAMES[weekday % 7];
 const withReading = (reading: string | undefined, other: string | undefined) =>
   [other, reading].filter(Boolean).join(" · ") || undefined;
 function referenceAssumption(now: string, zone: string): string {
@@ -297,9 +444,23 @@ function boundedQualifierSpan(text: string): string {
   return clause.slice(0, boundary?.index ?? clause.length);
 }
 
+/** Words after "in" or "at" that name no city: "in the office", "at HQ". */
+const DETERMINER =
+  /^(?:the|a|an|our|my|your|his|her|their|this|that|its)[ \t]+(?!\p{Lu}\p{Ll})/u;
+const NO_CITY =
+  /^(?:about|advance|all|approximately|around|bed|breakfast|building|case|church|class|court|dinner|discord|english|first|general|home|HQ|last|least|lobby|lunch|meet|most|office|once|person|progress|room|school|skype|slack|store|studio|teams|time|total|town|twitch|work|youtube|zoom)\b/i;
+
+/** From a clock to the day after it, with only a place between them. */
+const PLACE_BETWEEN =
+  /^\d[^\n,;.!?]{0,20}?[ \t](?:in|at)[ \t](?:(?:the|our|my)[ \t])?[\p{L}'’]+(?:[ \t][\p{L}'’]+){0,2}[ \t]+(?:on[ \t])?$/u;
+const unknownCity = (query: string) =>
+  `Couldn't identify the city “${query}”. Correct or remove the city, then choose a source timezone under “No timezone or date?”.`;
+
 function cityChoices(
   adjacent: string,
   warnings: string[],
+  /** Whether the time names its timezone, so that an unknown place may be any. */
+  zoned = false,
 ): ZoneChoice[] | undefined {
   // Every owned city must be checked, including one before a trailing alias.
   // Complete zone tokens delimit city names; they never erase earlier cities.
@@ -308,18 +469,20 @@ function cityChoices(
     (token) => (/^(?:in|at)$/i.test(token) && token !== "AT" ? token : "|"),
   );
   const cities = [
-    ...withoutZones.matchAll(/\b(?:in|at)\s+([\p{L}][\p{L} .'-]{1,40})/giu),
+    // "In London at the office" names one city, and then a place in it.
+    ...withoutZones.matchAll(
+      /\b(?:in|at)\s+([\p{L}](?:(?![ \t](?:in|at)[ \t])[\p{L} .'-]){1,40})/giu,
+    ),
   ];
-  if (!cities.length) return;
   const choices: ZoneChoice[] = [];
+  let unknown: string | undefined;
   for (const city of cities) {
     const query = city[1].replace(/[.,]+$/, "").trim();
     const resolved = resolveCity(query);
     if (!resolved.zones.length) {
-      warnings.push(
-        `Couldn't identify the city “${query}”. Correct or remove the city, then choose a source timezone in More options.`,
-      );
-      return [];
+      if (!zoned && !DETERMINER.test(query) && !NO_CITY.test(query))
+        unknown ??= query;
+      continue;
     }
     choices.push(
       ...resolved.zones.map((zone) => ({
@@ -333,7 +496,12 @@ function cityChoices(
       })),
     );
   }
-  return choices;
+  // "Noon in Rome at Mario's" has its city.
+  if (unknown && !choices.length) {
+    warnings.push(unknownCity(unknown));
+    return [];
+  }
+  return choices.length ? choices : undefined;
 }
 
 function adjacentQualifier(suffix: string): string {
@@ -371,6 +539,8 @@ function choicesFor(
   c: ParsedComponents,
   fallback: string,
   warnings: string[],
+  /** Whether the timezone stands before its time: "PT 3pm". */
+  prefixed = false,
 ): ZoneChoice[] {
   // Only a zone directly following the timestamp belongs to it. Later prose
   // may mention a target zone or another person's location.
@@ -413,7 +583,9 @@ function choicesFor(
     return [];
   }
   if (explicit) {
-    if (cityChoices(adjacent, warnings)?.length === 0) return [];
+    // "3pm EST at Starbucks" says its timezone. In "PT 3pm in Atlantis" the
+    // place stands where the time would name another one.
+    if (cityChoices(adjacent, warnings, !prefixed)?.length === 0) return [];
     return explicit;
   }
   const suffixZone = adjacent.match(ZONE_AFTER);
@@ -421,9 +593,14 @@ function choicesFor(
     const choices = explicitZones(suffixZone[1]);
     if (choices) return choices;
   }
+  const bare = adjacent.match(/^\s+([\p{L}][\p{L} .'-]{1,40})/u);
+  // "4pm Sydney in London" is a time in Sydney.
+  const first = bare?.[1].match(/^(\p{Lu}.*?)[ \t]+in[ \t]+\p{Lu}/u)?.[1];
+  const named = first ? cityZones(first) : [];
+  if (named.length === 1)
+    return [{ zone: named[0], label: zoneName(named[0]) }];
   const city = cityChoices(adjacent, warnings);
   if (city) return city;
-  const bare = adjacent.match(/^\s+([\p{L}][\p{L} .'-]{1,40})/u);
   if (bare) {
     const words = bare[1]
       .replace(/[.,]+$/, "")
@@ -435,6 +612,12 @@ function choicesFor(
       const zones = cityZones(words.slice(0, length).join(" "));
       if (zones.length)
         return zones.map((zone) => ({ zone, label: zoneName(zone) }));
+    }
+    // "Kickoff 3pm Birmingham": there is one in England and one in Alabama.
+    const shared = bare[1].trim();
+    if (/^\p{Lu}/u.test(shared) && SHARED_NAMES.test(shared)) {
+      warnings.push(unknownCity(shared));
+      return [];
     }
   }
   // Offsets parsed from ISO strings or numeric offsets have no geographic identity.
@@ -487,19 +670,22 @@ export function convert(
           ? /^(?:(?:night|morning|afternoon|evening)[ \t]+)?(?:(?:at|from|by)[ \t]+)?/
           : /^(?:(?:at|from|by)[ \t]+)?/i,
       )![0].length;
-      const text = withoutStrayClose(
-        withoutNextWords(
-          withoutStrayClose(quote.slice(lead)),
-          message.slice(written.index + quote.length),
-        ),
-      );
-      const index = written.index + lead;
       const named = result.assumptions.every(
         (value) =>
           !/^(?:Source timezone assumed|Timezone from message context): /.test(
             value,
           ),
       );
+      const text = withoutStrayClose(
+        withoutPlace(
+          withoutNextWords(
+            withoutStrayClose(quote.slice(lead)),
+            message.slice(written.index + quote.length),
+          ),
+          named,
+        ),
+      );
+      const index = written.index + lead;
       const rest = message.slice(index + text.length);
       const place =
         !endsWithZone(text) &&
@@ -581,6 +767,42 @@ function withoutNextWords(text: string, next: string): string {
   if (own !== before && endsWithZone(own)) return own;
   return before + (words[0].match(TO_LAST_DATE_WORD)?.[0] ?? "");
 }
+/** "3pm EST at Starbucks" and "4pm EST in London" say where, beside a time that
+ * names its timezone. "3pm EST on Friday at 10 Main St" does too. */
+function withoutPlace(text: string, named: boolean): string {
+  const address = endsWithZone(text)
+    ? text
+    : text.replace(/[ \t]+at[ \t]+\d{1,5}[ \t]+\p{Lu}\p{Ll}[^\n]*$/u, "");
+  const place = address.match(
+    /[ \t]+(?:in|at)[ \t]+(?=\p{L})(?<name>[^\n\d]*)$/iu,
+  );
+  if (!place || /^(?:AT)\b/.test(place[0].trim())) return address;
+  const before = address.slice(0, place.index);
+  const isCity = (words: string) =>
+    !!explicitZones(words)?.length ||
+    cityZones(words, true).length > 0 ||
+    resolveCity(words.replace(/^the[ \t]+/i, "")).zones.length > 0;
+  const name = place.groups!.name.trim();
+  // "In Rome at Mario's" and "at the office in London" give two places.
+  const two = name.match(/^(.+?)([ \t]+(?:in|at)[ \t]+(.+))$/i);
+  if (two && (isCity(two[1]) || isCity(two[3])))
+    return !isCity(two[1])
+      ? before
+      : isCity(two[3])
+        ? address
+        : address.slice(0, -two[2].length);
+  if (
+    TO_LAST_DATE_WORD.test(place[0]) ||
+    /^(?:noon|midnight|night)\b/i.test(name) ||
+    // Without another timezone, the place gives it: "3pm in the UK".
+    !(
+      endsWithZone(before) ||
+      (!named && (DETERMINER.test(name) || NO_CITY.test(name)))
+    )
+  )
+    return address;
+  return isCity(name) ? address : before;
+}
 const PART_OF_DAY =
   /\b(?:morning|noon|afternoon|evening|night|midnight|time|daily|nightly|weekdays?|weekends?|every|each)\b/;
 
@@ -624,7 +846,7 @@ function convertWording(
     (whole, clock: string, zone, index: number, line: string) =>
       validZone(zone) &&
       // In "15:00 +02:00 Europe/Paris Friday" the clock ends in its offset.
-      !/[+\-−]\d?$/.test(line.slice(Math.max(0, index - 2), index)) &&
+      !endsInOffset(line.slice(Math.max(0, index - 7), index) + clock) &&
       // "3pm in London, Friday 4pm in Paris" gives Friday to the second clock.
       !NEXT_CLOCK.test(line.slice(index + whole.length))
         ? clock.padEnd(whole.length)
@@ -812,7 +1034,31 @@ function convertWording(
       " ".repeat(spanEnd - date.index) +
       parserText.slice(spanEnd);
   }
-  const native = parser.parse(parserText, ref, { timezones: timezoneHints });
+  // A date that cannot be read is hidden, so that no part of it is taken for
+  // another date, and the times that it would have dated are left out below.
+  const unread = unreadDates(text);
+  const hide = ({ index, end }: UnreadDate) => {
+    parserText =
+      parserText.slice(0, index) +
+      " ".repeat(end - index) +
+      parserText.slice(end);
+  };
+  unread.forEach(hide);
+  let native = parser.parse(parserText, ref, { timezones: timezoneHints });
+  const unmatched = unmatchedDays(text, (at, weekday) =>
+    [...native, ...preservedDates].some(
+      ({ index, text: own, start }) =>
+        index <= at &&
+        at < index + own.length &&
+        start.isCertain("day") &&
+        componentDate(start).dayOfWeek % 7 === weekday,
+    ),
+  );
+  if (unmatched.length) {
+    unmatched.forEach(hide);
+    unread.push(...unmatched);
+    native = parser.parse(parserText, ref, { timezones: timezoneHints });
+  }
   for (const nativeResult of native) {
     const result = nativeResult as ParsingResult;
     const leading = result.text.match(/^\s+/)?.[0].length ?? 0;
@@ -826,8 +1072,17 @@ function convertWording(
   const parsed = [...native, ...preservedDates].sort(
     (a, b) => a.index - b.index,
   );
-  const warnings: string[] = [],
+  const warnings: string[] = unread.flatMap(({ quiet, warning }) =>
+      quiet ? [] : [warning],
+    ),
     results: TimeResult[] = [];
+  for (const result of parsed) {
+    const wrong = wrongWeekday(text, result);
+    if (wrong)
+      warnings.push(
+        `${wrong.date.toLocaleString("en-AU", { dateStyle: "long" })} is a ${dayNameOf(wrong.date.dayOfWeek)}, not a ${dayNameOf(wrong.weekday)}. Check the date in your message.`,
+      );
+  }
   const invalidOffsets = [...text.matchAll(OFFSET_TOKEN)].filter(
     (m) => !explicitZones(m[0])?.length,
   );
@@ -892,6 +1147,41 @@ function convertWording(
   const statesDay = (c: ParsedComponents) =>
     !c.tags().has("casualReference/now") &&
     (c.isCertain("day") || c.isCertain("weekday") || relativeDay(c));
+  /** The unread date that a time would have taken, as the last one before it in
+   * its paragraph or the next one on its line. */
+  const unreadDateOf = ({
+    index,
+    text: own,
+    start,
+    end,
+  }: (typeof parsed)[number]) => {
+    if (
+      !unread.length ||
+      !start.isCertain("hour") ||
+      statesDay(start) ||
+      (end && statesDay(end))
+    )
+      return;
+    const datedBetween = (from: number, to: number) =>
+      parsed.some(
+        (other) =>
+          other.index >= from && other.index < to && statesDay(other.start),
+      );
+    const line = text.lastIndexOf("\n", index) + 1;
+    return unread
+      .filter((date) =>
+        date.index < index
+          ? paragraph(text, date.index) === paragraph(text, index) &&
+            // "Friday, May 15 (Freitag) 3pm" is already dated.
+            !datedBetween(
+              date.quiet ? Math.min(line, date.index) : date.end,
+              index,
+            )
+          : !/[\n;]/.test(text.slice(index + own.length, date.index)) &&
+            !datedBetween(line, date.index),
+      )
+      .at(-1);
+  };
   // "This evening 7pm" names today, while "evening 7pm" names no day.
   const dated = parsed.map(
     (r) =>
@@ -959,10 +1249,12 @@ function convertWording(
     const token = text.slice(parsed[index].index, end).match(anyZone);
     const zone = token && explicitZones(token[0])?.[0]?.zone;
     return civilInstants(
-      componentDate(start).toPlainDateTime({
-        hour: start.get("hour") || 0,
-        minute: start.get("minute") || 0,
-      }),
+      componentDate(start)
+        .add({ days: endsItsDate(start) ? 1 : 0 })
+        .toPlainDateTime({
+          hour: start.get("hour") || 0,
+          minute: start.get("minute") || 0,
+        }),
       zone || options.sourceZone,
     ).instants;
   };
@@ -1002,7 +1294,21 @@ function convertWording(
         ),
       };
     }
-    return before === undefined ? undefined : { index: before };
+    if (before !== undefined) return { index: before };
+    // "3pm in the office tomorrow", "3pm at Starbucks on Friday".
+    const next = parsed[index + 1];
+    return next &&
+      !headed &&
+      !next.start.isCertain("hour") &&
+      statesDay(next.start) &&
+      PLACE_BETWEEN.test(
+        text.slice(
+          parsed[index].index + parsed[index].text.search(/\d[^\d]*$/),
+          next.index,
+        ),
+      )
+      ? { index: index + 1 }
+      : undefined;
   };
   /** The date an undated time takes from its neighbour in the list. */
   const listedDate = (
@@ -1192,19 +1498,6 @@ function convertWording(
         ? [12]
         : [0, 12];
   };
-  /** "to April 9", "- 4/11", or the 11 of "April 8-11"; not an overnight end. */
-  const statesOwnDay = (
-    rest: string,
-    start: ParsedComponents,
-    end: ParsedComponents,
-  ) => {
-    if (RANGE_TO_DATE.test(rest)) return true;
-    if (!end.isCertain("day")) return false;
-    const days = componentDate(start).until(componentDate(end)).days;
-    return (
-      days > 1 || (days === 1 && end.get("hour")! >= (start.get("hour") ?? 0))
-    );
-  };
   /** Whether the end of a range from a bare hour states its own clock or date. */
   const endOf = ({ text: own, start, end }: (typeof parsed)[number]) => {
     const rest = own
@@ -1214,10 +1507,14 @@ function convertWording(
     if (UNTIL.test(rest)) return "clock";
     return end && statesOwnDay(rest, start, end) ? "date" : undefined;
   };
+  const colonHalves = readColonClocks(
+    text,
+    parsed.map((result) => ({ ...result, dated: statesDay(result.start) })),
+  );
   /** The halves of the day that "8-11 EST" may mean. */
   const halvesOf = (index: number): (0 | 12)[] | undefined => {
     const { index: at, text: own } = parsed[index];
-    const clocks = [...own.matchAll(/(?<!\d)(\d{1,2}):00:00\b/g)];
+    let clocks = [...own.matchAll(/(?<!\d)(\d{1,2}):00:00\b/g)];
     if (
       !clocks.length ||
       clocks.some((clock) =>
@@ -1226,8 +1523,14 @@ function convertWording(
           at + clock.index! + clock[0].length,
         ).text.includes(":"),
       )
-    )
-      return;
+    ) {
+      // "5:00 EST" leaves the half open as "5 EST" does.
+      const half = colonHalves[index];
+      if (half !== "open") return half;
+      clocks = [...own.matchAll(COLON_CLOCK)];
+    }
+    // "At 12 ET tonight" is midnight.
+    if (endsItsDate(parsed[index].start)) return [0];
     // "9am to 5 ET": only the end is bare, and it follows the start.
     if (
       parsed[index].end &&
@@ -1411,6 +1714,12 @@ function convertWording(
       reject();
       continue;
     }
+    const undated = unreadDateOf(r);
+    if (undated) {
+      warnings.push(undated.warning);
+      reject();
+      continue;
+    }
     if (
       prefix &&
       /^[A-Z]{2,5}$/.test(prefix.text) &&
@@ -1491,6 +1800,7 @@ function convertWording(
             r.start,
             options.sourceZone,
             warnings,
+            true,
           )
         : undefined;
     if (
@@ -1670,7 +1980,9 @@ function convertWording(
     const original = (
       matchedText +
       (consumedAt ||
-      /^\s+(?:(?:in|at)\s+|(?:[A-Z][A-Za-z0-9_+-]*\/))/.test(zoneSuffix) ||
+      /^\s+(?:(?:[Ii][Nn]|[Aa][Tt])\s+|(?:[A-Z][A-Za-z0-9_+-]*\/))/.test(
+        zoneSuffix,
+      ) ||
       (leadingZone && explicitZones(leadingZone[0])?.length)
         ? zoneSuffix
         : "")
@@ -1791,6 +2103,7 @@ function convertWording(
         c,
         options.sourceZone,
         warnings,
+        !!endpointPrefix,
       );
       if (choices[0]?.assumption?.startsWith("Source timezone assumed:")) {
         // "3pm in London - 5pm" and "8pm and 10pm EST" write one zone for both.
@@ -2089,12 +2402,17 @@ function convertWording(
             assumptions.push(
               referenceAssumption(now, dateOwner?.choice.zone ?? choice.zone),
             );
-          const dt = selectedDate.toPlainDateTime({
-            hour: components.get("hour") || 0,
-            minute: components.get("minute") || 0,
-            second: components.get("second") || 0,
-            millisecond: components.get("millisecond") || 0,
-          });
+          // "1am tonight" is on the next calendar date.
+          const ownNight = !exactNow && endsItsDate(components);
+          if (ownNight) assumptions.push(`Next day after ${selectedDate}`);
+          const dt = selectedDate
+            .add({ days: ownNight ? 1 : 0 })
+            .toPlainDateTime({
+              hour: components.get("hour") || 0,
+              minute: components.get("minute") || 0,
+              second: components.get("second") || 0,
+              millisecond: components.get("millisecond") || 0,
+            });
           let civil = exactNow
             ? Temporal.Instant.from(now)
                 .toZonedDateTimeISO(choice.zone)
@@ -2471,8 +2789,13 @@ function convertWording(
       contextParagraph = paragraph(text, r.index + r.text.length);
     }
   }
-  for (const match of text.matchAll(/\b(1[4-9]\d{8}|[2-9]\d{9})\b/g)) {
-    const instant = Temporal.Instant.fromEpochMilliseconds(+match[0] * 1000);
+  // Unix time in seconds, or in milliseconds as programs log it.
+  for (const match of text.matchAll(
+    /\b(1[4-9]\d{8}(?:\d{3})?|[2-9]\d{9}(?:\d{3})?)\b/g,
+  )) {
+    const instant = Temporal.Instant.fromEpochMilliseconds(
+      match[0].length > 10 ? +match[0] : +match[0] * 1000,
+    );
     const year = instant.toZonedDateTimeISO("UTC").year;
     if (year < 2015 || year > 2035) continue;
     results.push({

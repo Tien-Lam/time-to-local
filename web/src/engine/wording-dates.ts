@@ -13,6 +13,7 @@ import {
   weekday,
   writtenDate,
 } from "./wording-patterns";
+import { FOREIGN_DATE, inEnglish } from "./unread-dates";
 import type { Rule } from "./wording-patterns";
 
 const zone = `(?:${abbreviations}|${offset}|${iana})\\b`;
@@ -41,12 +42,27 @@ const hasClock = rule(clockEnd, "i");
 
 /** Dates and weekdays written where the parser does not look for them. */
 export const DATES: Rule[] = [
+  // "15 mai 2026", "15 de mayo".
+  [FOREIGN_DATE, inEnglish],
   // "Reds vs. Blues": a full stop that ends no sentence keeps the date heading.
   [/(?<keep>\b(?:vs?|dr|mrs?|ms|prof|mt|feat|ft)\b)\.(?=[ \t]\S)/gi, () => " "],
   [/(?<keep>\bno)\.(?=[ \t]?\d)/gi, () => " "],
   [
     /(?<keep>(?:^|[\n,;–—-][ \t]?|\bvs?[ .]{1,3})St)\.(?=[ \t]\p{Lu})/gu,
     () => " ",
+  ],
+  // "Midnight tomorrow night", "1am ET Friday night": the night comes first, so
+  // that the clock is read as one within it.
+  [
+    rule(
+      `\\b(?<clock>(?:midnight|(?:12|0?[1-5])(?::[0-5]\\d)?[ \\t]?a\\.?m\\b\\.?|12(?::[0-5]\\d)?)(?:${gap}${zone})?)[ \\t](?:on[ \\t])?(?<night>(?:tomorrow|${weekday})[ \\t]night)\\b`,
+    ),
+    ({ groups }) => `${groups!.night} at ${groups!.clock}`,
+  ],
+  // "12 at night" is midnight, not noon.
+  [
+    /(?<![\d:.,])12(?::00)?[ \t]?(?:a\.?m\b\.?[ \t])?(?:at|in[ \t]the)[ \t]night\b/gi,
+    () => "midnight",
   ],
   // "Dec 01 '26".
   [

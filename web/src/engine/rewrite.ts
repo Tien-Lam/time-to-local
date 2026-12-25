@@ -1,14 +1,16 @@
 import { clockAt } from "./pick";
 import { targetRepeats } from "./presentation";
-import { formatResult } from "./time";
+import { formatResult, formatter } from "./time";
 import type { ConversionOptions, TimeResult } from "./types";
+import { DAY_OF_MONTH_ENDS } from "./wording-patterns";
 import { explicitZones, zoneName } from "./zones";
 
 /** A stretch of the message, as sent or with its time converted. */
 export type Passage =
   | { kind: "text"; text: string }
-  /** Left as sent: its time has several readings, or none. */
-  | { kind: "open"; text: string }
+  /** Left as sent: its time has several readings, or none, or the message names
+   * another day that it may be on. */
+  | { kind: "open"; text: string; dayUnclear?: boolean }
   | {
       kind: "converted";
       text: string;
@@ -60,6 +62,11 @@ const LONE_MONTH = new RegExp(
   `(?<!\\d(?:st|nd|rd|th)?[ \\t./-]?(?:of[ \\t])?)\\b${MONTH}(?![ \\t./-]*(?:the[ \\t])?\\d)`,
   "i",
 );
+/** "First Monday of May" gives a date without its number. */
+const PLACE_IN_MONTH = new RegExp(
+  `\\b(?:first|second|third|fourth|last|1st|2nd|3rd|4th)[ \\t]${WEEKDAY}[ \\t](?:of|in)[ \\t](?:${MONTH})`,
+  "i",
+);
 /** "Date: Friday", on a line of its own below the time. */
 const DATE_LINE = new RegExp(
   `^[^\\p{L}\\d]*(?:\\p{L}+[ \\t]*[:–—-])?[^\\p{L}\\d]*(?:${DATE_WORD}|\\d{4}-\\d\\d-\\d\\d|\\d{1,2}[/.]\\d{1,2}\\b)`,
@@ -73,7 +80,7 @@ const namesZone = (text: string) =>
   );
 /** A day that is not simply today, which a time without its date assumes. */
 const OTHER_DAY = new RegExp(
-  `\\b(?:${WEEKDAY}|tomorrow\\b|yesterday\\b)|${MONTH_DAY}|\\b\\d{4}-\\d\\d-\\d\\d\\b`,
+  `\\b(?:${WEEKDAY}|tomorrow\\b|yesterday\\b)|${MONTH_DAY}|\\bthe[ \\t]\\d{1,2}(?:st|nd|rd|th)\\b(?=${DAY_OF_MONTH_ENDS})|\\b\\d{4}-\\d\\d-\\d\\d\\b`,
   "i",
 );
 /** "Saturday or Sunday 8pm", "April 10 and 11 at 8pm": one of several days. */
@@ -104,15 +111,27 @@ const PART_BEFORE =
 const PART_AFTER =
   /^(?:[-_]?[\p{L}\p{N}]|[ \t]*\([ \t]*\d{1,2}(?::\d\d)?[ \t][A-Z]{2,4}\b|[ \t]*[/|][ \t]*(?:[A-Z]{2,5}\b(?!:)|\d{1,2}(?![\d:.]|[ \t]?[ap]\.?m)))/u;
 
+/** Whether today was taken because the time gives no day, and nothing else. */
+const dayUnclear = (result: TimeResult | undefined) =>
+  !!result?.instant &&
+  result.assumptions.some((value) => value.startsWith("Date assumed: ")) &&
+  !result.assumptions.some((value) =>
+    value.startsWith("Source timezone assumed: "),
+  );
 const repeating = ({ assumptions }: TimeResult) =>
   assumptions.some((value) => value.startsWith("Repeats "));
 
 /** Whether the days a quote names are the ones its times fall on. A quote that
  * says more than was read ("from Friday 7pm to Saturday 8pm") must stay. */
 function daysAgree(quote: string, results: readonly TimeResult[]): boolean {
-  const dates = results.flatMap(({ instant, sourceZone }) =>
-    instant ? [new Date(`${clockAt(instant, sourceZone)}Z`)] : [],
-  );
+  const dates = results.flatMap(({ instant, sourceZone, assumptions }) => {
+    if (!instant) return [];
+    const date = new Date(`${clockAt(instant, sourceZone)}Z`);
+    // "Friday night at midnight" and "24:00 on Friday" end that Friday.
+    return assumptions.some((value) => value.startsWith("Next day after "))
+      ? [date, new Date(date.getTime() - 864e5)]
+      : [date];
+  });
   const weekdays = quote.match(new RegExp(`\\b${WEEKDAY}`, "gi")) ?? [];
   const days = quote.match(new RegExp(MONTH_DAY, "gi")) ?? [];
   return (
@@ -204,7 +223,11 @@ function spans(message: string, results: readonly TimeResult[]): Span[] {
     const quote = message.slice(span.start, span.end);
     const read = span.entries.map(({ result }) => result);
     if (read.some((result) => repeating(result) || result.edited)) continue;
-    if (LONE_MONTH.test(quote) || !daysAgree(quote, read)) span.safe = false;
+    if (
+      LONE_MONTH.test(quote.replace(PLACE_IN_MONTH, "")) ||
+      !daysAgree(quote, read)
+    )
+      span.safe = false;
     if (!quote.includes("\n")) continue;
     const line = clockLine(quote);
     if (line) {
@@ -276,6 +299,7 @@ function spans(message: string, results: readonly TimeResult[]): Span[] {
       DAYS_BEFORE.test(before) ||
       DAYS_AFTER.test(after) ||
       REPEATS_BEFORE.test(before) ||
+      /\b(?:every|each)[ \t]$/i.test(before) ||
       REPEATS_AFTER.test(after) ||
       REPEATS_WITHIN.test(quote) ||
       DATE_FIRST.test(after) ||
@@ -354,12 +378,12 @@ export function rewriteMessage(
     const instant = new Date(result.instant!);
     if (fixed) return date;
     const year = (at: Date) =>
-      new Intl.DateTimeFormat("en", {
+      formatter("en", {
         year: "numeric",
         calendar: "gregory",
         timeZone: options.targetZone,
       }).format(at);
-    return new Intl.DateTimeFormat(locale, {
+    return formatter(locale, {
       weekday: "long",
       day: "numeric",
       month: "short",
@@ -395,7 +419,15 @@ export function rewriteMessage(
       entries.length === 1 ? entries[0] : choose(entries),
     );
     if (!span.safe || settled.some((result) => !result?.instant)) {
-      passages.push({ kind: "open", text: original });
+      passages.push({
+        kind: "open",
+        text: original,
+        ...(!span.safe &&
+        settled.every(dayUnclear) &&
+        !HAS_DATE_WORD.test(original)
+          ? { dayUnclear: true }
+          : {}),
+      });
       said = undefined;
       continue;
     }

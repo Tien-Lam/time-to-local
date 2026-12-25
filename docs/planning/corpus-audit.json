@@ -7,7 +7,7 @@
   },
   "total": 1202,
   "crashes": 0,
-  "legacyCountDifferences": 37,
+  "legacyCountDifferences": 38,
   "note": "This inventories actual browser engine output. Count matches and local clock matches are not exact date/zone accuracy evidence. Reviewed exact fixtures are in tests/fixtures/temporal.json. Differences include intentional ambiguity, deduplication and date-only changes as well as parser gaps.",
   "differences": [
     {
@@ -83,6 +83,15 @@
       "dates": []
     },
     {
+      "id": "android-070",
+      "input": "5:00 in Tokyo",
+      "legacyExpectedCount": 1,
+      "actualCount": 2,
+      "missingLocalTimes": [],
+      "warnings": [],
+      "dates": []
+    },
+    {
       "id": "android-106",
       "input": "9 April 2026 at 15:00 BST",
       "legacyExpectedCount": 1,
@@ -101,12 +110,45 @@
       "dates": []
     },
     {
+      "id": "android-108",
+      "input": "Wednesday, April 9, 2026 4:30 AM PDT",
+      "legacyExpectedCount": 1,
+      "actualCount": 1,
+      "missingLocalTimes": [],
+      "warnings": [
+        "9 April 2026 is a Thursday, not a Wednesday. Check the date in your message."
+      ],
+      "dates": []
+    },
+    {
+      "id": "android-109",
+      "input": "Wed, Apr 9, 2026 4:30 AM PDT",
+      "legacyExpectedCount": 1,
+      "actualCount": 1,
+      "missingLocalTimes": [],
+      "warnings": [
+        "9 April 2026 is a Thursday, not a Wednesday. Check the date in your message."
+      ],
+      "dates": []
+    },
+    {
       "id": "android-111",
       "input": "09/04/2026 3:00 PM BST",
       "legacyExpectedCount": 1,
       "actualCount": 2,
       "missingLocalTimes": [],
       "warnings": [],
+      "dates": []
+    },
+    {
+      "id": "android-115",
+      "input": "Tue Apr 8 2026 10:00 AM EDT",
+      "legacyExpectedCount": 1,
+      "actualCount": 1,
+      "missingLocalTimes": [],
+      "warnings": [
+        "8 April 2026 is a Wednesday, not a Tuesday. Check the date in your message."
+      ],
       "dates": []
     },
     {
@@ -134,6 +176,17 @@
       "actualCount": 4,
       "missingLocalTimes": [],
       "warnings": [],
+      "dates": []
+    },
+    {
+      "id": "android-146",
+      "input": "Wednesday, April 9, 3:00 PM - 4:30 PM EST",
+      "legacyExpectedCount": 2,
+      "actualCount": 2,
+      "missingLocalTimes": [],
+      "warnings": [
+        "9 April 2026 is a Thursday, not a Wednesday. Check the date in your message."
+      ],
       "dates": []
     },
     {
@@ -304,12 +357,67 @@
       "dates": []
     },
     {
+      "id": "android-210",
+      "input": "When: Wednesday, April 9, 2026 3:00 PM - 4:00 PM (EST)",
+      "legacyExpectedCount": 2,
+      "actualCount": 2,
+      "missingLocalTimes": [],
+      "warnings": [
+        "9 April 2026 is a Thursday, not a Wednesday. Check the date in your message."
+      ],
+      "dates": []
+    },
+    {
+      "id": "android-213",
+      "input": "When: Thursday, April 10, 2026 10:00 AM - 11:00 AM (Eastern Time)",
+      "legacyExpectedCount": 2,
+      "actualCount": 2,
+      "missingLocalTimes": [],
+      "warnings": [
+        "10 April 2026 is a Friday, not a Thursday. Check the date in your message."
+      ],
+      "dates": []
+    },
+    {
       "id": "android-227",
       "input": "8pm (IST)",
       "legacyExpectedCount": 1,
       "actualCount": 2,
       "missingLocalTimes": [],
       "warnings": [],
+      "dates": []
+    },
+    {
+      "id": "android-296",
+      "input": "Wed, Apr 9, 3:00 PM – 4:00 PM (EDT)",
+      "legacyExpectedCount": 2,
+      "actualCount": 2,
+      "missingLocalTimes": [],
+      "warnings": [
+        "9 April 2026 is a Thursday, not a Wednesday. Check the date in your message."
+      ],
+      "dates": []
+    },
+    {
+      "id": "android-299",
+      "input": "Wednesday, April 9, 2026 3:00 PM – 5:00 PM EDT",
+      "legacyExpectedCount": 2,
+      "actualCount": 2,
+      "missingLocalTimes": [],
+      "warnings": [
+        "9 April 2026 is a Thursday, not a Wednesday. Check the date in your message."
+      ],
+      "dates": []
+    },
+    {
+      "id": "android-318",
+      "input": "Hey team, just a reminder that our quarterly planning meeting is scheduled for next Wednesday, April 9th at 2:30 PM EST. Please prepare your status updates.",
+      "legacyExpectedCount": 1,
+      "actualCount": 1,
+      "missingLocalTimes": [],
+      "warnings": [
+        "9 April 2026 is a Thursday, not a Wednesday. Check the date in your message."
+      ],
       "dates": []
     },
     {
@@ -462,7 +570,7 @@
       "actualCount": 0,
       "missingLocalTimes": [],
       "warnings": [
-        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone in More options."
+        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone under “No timezone or date?”."
       ],
       "dates": []
     },
@@ -473,7 +581,7 @@
       "actualCount": 0,
       "missingLocalTimes": [],
       "warnings": [
-        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone in More options."
+        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone under “No timezone or date?”."
       ],
       "dates": []
     },
@@ -495,7 +603,7 @@
       "actualCount": 0,
       "missingLocalTimes": [],
       "warnings": [
-        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone in More options."
+        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone under “No timezone or date?”."
       ],
       "dates": []
     },
@@ -517,7 +625,7 @@
       "actualCount": 1,
       "missingLocalTimes": [],
       "warnings": [
-        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone in More options."
+        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone under “No timezone or date?”."
       ],
       "dates": []
     },
@@ -539,7 +647,7 @@
       "actualCount": 0,
       "missingLocalTimes": [],
       "warnings": [
-        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone in More options."
+        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone under “No timezone or date?”."
       ],
       "dates": []
     },
@@ -627,7 +735,7 @@
       "actualCount": 0,
       "missingLocalTimes": [],
       "warnings": [
-        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone in More options."
+        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone under “No timezone or date?”."
       ],
       "dates": []
     },
@@ -649,7 +757,7 @@
       "actualCount": 0,
       "missingLocalTimes": [],
       "warnings": [
-        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone in More options."
+        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone under “No timezone or date?”."
       ],
       "dates": []
     },
@@ -748,7 +856,7 @@
       "actualCount": 0,
       "missingLocalTimes": [],
       "warnings": [
-        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone in More options."
+        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone under “No timezone or date?”."
       ],
       "dates": []
     },
@@ -946,7 +1054,7 @@
       "actualCount": 0,
       "missingLocalTimes": [],
       "warnings": [
-        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone in More options."
+        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone under “No timezone or date?”."
       ],
       "dates": []
     },
@@ -968,7 +1076,7 @@
       "actualCount": 0,
       "missingLocalTimes": [],
       "warnings": [
-        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone in More options."
+        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone under “No timezone or date?”."
       ],
       "dates": []
     },
@@ -1002,7 +1110,8 @@
       "actualCount": 0,
       "missingLocalTimes": [],
       "warnings": [
-        "Invalid timezone offset UTC+25:00. Correct it and try again."
+        "Invalid timezone offset UTC+25:00. Correct it and try again.",
+        "Conflicting timezones around one time. Keep one source timezone per time and try again."
       ],
       "dates": []
     },
@@ -1772,7 +1881,7 @@
       "actualCount": 1,
       "missingLocalTimes": [],
       "warnings": [
-        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone in More options."
+        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone under “No timezone or date?”."
       ],
       "dates": []
     },
@@ -2476,7 +2585,7 @@
       "actualCount": 1,
       "missingLocalTimes": [],
       "warnings": [
-        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone in More options."
+        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone under “No timezone or date?”."
       ],
       "dates": []
     },
@@ -2531,7 +2640,7 @@
       "actualCount": 1,
       "missingLocalTimes": [],
       "warnings": [
-        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone in More options."
+        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone under “No timezone or date?”."
       ],
       "dates": []
     },
@@ -2586,7 +2695,7 @@
       "actualCount": 1,
       "missingLocalTimes": [],
       "warnings": [
-        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone in More options."
+        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone under “No timezone or date?”."
       ],
       "dates": []
     },
@@ -2817,7 +2926,7 @@
       "actualCount": 0,
       "missingLocalTimes": [],
       "warnings": [
-        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone in More options."
+        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone under “No timezone or date?”."
       ],
       "dates": []
     },
@@ -2861,7 +2970,7 @@
       "actualCount": 1,
       "missingLocalTimes": [],
       "warnings": [
-        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone in More options."
+        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone under “No timezone or date?”."
       ],
       "dates": []
     },
@@ -2872,7 +2981,7 @@
       "actualCount": 1,
       "missingLocalTimes": [],
       "warnings": [
-        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone in More options."
+        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone under “No timezone or date?”."
       ],
       "dates": []
     },
@@ -2927,7 +3036,7 @@
       "actualCount": 1,
       "missingLocalTimes": [],
       "warnings": [
-        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone in More options."
+        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone under “No timezone or date?”."
       ],
       "dates": []
     },
@@ -2938,7 +3047,7 @@
       "actualCount": 1,
       "missingLocalTimes": [],
       "warnings": [
-        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone in More options."
+        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone under “No timezone or date?”."
       ],
       "dates": []
     },
@@ -2993,7 +3102,7 @@
       "actualCount": 1,
       "missingLocalTimes": [],
       "warnings": [
-        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone in More options."
+        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone under “No timezone or date?”."
       ],
       "dates": []
     },
@@ -3004,7 +3113,7 @@
       "actualCount": 1,
       "missingLocalTimes": [],
       "warnings": [
-        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone in More options."
+        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone under “No timezone or date?”."
       ],
       "dates": []
     },
@@ -3334,7 +3443,7 @@
       "actualCount": 1,
       "missingLocalTimes": [],
       "warnings": [
-        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone in More options."
+        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone under “No timezone or date?”."
       ],
       "dates": []
     },
@@ -3345,7 +3454,7 @@
       "actualCount": 1,
       "missingLocalTimes": [],
       "warnings": [
-        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone in More options."
+        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone under “No timezone or date?”."
       ],
       "dates": []
     },
@@ -3521,7 +3630,7 @@
       "actualCount": 1,
       "missingLocalTimes": [],
       "warnings": [
-        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone in More options."
+        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone under “No timezone or date?”."
       ],
       "dates": []
     },
@@ -3532,7 +3641,7 @@
       "actualCount": 1,
       "missingLocalTimes": [],
       "warnings": [
-        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone in More options."
+        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone under “No timezone or date?”."
       ],
       "dates": []
     },
@@ -3543,7 +3652,7 @@
       "actualCount": 1,
       "missingLocalTimes": [],
       "warnings": [
-        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone in More options."
+        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone under “No timezone or date?”."
       ],
       "dates": []
     },
@@ -3554,7 +3663,7 @@
       "actualCount": 1,
       "missingLocalTimes": [],
       "warnings": [
-        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone in More options."
+        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone under “No timezone or date?”."
       ],
       "dates": []
     },
@@ -3576,7 +3685,7 @@
       "actualCount": 1,
       "missingLocalTimes": [],
       "warnings": [
-        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone in More options."
+        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone under “No timezone or date?”."
       ],
       "dates": []
     },
@@ -3607,7 +3716,7 @@
       "actualCount": 1,
       "missingLocalTimes": [],
       "warnings": [
-        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone in More options."
+        "Couldn't identify the city “Atlantis”. Correct or remove the city, then choose a source timezone under “No timezone or date?”."
       ],
       "dates": []
     },

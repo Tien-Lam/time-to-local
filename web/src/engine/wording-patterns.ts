@@ -122,6 +122,10 @@ export const clockEnd =
 export const clockOrDateEnd = `${clockEnd}(?:[^\\n;()\\[\\]]{1,40}\\b\\d{4}\\b)?`;
 export const offset = "(?:UTC|GMT)[ \\t]?[+-]\\d{1,2}(?::?[0-5]\\d)?";
 
+/** What may follow "the 20th" where it is a day, unlike "the 20th century". */
+export const DAY_OF_MONTH_ENDS =
+  "[ \\t]*(?:$|[\\n,.;:!?)@]|(?:at|from|after|before|by|between|until|to|and|on|in|for)\\b|\\d|noon\\b|midnight\\b)";
+
 export const iana = "(?:[A-Z][A-Za-z0-9_+-]*/)+[A-Za-z0-9_+-]+";
 export const weekday = `(?:${daySpellings})\\b`;
 export const month = `(?:${monthSpellings})\\b\\.?`;

@@ -5,8 +5,21 @@ import type { Parser, Refiner } from "chrono-node";
 import type { ParsedComponents } from "chrono-node";
 import type { Temporal as TemporalTypes } from "@js-temporal/polyfill";
 import { temporal as Temporal } from "./temporal";
-import { REPEATING, abbreviations } from "./wording-patterns";
-import { dateStart, dayIndex, dayName, monthSpellings } from "./calendar-words";
+import {
+  DAY_OF_MONTH_ENDS,
+  REPEATING,
+  abbreviations,
+  clockEnd,
+  month,
+  offset,
+} from "./wording-patterns";
+import {
+  dateStart,
+  dayIndex,
+  dayName,
+  monthSpellings,
+  monthStart,
+} from "./calendar-words";
 import { cityZones, usRegions } from "./zones";
 export const dateParts = ["year", "month", "day"] as const;
 const dateOf = (c: ParsedComponents): TemporalTypes.PlainDate =>
@@ -31,6 +44,34 @@ function weekdayBeside(
     )?.[1];
   return name ? dayIndex(name.toLowerCase()) : undefined;
 }
+/** A weekday straight before a date with its month, or in brackets after it. */
+const DATED_WEEKDAY = new RegExp(
+  `\\b${dayName}\\b\\.?,?[ \\t]+(?:the[ \\t]+)?(?=\\d{1,2}(?:st|nd|rd|th)?[ \\t]+(?:of[ \\t]+)?(?:${month})|(?:${month})[ \\t]+\\d|\\d{1,2}[/.-]\\d|\\d{4}-\\d)`,
+  "gi",
+);
+const BRACKETED_WEEKDAY = new RegExp(`\\d[ \\t]?\\(${dayName}\\)`, "i");
+/** A date that falls on another weekday than the one written beside it, such as
+ * "Friday 29 December 2026" is, with the weekday that was written. */
+export function wrongWeekday(
+  text: string,
+  result: { index: number; text: string; start: ParsedComponents },
+): { date: TemporalTypes.PlainDate; weekday: number } | undefined {
+  const { index, text: own, start } = result;
+  if (!start.isCertain("day") || !start.isCertain("month")) return;
+  const end = index + own.length;
+  const names = [
+    ...text.slice(Math.max(0, index - 14), end).matchAll(DATED_WEEKDAY),
+  ];
+  const name =
+    names.length > 1
+      ? undefined
+      : (names[0]?.[1] ??
+        text.slice(index, end + 14).match(BRACKETED_WEEKDAY)?.[1]);
+  if (!name) return;
+  const date = dateOf(start);
+  const weekday = dayIndex(name);
+  return date.dayOfWeek % 7 === weekday ? undefined : { date, weekday };
+}
 const WEEKDAY = new RegExp(`\\b${dayName}\\b`, "i");
 /** How the rest of a message places a bare weekday that is not the coming one. */
 export type WeekdayPlace =
@@ -38,6 +79,11 @@ export type WeekdayPlace =
 const weekdayPlaces = new WeakMap<object, WeekdayPlace>();
 export const weekdayPlace = (c: ParsedComponents): WeekdayPlace | undefined =>
   weekdayPlaces.get(c);
+/** "1am tonight", "midnight on Friday night", "24:00": the date is the day before
+ * the clock's own. The date stays as written here, and the converter moves it. */
+const nextMorning = "result/next-morning";
+export const endsItsDate = (c: ParsedComponents): boolean =>
+  c.tags().has(nextMorning);
 const unrelatedDateBoundary = "result/unrelated-date-boundary";
 export function startsAfterUnrelatedDate(c: ParsedComponents): boolean {
   return c.tags().has(unrelatedDateBoundary);
@@ -153,6 +199,35 @@ function followLeapDay(from: ParsingResult, to: ParsingResult) {
     else other.imply("year", monthDay < 229 ? year + 1 : year);
   }
 }
+/** "9am to 5:00" ends in the afternoon, not twenty hours later. */
+function endWithinHalfDay(
+  text: string,
+  start: ParsingResult["start"],
+  end: ParsingResult["start"],
+) {
+  const close = text.match(
+    /(?<![\d:.])([1-9]|1[0-2]):[0-5]\d(?![:.]?\d)[^\d]*$/,
+  );
+  if (
+    !close ||
+    !/\d[ \t]?[ap]\.?m\b/i.test(text.slice(0, close.index)) ||
+    /\d[ \t]?[ap]\.?m\b/i.test(close[0]) ||
+    end.isCertain("day") ||
+    end.isCertain("weekday") ||
+    end.get("hour") !== +close[1]
+  )
+    return;
+  const begins = start.get("hour")! * 60 + (start.get("minute") ?? 0);
+  const half = [0, 12].find((half) => {
+    const ends = ((+close[1] % 12) + half) * 60 + (end.get("minute") ?? 0);
+    const minutes = (ends - begins + 1440) % 1440;
+    return minutes > 0 && minutes <= 720;
+  });
+  if (half === undefined) return;
+  end.assign("hour", (+close[1] % 12) + half);
+  end.assign("meridiem", half ? 1 : 0);
+  if (start.isValidDate()) rollOvernightEnd(start, end);
+}
 // Chrono reads the day after an overnight range's start through the device's
 // timezone, so the end can land a day early or late. Recompute it from the
 // written calendar date, keeping which parts Chrono marked certain or implied.
@@ -173,6 +248,129 @@ function rollOvernightEnd(
   setDate(date);
   if (end.date() < start.date()) setDate(date.add({ days: 1 }));
 }
+/** Read a clock within a named night: midnight and the hours after it belong to
+ * the next calendar day, unless they are still to come in this one. */
+function settleNight(result: ParsingResult, clock: ParsingResult, now: Date) {
+  const { start } = clock;
+  const hour = start.get("hour")!;
+  const late = start.isCertain("meridiem")
+    ? hour < 6
+    : (hour === 12 && !start.tags().has("casualReference/noon")) || hour < 4;
+  if (!late) return;
+  const written = hour % 12;
+  result.start.assign("hour", written);
+  result.start.assign("meridiem", 0);
+  if (result.end && clock.end) {
+    result.end.assign("hour", clock.end.get("hour")!);
+    result.end.assign("meridiem", clock.end.get("hour")! < 12 ? 0 : 1);
+  }
+  // Written at 0:30, "3am tonight" is two and a half hours away.
+  const small = now.getHours();
+  if (
+    result.start.tags().has("casualReference/tonight") &&
+    small < 6 &&
+    written * 60 + (start.get("minute") ?? 0) > small * 60 + now.getMinutes()
+  )
+    return;
+  result.start.addTag(nextMorning);
+  if (result.end) result.end.addTag(nextMorning);
+}
+const PLACES_IN_MONTH = [
+  ["first", "1st"],
+  ["second", "2nd"],
+  ["third", "3rd"],
+  ["fourth", "4th"],
+];
+const NIGHT = /\b(?:tonight|night|evening)\b/i;
+
+const STREET =
+  "(?:st|street|ave|avenue|rd|road|blvd|boulevard|dr|drive|ln|lane|sq|square|pl|place|plaza|terrace|row|highway|hwy|broadway|parkway|pkwy)";
+/** "at 5 Main St", "at 10 Downing Street". */
+const ADDRESS = new RegExp(
+  `^[ \\t]+(?:(?:[NSEW]|\\p{Lu}[\\p{L}.'’-]*|\\d{1,3}(?:st|nd|rd|th))[ \\t]+){0,3}${STREET}\\b`,
+  "iu",
+);
+const PLAIN_NUMBER = /^(?:(?:at|from)\s*)?\d{1,2}\s*$/i;
+const NOT_A_LABEL =
+  /\b(?:at|from|by|until|till?|to|before|after|around|about|is|starts?|begins?|ends?|opens?|closes?|and|or|between)[ \t]+$/i;
+const REAL_CLOCK = new RegExp(clockEnd, "i");
+/** Whether a bare number is a room, a rank or a house, and not an hour. */
+function countsSomething(
+  text: string,
+  { index, text: own, start, end }: ParsingResult,
+  results: ParsingResult[],
+): boolean {
+  if (end || !start.isCertain("hour") || !PLAIN_NUMBER.test(own)) return false;
+  const last = index + own.trimEnd().length;
+  const after = text.slice(last, last + 80);
+  if (ADDRESS.test(after)) return true;
+  const sentence = (part: string) => part.split(/[.!?](?:\s|$)|\n/);
+  if (/^at/i.test(own)) {
+    // "5pm tomorrow at 10 Kingsway": another clock gives the time.
+    const next = after.match(
+      /^[ \t]+(\p{Lu}\p{Ll}[\p{L}'’-]*(?:[ \t]\p{Lu}[\p{L}'’-]*){0,3})/u,
+    )?.[1];
+    return (
+      !!next &&
+      !startsWithCity(next.split(/[ \t]/)) &&
+      !DATE_WORD.test(next.split(/[ \t]/)[0]) &&
+      !new RegExp(`^(?:US[ \\t])?(?:${usRegions})\\b`).test(next) &&
+      REAL_CLOCK.test(
+        `${sentence(text.slice(Math.max(0, index - 80), index)).at(-1)} | ${sentence(after)[0]}`,
+      )
+    );
+  }
+  const before = text.slice(Math.max(0, index - 20), index);
+  if (!/\p{L}[ \t]+$/u.test(before) || NOT_A_LABEL.test(before)) return false;
+  if (new RegExp(`\\b(?:${dateStart})[a-z]*[ \\t]+$`, "i").test(before))
+    return false;
+  const gap = after.match(/^[ \t]*,?[ \t]*/)![0].length;
+  const dates = results.filter(
+    (date) =>
+      date.index + date.text.match(/^\s*/)![0].length === last + gap &&
+      !date.start.isCertain("hour") &&
+      (date.start.isCertain("day") || date.start.isCertain("weekday")),
+  );
+  if (!dates.length) return false;
+  // "Top 10, Friday", and "Room 12 April 20 at 3pm" where the date has its clock.
+  return (
+    after[0] === "," ||
+    dates.some((date) =>
+      new RegExp(
+        `^[ \\t]*,?[ \\t]*(?:(?:at|from|@)[ \\t]*)?(?:\\d{1,2}(?::\\d\\d|[ \\t]?[ap]\\.?m\\b)|noon\\b|midnight\\b)`,
+        "i",
+      ).test(text.slice(date.index + date.text.trimEnd().length)),
+    )
+  );
+}
+
+/** "Sat 9/1/2027": the weekday settles which number is the month. */
+function orderByWeekday(text: string, result: ParsingResult) {
+  const [first, second] = result.text.split(/[/.-]/).map(Number);
+  if (first > 12 || second > 12 || first === second) return;
+  const { start } = result;
+  const after = result.index + result.text.length;
+  const name =
+    text
+      .slice(Math.max(0, result.index - 14), result.index)
+      .match(
+        new RegExp(`\\b${dayName}\\.?,?[ \\t]*(?:the[ \\t])?$`, "i"),
+      )?.[1] ??
+    text
+      .slice(after, after + 14)
+      .match(new RegExp(`^[ \\t]?\\(${dayName}\\)`, "i"))?.[1];
+  if (!name) return;
+  const weekday = dayIndex(name);
+  const [year, month, day] = dateParts.map((part) => start.get(part)!);
+  const fits = (fields: { year: number; month: number; day: number }) =>
+    Temporal.PlainDate.from(fields).dayOfWeek % 7 === weekday;
+  if (fits({ year, month, day }) || !fits({ year, month: day, day: month }))
+    return;
+  start.assign("month", day);
+  start.assign("day", month);
+  return true;
+}
+
 function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
   // Chrono's day-first configuration declines "December 31", leaving its
   // month/year parser to claim December 2031 with a certain year. The setting
@@ -214,11 +412,19 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
   // Annotate each parser-owned date before date/time and range merging. Chrono
   // swaps an impossible month; the saved preference is then not the used order.
   parser.refiners.unshift({
-    refine: (_context, results) => {
+    refine: (context, results) => {
       for (const result of results) {
         if (!result.start.tags().has("parser/SlashDateFormatParser")) continue;
         const [first, second] = result.text.split(/[\/.-]/).map(Number);
-        const order = first > 12 ? "dmy" : second > 12 ? "mdy" : preference;
+        const other = preference === "mdy" ? "dmy" : "mdy";
+        const order =
+          first > 12
+            ? "dmy"
+            : second > 12
+              ? "mdy"
+              : orderByWeekday(context.text, result)
+                ? other
+                : preference;
         result.start.addTag(`parser/date-order/${order}`);
       }
       return results;
@@ -267,6 +473,18 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
     adapter.mergeResults = (between, from, to) => {
       const result = mergeDateTime(between, from, to);
       const date = from.start.isOnlyDate() ? from : to;
+      if (
+        NIGHT.test(date.text) &&
+        !date.end &&
+        // "Movie night 12:00 Saturday" is at noon.
+        (!/^\s*(?:night|evening)\s*$/i.test(date.text) ||
+          (date === from ? to : from).start.isCertain("meridiem"))
+      )
+        settleNight(
+          result,
+          date === from ? to : from,
+          date.reference.getDateWithAdjustedTimezone(),
+        );
       // Leave impossible dates such as 0/5 for Chrono's later validity filter.
       if (result.end && !date.end && result.start.isValidDate())
         rollOvernightEnd(result.start, result.end);
@@ -471,10 +689,12 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
           tag.startsWith("chronoshift/iso-offset:"),
       ),
     );
+    endWithinHalfDay(`${from.text} ${to.text}`, result.start, result.end);
     let startReference = referenceDateParts(from.start);
     let endReference = referenceDateParts(to.start);
     const clock = (c: typeof result.start) =>
       ((c.get("hour") || 0) * 3600 +
+        (endsItsDate(c) ? 24 * 3600 : 0) +
         (c.get("minute") || 0) * 60 +
         (c.get("second") || 0)) *
         1000 +
@@ -495,6 +715,10 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
     };
     if (!result.start.isCertain("day") && result.end.isCertain("day")) {
       let date = dateOf(result.end);
+      // "Midnight to 2am tonight": the start is in the same night.
+      const starts = result.start.get("hour")!;
+      if (endsItsDate(result.end) && starts <= result.end.get("hour")!)
+        result.start.addTag(nextMorning);
       if (clock(result.start) > clock(result.end))
         date = date.subtract({ days: 1 });
       implyDate(result.start, date);
@@ -512,7 +736,20 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
     }
     if (!result.end.isCertain("day")) {
       let date = dateOf(result.start);
-      if (clock(result.end) < clock(result.start)) date = date.add({ days: 1 });
+      // "Midnight tonight to 2am": the end is in the same night.
+      if (endsItsDate(result.start) && !result.end.isCertain("weekday"))
+        result.end.addTag(nextMorning);
+      const weekday = result.end.get("weekday");
+      const starts = result.start.isCertain("weekday")
+        ? result.start.get("weekday")
+        : undefined;
+      if (result.end.isCertain("weekday") && weekday !== starts)
+        // "Tuesday 9am to Thursday 5pm" ends on the Thursday after its start.
+        date = date.add({
+          days: (weekday! - (date.dayOfWeek % 7) + 7) % 7,
+        });
+      else if (clock(result.end) < clock(result.start))
+        date = date.add({ days: 1 });
       implyDate(result.end, date);
       endReference = { ...startReference };
     } else if (!result.end.isCertain("year")) {
@@ -552,6 +789,70 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
         : from;
     return result;
   };
+  // Chrono takes the word "at" for Atlantic Time, which ends a time before the
+  // clock that follows. Only the capitals name the timezone.
+  const abbreviation = parser.refiners.filter((refiner) => {
+    const context = new ParsingContext(
+      "3pm AT",
+      { instant: new Date("2026-04-06T12:00:00Z"), timezone: 0 },
+      { timezones: { AT: 0 } },
+    );
+    const result = context.createParsingResult(0, "3pm", {
+      hour: 15,
+      minute: 0,
+    });
+    return refiner.refine(context, [result])[0]?.text === "3pm AT";
+  });
+  if (abbreviation.length !== 1)
+    throw new Error(
+      "Chrono timezone abbreviation adapter requires dependency review",
+    );
+  parser.refiners[parser.refiners.indexOf(abbreviation[0])] = {
+    refine: (context, results) => {
+      abbreviation[0].refine(
+        context,
+        results.filter(
+          ({ index, text }) =>
+            !/^\s*,?\s*\(?(?:at|At|aT)\b/.test(
+              context.text.slice(index + text.length),
+            ),
+        ),
+      );
+      return results;
+    },
+  };
+  // Drop numbers that are no clock before they can take the date beside them,
+  // and "30 April 20" from "15:30 April 20".
+  parser.refiners.unshift({
+    refine: (context, results) => {
+      for (const { text, start, end } of results) {
+        if (end) endWithinHalfDay(text, start, end);
+        if (end?.get("hour") === 24 && !end.get("minute")) {
+          end.assign("hour", 0);
+          end.assign("meridiem", 0);
+          if (start.isValidDate()) rollOvernightEnd(start, end);
+        }
+      }
+      return results.filter(
+        (result) =>
+          !(
+            /^\d/.test(result.text) &&
+            !result.start.isCertain("hour") &&
+            /\d[:.]$/.test(
+              context.text.slice(Math.max(0, result.index - 2), result.index),
+            )
+          ) &&
+          // "The raid is now at 3pm" gives one time.
+          !(
+            result.start.tags().has("casualReference/now") &&
+            /^[ \t]+(?:at|from)[ \t]+(?:\d|noon\b|midnight\b)/i.test(
+              context.text.slice(result.index + result.text.length),
+            )
+          ) &&
+          !countsSomething(context.text, result, results),
+      );
+    },
+  });
   // Bounded extensions cover audited shorthand without treating room numbers
   // or prices as times. Native Chrono refiners still merge dates and zones.
   // Like an undated 00:00 clock, midnight uses the source reference date.
@@ -816,12 +1117,57 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
       });
     },
   });
+  // "First Monday of May", "last Friday in June 2027".
+  parser.parsers.push({
+    pattern: () =>
+      new RegExp(
+        `(?<!\\b(?:every|each)[ \\t](?:the[ \\t])?)\\b(?:the[ \\t]+)?(${PLACES_IN_MONTH.flat().join("|")}|last)[ \\t]+${dayName}[ \\t]+(?:of|in)[ \\t]+(${monthSpellings})\\b(?:,?[ \\t]+(20\\d\\d)\\b)?`,
+        "i",
+      ),
+    extract: (context, match) => {
+      const components = context.createParsingComponents({});
+      const today = dateOf(components);
+      const place = match[1].toLowerCase();
+      const month =
+        monthStart.split("|").indexOf(match[3].slice(0, 3).toLowerCase()) + 1;
+      const weekday = dayIndex(match[2]);
+      const inYear = (year: number) => {
+        const first = Temporal.PlainDate.from({ year, month, day: 1 });
+        const start = first.add({
+          days: (weekday - (first.dayOfWeek % 7) + 7) % 7,
+        });
+        if (place !== "last")
+          return start.add({
+            weeks: PLACES_IN_MONTH.findIndex((names) => names.includes(place)),
+          });
+        const fifth = start.add({ weeks: 4 });
+        return fifth.month === month ? fifth : start.add({ weeks: 3 });
+      };
+      let date = inYear(match[4] ? +match[4] : today.year);
+      if (!match[4] && date.until(today).days > 31)
+        date = inYear(today.year + 1);
+      components.assign("day", date.day);
+      components.assign("month", date.month);
+      if (match[4]) components.assign("year", date.year);
+      else components.imply("year", date.year);
+      return components;
+    },
+  });
+  // "24:00" ends the date it is written with.
+  parser.parsers.unshift({
+    pattern: () => /(?<![\d:.+-])24:00(?::00)?(?![\d:])/,
+    extract: (context) =>
+      context
+        .createParsingComponents({ hour: 0, minute: 0, meridiem: 0 })
+        .addTag(nextMorning),
+  });
   // "14:00 UTC on the 26th", "Tue 14th after 15:00": a day without its month is
   // the coming one, or the nearest that falls on the stated weekday.
   parser.parsers.push({
     pattern: () =>
       new RegExp(
-        `(?<![\\w-])(?:(?:on[ \\t]+)?${dayName},?[ \\t]+(?:the[ \\t]+)?|on[ \\t]+the[ \\t]+)(\\d{1,2})(?:st|nd|rd|th)\\b(?=[ \\t]*(?:$|[\\n,.;:!?)@]|(?:at|from|after|before|by|between|until|to|and)\\b|\\d))`,
+        // "20th at 3pm" needs its clock beside it: "the 5th floor" is no day.
+        `(?<![\\w-])(?:(?:on[ \\t]+)?${dayName},?[ \\t]+(?:the[ \\t]+)?|(?:on[ \\t]+)?the[ \\t]+|(?:on[ \\t]+|(?<=(?:^|[\\n,;:(]|\\b(?:by|until|till|before|after|from|for))[ \\t]*))(?=\\d{1,2}[a-z]{2},?[ \\t]+(?:at[ \\t]+|from[ \\t]+|@[ \\t]*)?(?:\\d{1,2}(?::\\d\\d|[ \\t]?[ap]\\.?m\\b)|noon\\b|midnight\\b))|(?<=${clockEnd}(?:[ \\t]*(?:\\(?(?:${abbreviations})\\)?|${offset}))?,?[ \\t]+))(\\d{1,2})(?:st|nd|rd|th)\\b(?=${DAY_OF_MONTH_ENDS})`,
         "i",
       ),
     extract: (context, match) => {
