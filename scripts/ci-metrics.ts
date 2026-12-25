@@ -17,6 +17,7 @@ type Artifact = {
 type Run = {
   id: number;
   name: string;
+  path: string;
   html_url: string;
   head_sha: string;
   event: string;
@@ -88,7 +89,8 @@ async function measure(runId: string) {
     }));
   return {
     id: run.id,
-    workflow: run.name,
+    // The API reports a Web run's title as its name because web.yml sets run-name.
+    workflow: run.path === ".github/workflows/web.yml" ? "Web" : run.name,
     url: run.html_url,
     sourceCommit: run.head_sha,
     event: run.event,
