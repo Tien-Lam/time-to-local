@@ -5,6 +5,14 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # One verification run covers the routine updates. Playwright stays separate
+    # because its CI image digest must change with it.
+    groups:
+      bun-maintenance:
+        applies-to: version-updates
+        update-types: [minor, patch]
+        patterns: ["*"]
+        exclude-patterns: ["@playwright/test"]
 
   - package-ecosystem: github-actions
     directory: /

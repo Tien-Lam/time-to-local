@@ -1,4 +1,8 @@
 name: Web
+# The build job finds a full run of the same commit by this prefix.
+run-name: >-
+  ${{ github.event.action == 'labeled' && (github.event.label.name == 'ci-run' || github.event.label.name == 'ci-timing')
+  && 'Every browser' || 'Chromium' }}: ${{ github.event.pull_request.title }}
 on:
   workflow_call:
     inputs:
@@ -46,6 +50,11 @@ jobs:
       (github.event.action != 'labeled' && !github.event.pull_request.draft) ||
       (github.event.action == 'labeled' &&
       (github.event.label.name == 'ci-run' || github.event.label.name == 'ci-timing'))
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      superseded: ${{ steps.full-run.outputs.superseded }}
     runs-on: ubuntu-latest
     container:
       # Playwright 1.63.0 / Ubuntu 24.04, pinned official multi-platform image.
@@ -116,7 +125,22 @@ jobs:
             docs/planning/corpus-audit.json
             test-results/
           retention-days: 3
+      # Last, so that a label added just after a push is seen. Any error leaves
+      # the output unset and the Chromium shards run.
+      - name: Look for a full run of the same commit
+        id: full-run
+        if: github.event_name == 'pull_request' && github.event.action != 'labeled'
+        continue-on-error: true
+        run: |
+          superseded=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/web.yml/runs?event=pull_request&head_sha=$HEAD_SHA&per_page=100" \
+            --jq '[.workflow_runs[] | select((.display_title | startswith("Every browser: ")) and (.status != "completed" or .conclusion == "success"))] | length > 0')
+          echo "superseded=$superseded" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
   browser:
+    # A full run of the same commit already covers the Chromium profiles.
+    if: needs.build.outputs.superseded != 'true'
     # Ordinary PR runs test only the Chromium-engine profiles, to stay fast.
     # Publication and the ci-run/ci-timing labels test every profile. Artifact
     # reuse requires the `browser` name, so a Chromium-only run is never published.
@@ -198,18 +222,20 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: chronoshift-web-failure-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.shard }}
+          # The report's other files are a trace viewer and copies of test-results.
           path: |
-            playwright-report/
+            playwright-report/index.html
             test-results/
           retention-days: 3
   web:
-    # A deferred job must not satisfy the real `web` verification check.
+    # A deferred or superseded job must not satisfy the real `web` verification
+    # check. The full run that supersedes this one reports `web` itself.
     name: >-
       ${{ (github.event_name != 'pull_request' ||
       (github.event.action != 'labeled' && !github.event.pull_request.draft) ||
       (github.event.action == 'labeled' &&
       (github.event.label.name == 'ci-run' || github.event.label.name == 'ci-timing')))
-      && 'web' || 'web-deferred' }}
+      && (needs.build.outputs.superseded == 'true' && 'web-superseded' || 'web') || 'web-deferred' }}
     needs: [build, browser]
     # A skipped job counts as passing, so run and fail when a dependency fails,
     # is cancelled or is skipped. Only a deferred event may skip this job.
@@ -226,8 +252,9 @@ jobs:
       PUBLISH_SITE: ${{ inputs.publish-site || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.pull_request.head.repo.full_name == github.repository) }}
     steps:
       - name: Require the build and every browser shard
-        run: test "$BUILD_RESULT" = success && test "$BROWSER_RESULT" = success
+        run: test "$BUILD_RESULT" = success && test "$BROWSER_RESULT" = "$EXPECTED_BROWSER_RESULT"
         env:
+          EXPECTED_BROWSER_RESULT: ${{ needs.build.outputs.superseded == 'true' && 'skipped' || 'success' }}
           BUILD_RESULT: ${{ needs.build.result }}
           BROWSER_RESULT: ${{ needs.browser.result }}
       - name: Download the verified root build
