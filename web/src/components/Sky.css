@@ -123,78 +123,10 @@
 @media (max-width: 819px) and (max-height: 640px) {
   /* The smallest phones have room for the time or the sun, not for both. */
   @container sky (max-width: 21rem) {
-    .sky-heaven:not(:has(.day-slider)) {
-      min-height: 0;
-    }
-    .sky-heaven:not(:has(.day-slider)) > div {
+    .sky-heaven {
       display: none;
     }
   }
-}
-/* Here the sun or moon is a handle, and stands at its minute of the day. */
-.sky[data-sweep] {
-  .sky-air {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .sky-heaven {
-    grid-area: 1 / 1;
-    min-height: 6.25rem;
-    pointer-events: auto;
-  }
-  .sky-text {
-    grid-area: 2 / 1;
-    padding: 0.25rem 1rem;
-  }
-  .sky-ground {
-    min-height: 3.625rem;
-  }
-  .sky-body {
-    left: calc(var(--sky-day) * (100% - var(--body)));
-    top: calc(10px + (1 - var(--sky-up)) * (100% - var(--body) - 14px));
-  }
-  .day-slider {
-    --thumb: 3rem;
-    position: absolute;
-    inset: 0;
-    margin: 0;
-  }
-  .day-slider input {
-    display: block;
-    width: 100%;
-    max-width: none;
-    height: 100%;
-    border-radius: 0;
-    opacity: 1;
-    cursor: grab;
-    outline-color: var(--sky-ink);
-    outline-offset: -4px;
-  }
-  .day-slider input:active {
-    cursor: grabbing;
-  }
-}
-.sky[data-sweep] .day-slider input::-webkit-slider-runnable-track {
-  height: 100%;
-  background: transparent;
-  box-shadow: none;
-}
-.sky[data-sweep] .day-slider input::-moz-range-track {
-  height: 100%;
-  background: transparent;
-  box-shadow: none;
-}
-.sky[data-sweep] .day-slider input::-webkit-slider-thumb {
-  height: 100%;
-  margin: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-.sky[data-sweep] .day-slider input::-moz-range-thumb {
-  height: 100%;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
 }
 /* One answer is the page's headline, and starts on the page's margin. */
 .sky[data-wide] {
@@ -310,11 +242,6 @@
   .action-button.copy-button.sky-copy[data-hovered] {
     background: #e6edf6;
     box-shadow: none;
-  }
-}
-@media (min-width: 820px) {
-  .sky[data-sweep] :is(.sky-text, .sky-ground) {
-    padding-inline: 2rem;
   }
 }
 @media (forced-colors: active) {

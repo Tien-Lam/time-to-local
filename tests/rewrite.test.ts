@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { applyChoices, questions } from "../web/src/engine/choices";
 import { convert } from "../web/src/engine/convert";
-import { clockAt, momentAt, shiftClock } from "../web/src/engine/pick";
+import { shiftClock } from "../web/src/engine/pick";
 import { rewriteMessage, rewrittenText } from "../web/src/engine/rewrite";
 import type { ConversionOptions } from "../web/src/engine/types";
 
@@ -273,27 +273,7 @@ test("an unknown answer leaves every reading in place", () => {
   expect(applyChoices(results, { [asked.id]: "x" })).toHaveLength(2);
 });
 
-test("a clock moves on through a change of the clocks", () => {
-  const move = (clock: string, zone: string, from: string) =>
-    clockAt(momentAt(clock, zone, from), "UTC");
-  const newYork = "America/New_York";
-  // New York skips 2:00 to 3:00 on 8 March, and repeats 1:00 to 2:00 on 1 Nov.
-  const before = "2026-03-08T06:45:00Z";
-  expect(move("2026-03-08T02:00:00", newYork, before)).toBe(
-    "2026-03-08T07:00:00",
-  );
-  expect(move("2026-03-08T02:45:00", newYork, "2026-03-08T07:00:00Z")).toBe(
-    "2026-03-08T06:45:00",
-  );
-  expect(move("2026-11-01T01:45:00", newYork, "2026-11-01T05:30:00Z")).toBe(
-    "2026-11-01T05:45:00",
-  );
-  expect(move("2026-11-01T01:45:00", newYork, "2026-11-01T06:30:00Z")).toBe(
-    "2026-11-01T06:45:00",
-  );
-  expect(move("2026-11-01T01:45:00", newYork, "2026-11-01T07:00:00Z")).toBe(
-    "2026-11-01T06:45:00",
-  );
+test("a stepped clock passes midnight", () => {
   expect(shiftClock("2026-12-31T23:50:00", 15)).toBe("2027-01-01T00:05:00");
   expect(shiftClock("2026-03-01T00:05:00", -15)).toBe("2026-02-28T23:50:00");
 });

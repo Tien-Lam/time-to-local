@@ -1,4 +1,5 @@
 .date-time {
+  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   gap: 12px 8px;
@@ -21,12 +22,17 @@
   color: var(--muted);
   font-size: var(--text-label);
 }
-/* While loading, the space below waits for the slider. */
+/* While loading, the space is held for the arrows or the wheels. */
 .date-time-pending > .date-choice {
   flex: 1 1 100%;
 }
-.date-time-pending[data-timed="true"] {
-  padding-bottom: calc(1.25rem + 42px);
+.date-time-pending {
+  padding-bottom: 3.375rem;
+}
+@media (pointer: coarse) {
+  .date-time-pending {
+    padding-bottom: calc(6.75rem + 12px);
+  }
 }
 .date-time .date-choice-control:focus-within {
   border-color: var(--accent);
@@ -55,7 +61,8 @@
   min-height: calc(var(--control-height) - 2px);
 }
 .date-time .date-choice-calendar-button {
-  height: calc(var(--control-height) - 2px);
+  height: auto;
+  min-height: calc(var(--control-height) - 2px);
 }
 @container (max-width: 11.75rem) {
   .date-time .date-choice-control .date-input {
@@ -74,116 +81,125 @@
   gap: 0;
   padding-inline-start: 8px;
 }
-.day-slider {
-  --thumb: 24px;
-  flex: 1 0 100%;
-  min-width: 0;
-  container-type: inline-size;
-  margin-top: -8px;
+/* Arrows above and below each part, for a mouse. */
+.date-part {
+  display: grid;
+  justify-items: stretch;
 }
-.day-slider input {
-  -webkit-appearance: none;
-  appearance: none;
-  height: 44px;
-  min-height: 44px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 12px;
-  background: transparent;
-  box-shadow: none;
-  cursor: pointer;
-  /* A sideways drag moves the time, and an upward one still scrolls. */
-  touch-action: pan-y;
-  outline-offset: 0;
-}
-.day-slider input::-webkit-slider-runnable-track {
-  height: 8px;
-  border-radius: 4px;
-  background: var(--soft);
-  box-shadow: inset 0 0 0 1px var(--control-border);
-}
-.day-slider input::-moz-range-track {
-  height: 8px;
-  border-radius: 4px;
-  background: var(--soft);
-  box-shadow: inset 0 0 0 1px var(--control-border);
-}
-.day-slider input::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: var(--thumb);
-  height: var(--thumb);
-  margin-top: calc((8px - var(--thumb)) / 2);
-  border: 3px solid var(--well);
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 1px var(--control-border);
-}
-.day-slider input::-moz-range-thumb {
-  box-sizing: border-box;
-  width: var(--thumb);
-  height: var(--thumb);
-  border: 3px solid var(--well);
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 1px var(--control-border);
-}
-.day-slider-hours {
-  position: relative;
-  height: 1.25rem;
-  margin-top: -6px;
+.part-arrow {
+  display: grid;
+  place-items: center;
+  min-width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 6px;
   color: var(--muted);
-  font-size: var(--text-small);
-  line-height: 1.25rem;
-  pointer-events: none;
+  cursor: pointer;
 }
-/* Under the thumb's centre at that hour. */
-.day-slider-hours span {
-  --at: 0;
+.part-arrow[data-step="1"] svg {
+  rotate: 180deg;
+}
+.part-arrow:active {
+  background: var(--soft);
+  color: var(--ink);
+}
+@media (hover: hover) {
+  .part-arrow:hover {
+    background: var(--soft);
+    color: var(--ink);
+  }
+}
+.date-time .date-input:has(.date-part) {
+  padding-block: 4px;
+}
+.date-time .date-part > .date-choice-segment:not([data-type="literal"]) {
+  padding-block: 2px;
+  font-size: 1.25rem;
+  text-align: center;
+}
+.wheels {
+  --wheel-row: 2.25rem;
+  position: relative;
+  isolation: isolate;
+  flex: 1 0 100%;
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+/* One band runs behind every wheel. */
+.wheels::before {
+  content: "";
   position: absolute;
-  inset-inline-start: calc(
-    var(--thumb) / 2 + (100% - var(--thumb)) * var(--at) * 60 / 1439
+  z-index: -1;
+  inset-inline: 0;
+  top: var(--wheel-row);
+  height: var(--wheel-row);
+  border-radius: 8px;
+  background: var(--soft);
+}
+.wheel {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 5.5rem;
+  height: calc(3 * var(--wheel-row));
+  padding-block: var(--wheel-row);
+  overflow-x: hidden;
+  overflow-y: scroll;
+  overscroll-behavior: contain;
+  /* Recentering and value changes must not be second-guessed by the browser. */
+  overflow-anchor: none;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none;
+  /* No larger than lets the longest day fit whole beside every other wheel. */
+  font-size: min(1.25rem, 6cqi);
+  font-variant-numeric: tabular-nums;
+  -webkit-mask-image: linear-gradient(
+    transparent,
+    #000 40%,
+    #000 60%,
+    transparent
   );
-  translate: -50%;
+  mask-image: linear-gradient(transparent, #000 40%, #000 60%, transparent);
+}
+.wheel::-webkit-scrollbar {
+  display: none;
+}
+.wheel[data-wheel="date"] {
+  flex-grow: 2.5;
+  max-width: 11rem;
+}
+.wheel-row {
+  height: var(--wheel-row);
+  line-height: var(--wheel-row);
+  text-align: center;
   white-space: nowrap;
+  scroll-snap-align: center;
 }
-.day-slider-hours span:first-child {
-  inset-inline-start: 0;
-  translate: none;
+/* Tilt rows away from the centre where scrolling can drive it natively. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .wheel-row {
+      animation: wheel-tilt linear both;
+      animation-timeline: view(block);
+    }
+  }
 }
-.day-slider-hours span:nth-child(2) {
-  --at: 6;
-}
-.day-slider-hours span:nth-child(3) {
-  --at: 12;
-}
-.day-slider-hours span:nth-child(4) {
-  --at: 18;
-}
-:dir(rtl) > .day-slider-hours span:not(:first-child) {
-  translate: 50%;
-}
-/* Midnight and noon are enough where four labels would touch. */
-@container (max-width: 13rem) {
-  .day-slider-hours span:nth-child(even) {
-    display: none;
+@keyframes wheel-tilt {
+  from {
+    transform: perspective(300px) rotateX(-55deg) scale(0.86);
+  }
+  50% {
+    transform: none;
+  }
+  to {
+    transform: perspective(300px) rotateX(55deg) scale(0.86);
   }
 }
 @media (forced-colors: active) {
-  .day-slider input::-webkit-slider-runnable-track {
-    background: ButtonText;
-  }
-  .day-slider input::-webkit-slider-thumb {
-    forced-color-adjust: none;
-    background: Highlight;
-    border-color: Canvas;
-  }
-  .day-slider input::-moz-range-track {
-    background: ButtonText;
-  }
-  .day-slider input::-moz-range-thumb {
-    forced-color-adjust: none;
-    background: Highlight;
-    border-color: Canvas;
+  .wheels::before {
+    border: 1px solid Highlight;
   }
 }

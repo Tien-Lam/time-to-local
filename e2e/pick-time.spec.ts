@@ -1,7 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { test, expect, disconnect } from "./fixtures";
+import { test, expect, disconnect, stillBox } from "./fixtures";
 import { choose, enterZone } from "./choices";
+import { flick, step, usesTouch, wheel, wheelRow } from "./time-controls";
 
 const KEY = "chronoshift.preferences.v1";
 async function open(page: Page, preferences: object = {}, hash = "#time") {
@@ -38,7 +39,7 @@ test("a typed time converts between two chosen timezones", async ({ page }) => {
     "Fri, 10 Apr 2026",
   );
   await expect(page.locator(".picked-result .day-shift")).toHaveText("+1 day");
-  await expect(page.locator(".picked-result .result-zone")).toHaveText(
+  await expect(page.locator(".simple-converter .result-zone")).toHaveText(
     "UTC+10:00 Sydney · Sydney is 9 hours ahead of London",
   );
 
@@ -66,7 +67,8 @@ test("the picker starts at the present and Now returns to it", async ({
   await zone(page, "From").press("Tab");
   await expect(part(page, "hour")).toHaveText("12");
   await expect(hero(page)).toHaveText("13:07");
-  await page.getByRole("slider", { name: "Time of day" }).fill("1200");
+  await part(page, "hour").focus();
+  await page.keyboard.type("2000");
   await expect(hero(page)).toHaveText("21:00");
   await page.getByRole("button", { name: "Now", exact: true }).click();
   await expect(hero(page)).toHaveText("13:07");
@@ -225,48 +227,191 @@ test("the tab opens and converts offline", async ({
   await expect(hero(reopened)).toHaveText("01:00");
 });
 
-test("a finger can drag along the day without scrolling the page", async ({
+test("the controls come before both skies, and nothing in a sky is dragged", async ({
+  page,
+}) => {
+  await open(page, { pickFrom: "UTC", pickTo: "Asia/Tokyo" });
+  await type(page, "09042026", "1500");
+  const top = async (selector: string) =>
+    (await page.locator(selector).first().boundingBox())!.y;
+  const skies = await top(".simple-converter .sky");
+  for (const control of [".date-time", ".zone-pair"])
+    expect(await top(`.simple-converter ${control}`)).toBeLessThan(skies);
+  await expect(page.getByRole("slider")).toHaveCount(0);
+  const touch = await usesTouch(page);
+  await expect(page.locator(".wheel")).toHaveCount(touch ? 3 : 0);
+  await expect(page.locator(".part-arrow")).toHaveCount(touch ? 0 : 10);
+  if (touch) return;
+  const times = page.locator(".simple-converter .hero-time");
+  await step(page, "hour", 1);
+  await expect(times).toHaveText(["16:00", "01:00"]);
+  await step(page, "minute", -1);
+  await expect(times).toHaveText(["15:45", "00:45"]);
+});
+
+test("a finger turns the wheels and the fields follow", async ({
   page,
 }, info) => {
   test.skip(
     info.project.name !== "android-emulation",
     "Needs Chromium's touch input",
   );
-  await open(page);
-  await type(page, "09042026", "0000");
-  await expect(hero(page)).toHaveText("10:00");
-  const slider = page.getByRole("slider", { name: "Time of day" });
-  await slider.scrollIntoViewIfNeeded();
-  const box = (await slider.boundingBox())!;
+  await open(page, { hourCycle: "12" });
+  await type(page, "09042026", "300p");
+  await expect(hero(page)).toHaveText("1:00 am");
+  await expect.poll(() => wheelRow(page, "hour")).toBe("3");
+  const box = await stillBox(wheel(page, "hour"));
   const scrolled = await page.evaluate(() => scrollY);
+  const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
   const touch = await context(page);
-  const at = (hour: number) =>
-    box.x + 24 + ((box.width - 48) * hour) / (1439 / 60);
-  await touch("touchStart", [{ x: at(0), y }]);
-  for (let hour = 1; hour <= 12; hour++)
-    await touch("touchMove", [{ x: at(hour), y }]);
+  await touch("touchStart", [{ x, y }]);
+  // Longer than a wheel takes to settle: nothing is chosen under a finger.
+  for (let step = 1; step <= 30; step++) {
+    await touch("touchMove", [{ x, y: y - step * 3 }]);
+    await page.waitForTimeout(16);
+  }
+  await expect(part(page, "hour")).toHaveText("3");
   await touch("touchEnd", []);
-  await expect(hero(page)).toHaveText("22:00");
+  await expect(part(page, "hour")).not.toHaveText("3");
+  const chosen = await part(page, "hour").textContent();
+  await expect.poll(() => wheelRow(page, "hour")).toBe(chosen);
   expect(await page.evaluate(() => scrollY)).toBe(scrolled);
-  // A tap chooses a time, and scrolling from the slider does not.
-  await touch("touchStart", [{ x: at(6), y }]);
-  await touch("touchEnd", []);
-  await expect(hero(page)).toHaveText("16:00");
-  // So does one whose finger slips a little.
-  await touch("touchStart", [{ x: at(12), y }]);
-  await touch("touchMove", [{ x: at(12) + 10, y }]);
-  await touch("touchEnd", []);
-  await expect(hero(page)).toHaveText("22:00");
-  await touch("touchStart", [{ x: at(18), y }]);
-  for (let step = 1; step <= 10; step++)
-    await touch("touchMove", [{ x: at(18), y: y - step * 15 }]);
-  await touch("touchEnd", []);
-  await expect
-    .poll(() => page.evaluate(() => scrollY))
-    .toBeGreaterThan(scrolled);
-  await expect(hero(page)).toHaveText("22:00");
+  // A tap on the row below brings it to the band.
+  await page.touchscreen.tap(x, y + 32);
+  await expect(part(page, "hour")).toHaveText(String(Number(chosen) + 1));
+  await wheel(page, "period").evaluate((element) => {
+    element.scrollTop = 0;
+  });
+  await expect(part(page, "dayPeriod")).toHaveText("am");
 });
+
+test("the day wheel and the date agree however far either one moves", async ({
+  page,
+}) => {
+  await open(page);
+  await type(page, "09032026", "1500");
+  test.skip(!(await usesTouch(page)), "Wheels are for a finger");
+  const agree = async (day: string, month: string, name: RegExp) => {
+    // Longer than the wheel takes to settle, so that it could object.
+    await page.waitForTimeout(400);
+    await expect(part(page, "day")).toHaveText(day);
+    await expect(part(page, "month")).toHaveText(month);
+    expect(await wheelRow(page, "date")).toMatch(name);
+  };
+  await agree("09", "03", /9 Mar/);
+  // A month away is still on the list that the wheel shows.
+  await part(page, "month").focus();
+  await page.keyboard.type("04");
+  await agree("09", "04", /9 Apr/);
+  await part(page, "month").focus();
+  await page.keyboard.type("02");
+  await agree("09", "02", /9 Feb/);
+  await flick(page, "date", 45);
+  await agree("26", "03", /26 Mar/);
+  await flick(page, "date", 60);
+  await agree("25", "05", /25 May/);
+  await flick(page, "date", -20);
+  await agree("05", "05", /5 May/);
+});
+
+/** Turns a wheel with a finger that stays down until it is lifted. */
+const turn = (page: Page, name: string, rows: number) =>
+  wheel(page, name).evaluate((element, rows) => {
+    const row = parseFloat(getComputedStyle(element.children[0]).height);
+    element.dispatchEvent(new Event("touchstart", { bubbles: true }));
+    if (rows) element.scrollBy({ top: row * rows, behavior: "instant" });
+  }, rows);
+const lift = (page: Page, name: string) =>
+  wheel(page, name).evaluate((element) =>
+    element.dispatchEvent(new Event("touchcancel", { bubbles: true })),
+  );
+async function morning(page: Page) {
+  await open(page, { hourCycle: "12" });
+  await type(page, "09042026", "920a");
+  test.skip(!(await usesTouch(page)), "Wheels are for a finger");
+  await expect.poll(() => wheelRow(page, "hour")).toBe("9");
+}
+/** The fields and wheels, once no wheel could still change them. */
+async function rests(page: Page, hour: string, period: string) {
+  await expect(part(page, "hour")).toHaveText(hour);
+  await page.waitForTimeout(500);
+  await expect(part(page, "hour")).toHaveText(hour);
+  await expect(part(page, "dayPeriod")).toHaveText(period);
+  expect(await wheelRow(page, "hour")).toBe(hour);
+  expect(await wheelRow(page, "period")).toBe(period);
+}
+
+test("turning the hour keeps its turn while am or pm settles", async ({
+  page,
+}) => {
+  await morning(page);
+  await flick(page, "period", 1);
+  await turn(page, "hour", 2);
+  await expect(part(page, "dayPeriod")).toHaveText("pm");
+  await lift(page, "hour");
+  // A press that never clicks, as one that turns into scrolling.
+  await page.evaluate(() => {
+    for (const type of ["pointerdown", "pointercancel"])
+      document.body.dispatchEvent(new PointerEvent(type, { bubbles: true }));
+  });
+  await rests(page, "11", "pm");
+});
+
+test("a finger resting on am or pm does not undo a turn past noon", async ({
+  page,
+}) => {
+  await morning(page);
+  await turn(page, "hour", 4);
+  await lift(page, "hour");
+  await turn(page, "period", 0);
+  await expect(part(page, "hour")).toHaveText("1");
+  await lift(page, "period");
+  await rests(page, "1", "pm");
+});
+
+test("two wheels still turning as a button is pressed both count", async ({
+  page,
+}) => {
+  await morning(page);
+  await flick(page, "hour", 2);
+  await flick(page, "period", 1);
+  await page.getByRole("button", { name: "Swap timezones" }).click();
+  // 11:20 pm in UTC is 9:20 am in Sydney on this date.
+  await expect(page.locator(".picked-result .hero-time")).toHaveText(
+    "11:20 pm",
+  );
+  await rests(page, "9", "am");
+});
+
+test("a setting tapped before a wheel settles is taken with its turn", async ({
+  page,
+}) => {
+  await morning(page);
+  await flick(page, "hour", 2, true);
+  await page.getByRole("radio", { name: "24-hour" }).click();
+  await expect(page.getByRole("radio", { name: "24-hour" })).toBeChecked();
+  await expect(part(page, "hour")).toHaveText("11");
+});
+
+test("the present stands still under a finger on a wheel", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-04-09T03:07:00Z") });
+  await open(page);
+  test.skip(!(await usesTouch(page)), "Wheels are for a finger");
+  await expect(part(page, "minute")).toHaveText("07");
+  const minute = wheel(page, "minute");
+  await minute.evaluate((element) =>
+    element.dispatchEvent(new Event("touchstart", { bubbles: true })),
+  );
+  await page.clock.runFor(120_000);
+  await expect(part(page, "minute")).toHaveText("07");
+  await minute.evaluate((element) =>
+    element.dispatchEvent(new Event("touchcancel", { bubbles: true })),
+  );
+  await page.clock.runFor(10_000);
+  await expect(part(page, "minute")).toHaveText("09");
+});
+
 async function context(page: Page) {
   const session = await page.context().newCDPSession(page);
   return (type: string, touchPoints: { x: number; y: number }[]) =>

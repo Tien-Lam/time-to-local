@@ -156,6 +156,7 @@
 }
 :root[data-design="aqua"] .input-panel,
 :root[data-design="aqua"] .result-panel,
+:root[data-design="aqua"] .zone-panel,
 :root[data-design="aqua"] .settings-panel {
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -550,6 +551,7 @@
     :is(
       .topbar,
       .input-panel,
+      .zone-panel,
       .result-panel,
       .choice-popover,
       .about-page,
@@ -627,7 +629,7 @@
 }
 
 /* Panels frame their contents here, while the skies still reach both edges. */
-:root[data-design="aqua"] :is(.input-panel, .settings-panel) {
+:root[data-design="aqua"] :is(.input-panel, .zone-panel, .settings-panel) {
   padding: 16px 20px;
 }
 :root[data-design="aqua"] .result-panel {
@@ -635,7 +637,7 @@
   border-radius: 0;
 }
 @media (max-width: 819px) {
-  :root[data-design="aqua"] :is(.input-panel, .settings-panel) {
+  :root[data-design="aqua"] :is(.input-panel, .zone-panel, .settings-panel) {
     margin-inline: 8px;
     padding: 12px;
   }

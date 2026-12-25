@@ -155,9 +155,7 @@ function Gallery() {
           hourCycle="12"
           onChange={(part) =>
             setCivil(
-              "date" in part
-                ? part.date + civil.slice(10)
-                : `${civil.slice(0, 10)}T${part.time}`,
+              `${part.date ?? civil.slice(0, 10)}T${part.time ?? civil.slice(11)}`,
             )
           }
         />

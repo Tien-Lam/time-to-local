@@ -1,13 +1,3 @@
-export function ConverterIntro({ picking }: { picking: boolean }) {
-  return (
-    <p className="converter-intro">
-      {picking
-        ? "Pick a date and time to see it in another timezone."
-        : "Paste a message to see its times in your timezone."}
-    </p>
-  );
-}
-
 export function ConverterGuide() {
   return (
     <section
@@ -35,8 +25,7 @@ export function ConverterGuide() {
         and 24-hour clocks without changing what the message means.
       </p>
       <p>
-        Without a message, open Pick a time. Drag the sun or moon in either sky,
-        type the date and time or use the calendar, then choose the two
+        Without a message, open Pick a time and set the date, time and two
         timezones.
       </p>
       <p>

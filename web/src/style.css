@@ -1476,8 +1476,15 @@ footer p {
     grid-column: 2;
     grid-row: 1 / span 2;
   }
+  .workspace.simple-converter {
+    grid-template-rows: auto auto 1fr;
+  }
+  .workspace.simple-converter > .result-panel {
+    grid-row: 1 / span 3;
+  }
   .workspace > :is(.input-panel, .settings-panel),
-  .workspace.simple-converter > :is(.input-panel, .settings-panel) {
+  .workspace.simple-converter
+    > :is(.input-panel, .zone-panel, .settings-panel) {
     grid-column: 1;
     margin-inline: var(--gutter);
   }

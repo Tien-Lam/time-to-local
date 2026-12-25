@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   clockAt,
   describeClock,
-  momentAt,
   pickedTimes,
   shiftClock,
   zoneDifference,
@@ -19,8 +18,8 @@ import {
   HeroTime,
   type CopyState,
 } from "./ConvertedTime";
+import type { DateTimePart } from "./DateTimeChoice";
 import { DeferredDateTimeChoice } from "./DeferredDateChoice";
-import { DaySlider } from "./DaySlider";
 import { gregorian } from "./DetectedTime";
 import { Sky } from "./Sky";
 import { minuteOf } from "./skyline";
@@ -130,172 +129,55 @@ export function SimpleConverter({
       : [];
   const repeats = results.length > 1;
   const clock = describeClock(civil, options);
-  const pickMoment = (instant: string, slot?: number) =>
-    onPick({
-      civil: clockAt(instant, options.sourceZone),
-      instant,
-      ...(slot === undefined ? {} : { slot }),
+  const here =
+    results.length === 1 &&
+    formatResult(results[0], {
+      ...options,
+      targetZone: options.sourceZone,
     });
-  const sweep = (label: string, at: string, pick: (clock: string) => void) => (
-    <DaySlider
-      label={label}
-      minutes={minuteOf(at)}
-      text={describeClock(at, options).time}
-      onChange={(minutes) =>
-        pick(shiftClock(`${at.slice(0, 10)}T00:00:00`, minutes))
-      }
-    />
-  );
+  // Two wheels can come to rest before the next render.
+  const newest = useRef(civil);
+  newest.current = civil;
+  function change({ date, time }: DateTimePart) {
+    newest.current = `${date ?? newest.current.slice(0, 10)}T${time ?? newest.current.slice(11)}`;
+    onPick({ civil: newest.current });
+  }
   return (
     <div className="workspace simple-converter">
-      <section className="result-panel" aria-labelledby="picked-title">
-        <div className="skies">
-          <div className="result picked-source">
-            <Sky
-              minute={minuteOf(civil)}
-              place={0}
-              span={2}
-              ground={<span>Drag the sun or moon to change the time.</span>}
-              sweep={sweep("Time of day", civil, (source) =>
-                onPick({ civil: source }),
-              )}
-            >
-              <div className="result-output">
-                <p className="sky-city">{zoneName(lastFrom.current)}</p>
-                <HeroTime time={clock.time} />
-                <p className="result-date">{clock.date}</p>
-                {!repeats && results[0]?.interpretation && (
-                  <p className="range-label">{occurrence(results[0])}</p>
-                )}
-              </div>
-            </Sky>
-          </div>
-          <h2 id="picked-title" className="sr-only">
-            {to ? `In ${zoneName(to)}` : "Converted time"}
-          </h2>
-          {results.map((result, index) => {
-            // The sky being dragged stays when the other one goes.
-            const slot = repeats ? index : (picked?.slot ?? 0);
-            const shown = formatResult(result, options);
-            const there = clockAt(result.instant!, options.targetZone);
-            return (
-              <div className="result picked-result" key={slot}>
-                <Sky
-                  minute={minuteOf(there)}
-                  place={index * 2 + 2}
-                  span={2}
-                  sweep={sweep(
-                    `Time in ${zoneName(to!)}${repeats ? `, ${occurrence(result).toLowerCase()}` : ""}`,
-                    there,
-                    (target) =>
-                      pickMoment(momentAt(target, to!, result.instant!), slot),
-                  )}
-                  ground={
-                    <ActionButton
-                      type="button"
-                      variant="primary"
-                      className="sky-copy"
-                      data-copy-state={
-                        copyState?.id === result.id ? copyState.state : "idle"
-                      }
-                      aria-label={`Copy ${shown.time} · ${shown.date} · ${shown.zone}`}
-                      onPress={() => onCopy(result, options)}
-                    >
-                      <CopyFeedback id={result.id} state={copyState} />
-                    </ActionButton>
-                  }
-                >
-                  <div className="result-output">
-                    <p className="sky-city">{zoneName(to!)}</p>
-                    <HeroTime time={shown.time} />
-                    <div className="result-when">
-                      <p className="result-date">{shown.date}</p>
-                      <DayShift days={shown.dateShift} />
-                    </div>
-                    {repeats && (
-                      <p className="range-label">{occurrence(result)}</p>
-                    )}
-                  </div>
-                </Sky>
-                <p className="result-zone">
-                  {shown.zone} · {zoneDifference(from!, to!, result.instant!)}
-                </p>
-              </div>
-            );
-          })}
-        </div>
-        {!from || !to ? (
-          <p className="message warning" role="status">
-            Choose a timezone or city from the list under {from ? "To" : "From"}
-            .
-          </p>
-        ) : (
-          !results.length && (
-            <p className="message warning" role="status">
-              {clock.time} doesn’t exist in {zoneName(from)} on this date
-              because the clocks move forward. Choose another time.
-            </p>
-          )
-        )}
-        {repeats && (
-          <p className="message warning" role="status">
-            This time happens twice in {zoneName(from!)}, because the clocks
-            move back. Copy the one you mean.
-          </p>
-        )}
-      </section>
       <section className="input-panel" aria-labelledby="pick-title">
-        <div className="panel-heading input-heading">
-          <h2 id="pick-title">Date and time</h2>
-          <div>
-            {[-15, 15].map((minutes) => (
-              <ActionButton
-                key={minutes}
-                type="button"
-                variant="iconAction"
-                className={minutes < 0 ? "step-back" : "step-on"}
-                aria-label={`15 minutes ${minutes < 0 ? "earlier" : "later"}`}
-                onPress={() => {
-                  // Through the hour that repeats, rather than over it.
-                  if (results.length === 1)
-                    pickMoment(
-                      new Date(
-                        Date.parse(results[0].instant!) + minutes * 60_000,
-                      ).toISOString(),
-                    );
-                  else onPick({ civil: shiftClock(civil, minutes) });
-                }}
-              >
-                <ControlIcon name="chevron" size={20} />
-              </ActionButton>
-            ))}
-            <ActionButton
-              type="button"
-              onPress={() => {
-                setNow(new Date().toISOString());
-                onPick(undefined);
-              }}
-            >
-              Now
-            </ActionButton>
-          </div>
-        </div>
+        <h2 id="pick-title" className="sr-only">
+          Date and time
+        </h2>
+        <ActionButton
+          type="button"
+          className="pick-now"
+          onPress={() => {
+            setNow(new Date().toISOString());
+            onPick(undefined);
+          }}
+        >
+          Now
+        </ActionButton>
         <DeferredDateTimeChoice
           civil={civil}
           locale={options.locale!}
           hourCycle={choices.hourCycle}
-          sliderless
-          onChange={(part) =>
-            onPick({
-              civil:
-                "date" in part
-                  ? part.date + civil.slice(10)
-                  : `${civil.slice(0, 10)}T${part.time}`,
-            })
-          }
+          onChange={change}
+          onStep={(minutes) => {
+            // Through the hour that repeats, rather than over it.
+            if (results.length !== 1)
+              return onPick({ civil: shiftClock(civil, minutes) });
+            const instant = new Date(
+              Date.parse(results[0].instant!) + minutes * 60_000,
+            ).toISOString();
+            onPick({ civil: clockAt(instant, options.sourceZone), instant });
+          }}
         />
       </section>
-      <section className="settings-panel" aria-label="Settings">
+      <section className="zone-panel" aria-labelledby="zones-title">
+        <h2 id="zones-title" className="sr-only">
+          Timezones
+        </h2>
         <div className="zone-pair">
           <ZoneField
             id="pick-from"
@@ -330,6 +212,97 @@ export function SimpleConverter({
             <ControlIcon name="swap" size={20} />
           </ActionButton>
         </div>
+      </section>
+      <section className="result-panel" aria-labelledby="picked-title">
+        <div className="skies">
+          <div className="result picked-source">
+            <Sky
+              minute={minuteOf(civil)}
+              place={0}
+              span={2}
+              ground={here && <span>{here.zone}</span>}
+            >
+              <div className="result-output">
+                <p className="sky-city">{zoneName(lastFrom.current)}</p>
+                <HeroTime time={clock.time} />
+                <p className="result-date">{clock.date}</p>
+                {!repeats && results[0]?.interpretation && (
+                  <p className="range-label">{occurrence(results[0])}</p>
+                )}
+              </div>
+            </Sky>
+          </div>
+          <h2 id="picked-title" className="sr-only">
+            {to ? `In ${zoneName(to)}` : "Converted time"}
+          </h2>
+          {results.map((result, index) => {
+            const shown = formatResult(result, options);
+            const there = clockAt(result.instant!, options.targetZone);
+            return (
+              <div className="result picked-result" key={index}>
+                <Sky
+                  minute={minuteOf(there)}
+                  place={index * 2 + 2}
+                  span={2}
+                  ground={
+                    <ActionButton
+                      type="button"
+                      variant="primary"
+                      className="sky-copy"
+                      data-copy-state={
+                        copyState?.id === result.id ? copyState.state : "idle"
+                      }
+                      aria-label={`Copy ${shown.time} · ${shown.date} · ${shown.zone}`}
+                      onPress={() => onCopy(result, options)}
+                    >
+                      <CopyFeedback id={result.id} state={copyState} />
+                    </ActionButton>
+                  }
+                >
+                  <div className="result-output">
+                    <p className="sky-city">{zoneName(to!)}</p>
+                    <HeroTime time={shown.time} />
+                    <div className="result-when">
+                      <p className="result-date">{shown.date}</p>
+                      <DayShift days={shown.dateShift} />
+                    </div>
+                    {repeats && (
+                      <p className="range-label">{occurrence(result)}</p>
+                    )}
+                  </div>
+                </Sky>
+              </div>
+            );
+          })}
+        </div>
+        {results.map((result) => (
+          <p className="result-zone" key={result.id}>
+            {repeats && `${occurrence(result)}: `}
+            {formatResult(result, options).zone} ·{" "}
+            {zoneDifference(from!, to!, result.instant!)}
+          </p>
+        ))}
+        {!from || !to ? (
+          <p className="message warning" role="status">
+            Choose a timezone or city from the list under {from ? "To" : "From"}
+            .
+          </p>
+        ) : (
+          !results.length && (
+            <p className="message warning" role="status">
+              {clock.time} doesn’t exist in {zoneName(from)} on this date
+              because the clocks move forward. Choose another time.
+            </p>
+          )
+        )}
+        {repeats && (
+          <p className="message warning" role="status">
+            This time happens twice in {zoneName(from!)}, because the clocks
+            move back. Copy the one you mean.
+          </p>
+        )}
+      </section>
+      <section className="settings-panel" aria-label="Settings">
         <SegmentedChoice
           id="pick-time-format"
           label="Time format"

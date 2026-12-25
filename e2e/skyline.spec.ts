@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
+import { step, usesTouch } from "./time-controls";
 import { choose } from "./choices";
 
 const KEY = "chronoshift.preferences.v1";
@@ -151,38 +152,6 @@ test("a long message scrolls by itself and leaves its skies in reach", async ({
     .toBeGreaterThan(0);
 });
 
-test("either sky's sun or moon sets the time", async ({ page }) => {
-  await open(page, { pickFrom: "UTC", pickTo: "Asia/Tokyo" });
-  await page.goto("/#time");
-  const here = page.getByRole("slider", { name: "Time of day", exact: true });
-  const there = page.getByRole("slider", { name: "Time in Tokyo" });
-  const times = page.locator(".simple-converter .hero-time");
-  await here.fill("360");
-  // Tokyo is on UTC+9.
-  await expect(times).toHaveText(["06:00", "15:00"]);
-  await expect(there).toHaveValue("900");
-  await there.fill("1200");
-  await expect(times).toHaveText(["11:00", "20:00"]);
-  // A drag that starts on the sun ends where the pointer does.
-  await there.scrollIntoViewIfNeeded();
-  const box = (await there.boundingBox())!;
-  const at = (hour: number) =>
-    box.x + 24 + ((box.width - 48) * hour * 60) / 1439;
-  const y = box.y + box.height / 2;
-  await page.mouse.move(at(20), y);
-  await page.mouse.down();
-  await page.mouse.move(at(16), y, { steps: 4 });
-  await page.mouse.move(at(9), y, { steps: 4 });
-  await page.mouse.up();
-  await expect(times).toHaveText(["00:00", "09:00"]);
-  await button(page, "15 minutes earlier").click();
-  await expect(times).toHaveText(["23:45", "08:45"]);
-  await expect(page.locator(".simple-converter .result-date")).toHaveText([
-    "Wed, 8 Apr 2026",
-    "Thu, 9 Apr 2026",
-  ]);
-});
-
 test("keyboard focus stays with the message as its view turns", async ({
   page,
 }) => {
@@ -269,66 +238,46 @@ test("answers about am or pm outlive a corrected date", async ({ page }) => {
   );
 });
 
-test("a picked time moves through both changes of the clocks", async ({
-  page,
-}) => {
+test("the arrows go through both changes of the clocks", async ({ page }) => {
   await open(page, { pickFrom: "America/New_York", pickTo: "UTC" });
   await page.goto("/#time");
-  const there = page.getByRole("slider", { name: /^Time in UTC/ });
+  test.skip(await usesTouch(page), "Arrows are for a mouse");
   const times = page.locator(".simple-converter .hero-time");
-  const setDate = async (day: string, month: string) => {
-    await page.locator('[role="spinbutton"][data-type="day"]').focus();
-    await page.keyboard.type(day);
-    await page.locator('[role="spinbutton"][data-type="month"]').focus();
-    await page.keyboard.type(month);
+  const setTime = async (day: string, month: string, time: string) => {
+    for (const [type, text] of [
+      ["day", day],
+      ["month", month],
+      ["hour", time],
+    ]) {
+      await page.locator(`[role="spinbutton"][data-type="${type}"]`).focus();
+      await page.keyboard.type(text);
+    }
   };
   // New York's clocks move back at 06:00 UTC on 1 November 2026.
-  await setDate("01", "11");
-  await page.getByRole("slider", { name: "Time of day" }).fill("0");
-  await expect(times).toHaveText(["00:00", "04:00"]);
-  await there.fill("345");
+  await setTime("01", "11", "0045");
+  await expect(times).toHaveText(["00:45", "04:45"]);
+  await step(page, "hour", 1);
   await expect(times).toHaveText(["01:45", "05:45"]);
   await expect(page.getByText("First occurrence")).toBeVisible();
-  await there.focus();
-  for (const [here, utc] of [
-    ["01:00", "06:00"],
-    ["01:15", "06:15"],
-    ["01:30", "06:30"],
-    ["01:45", "06:45"],
-    ["02:00", "07:00"],
-  ]) {
-    await page.keyboard.press("ArrowRight");
+  for (const [name, direction, here, utc] of [
+    ["minute", 1, "01:00", "06:00"],
+    ["hour", 1, "02:00", "07:00"],
+    ["minute", -1, "01:45", "06:45"],
+  ] as const) {
+    await step(page, name, direction);
     await expect(times).toHaveText([here, utc]);
-    await expect(there).toBeFocused();
   }
-  // Leaving the repeated hour from its second sky keeps that slider's focus.
-  await page.getByRole("slider", { name: "Time of day" }).fill("105");
+  // Typed, it can be either of the two.
+  await setTime("01", "11", "0145");
   await expect(times).toHaveText(["01:45", "05:45", "06:45"]);
-  await there.nth(1).focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(times).toHaveText(["02:00", "07:00"]);
-  await expect(there).toBeFocused();
-
-  // The step buttons go through that hour too.
-  for (const [here, utc] of [
-    ["01:45", "06:45"],
-    ["01:30", "06:30"],
-  ]) {
-    await button(page, "15 minutes earlier").click();
-    await expect(times).toHaveText([here, utc]);
-  }
+  await expect(page.locator(".simple-converter .result-zone")).toHaveCount(2);
 
   // They skip 2:00 to 3:00 on 8 March.
-  await page.getByRole("button", { name: "Swap timezones" }).click();
-  await setDate("08", "03");
-  const newYork = page.getByRole("slider", { name: "Time in New York" });
-  await page.getByRole("slider", { name: "Time of day" }).fill("405");
-  await expect(times).toHaveText(["06:45", "01:45"]);
-  await newYork.focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(times).toHaveText(["07:00", "03:00"]);
-  await page.keyboard.press("ArrowLeft");
-  await expect(times).toHaveText(["06:45", "01:45"]);
+  await setTime("08", "03", "0145");
+  await step(page, "minute", 1);
+  await expect(times).toHaveText(["03:00", "07:00"]);
+  await step(page, "minute", -1);
+  await expect(times).toHaveText(["01:45", "06:45"]);
 });
 
 test("the sun and moon keep clear of the text at every width", async ({
