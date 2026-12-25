@@ -24229,5 +24229,171 @@
     "now": "2026-04-08T12:00:00Z",
     "instants": ["2026-04-08T22:00:00Z"],
     "warning": "“30 Feb 2027” isn't a date in the calendar"
+  },
+  {
+    "name": "review: 5:30-7:15 ET",
+    "text": "5:30-7:15 ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": [
+      "2026-04-08T09:30:00Z",
+      "2026-04-08T21:30:00Z",
+      "2026-04-08T11:15:00Z",
+      "2026-04-08T23:15:00Z"
+    ],
+    "interpretations": [
+      "Starting am",
+      "Starting pm",
+      "Starting am",
+      "Starting pm"
+    ]
+  },
+  {
+    "name": "review: 12:30-1:30 ET",
+    "text": "12:30-1:30 ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T16:30:00Z", "2026-04-08T17:30:00Z"]
+  },
+  {
+    "name": "review: noon-1:00 ET",
+    "text": "noon-1:00 ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T16:00:00Z", "2026-04-08T17:00:00Z"]
+  },
+  {
+    "name": "review: The 2nd and final call is at 3pm EST",
+    "text": "The 2nd and final call is at 3pm EST",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T20:00:00Z"]
+  },
+  {
+    "name": "review: The 3rd in the series starts 3pm EST",
+    "text": "The 3rd in the series starts 3pm EST",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T20:00:00Z"]
+  },
+  {
+    "name": "review: Tomorrow the 1st and 2nd teams meet at 3pm EST",
+    "text": "Tomorrow the 1st and 2nd teams meet at 3pm EST",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-09T20:00:00Z"]
+  },
+  {
+    "name": "review: Order 2 mai tais at 5pm ET",
+    "text": "Order 2 mai tais at 5pm ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T21:00:00Z"]
+  },
+  {
+    "name": "review: Grab 3 mars bars at 4pm",
+    "text": "Grab 3 mars bars at 4pm",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T20:00:00Z"]
+  },
+  {
+    "name": "review: Interview with Dr. Freitag at 4pm ET",
+    "text": "Interview with Dr. Freitag at 4pm ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T20:00:00Z"]
+  },
+  {
+    "name": "review: 15:00 CET Montag",
+    "text": "15:00 CET Montag",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": [],
+    "warning": "Couldn't read the day “Montag”"
+  },
+  {
+    "name": "review: Call me at 3 or 4pm tomorrow",
+    "text": "Call me at 3 or 4pm tomorrow",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-09T19:00:00Z", "2026-04-09T20:00:00Z"]
+  },
+  {
+    "name": "review: Friday 2 or 3pm ET",
+    "text": "Friday 2 or 3pm ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-10T18:00:00Z", "2026-04-10T19:00:00Z"]
+  },
+  {
+    "name": "review: 9, 10 or 11am PT tomorrow",
+    "text": "9, 10 or 11am PT tomorrow",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-09T18:00:00Z"]
+  },
+  {
+    "name": "review: Dec 31 or 1 9am PT",
+    "text": "Dec 31 or 1 9am PT",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-12-31T17:00:00Z", "2027-01-01T17:00:00Z"]
+  },
+  {
+    "name": "review: 5 or 6 May 9am PT",
+    "text": "5 or 6 May 9am PT",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-05-05T16:00:00Z", "2026-05-06T16:00:00Z"]
+  },
+  {
+    "name": "review: 00:00-24:00 ET on April 20",
+    "text": "00:00-24:00 ET on April 20",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-20T04:00:00Z", "2026-04-21T04:00:00Z"]
+  },
+  {
+    "name": "review: Finish within 24:00 hours",
+    "text": "Finish within 24:00 hours",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": []
+  },
+  {
+    "name": "review: Friday at 24:00 UTC",
+    "text": "Friday at 24:00 UTC",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-11T00:00:00Z"]
+  },
+  {
+    "name": "review: Wed 4/8, 4/9 at 3pm EST",
+    "text": "Wed 4/8, 4/9 at 3pm EST",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-09T20:00:00Z"]
+  },
+  {
+    "name": "review: Friday 12 at night EST",
+    "text": "Friday 12 at night EST",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-11T05:00:00Z"]
+  },
+  {
+    "name": "review: 2h30 Paris to London",
+    "text": "2h30 Paris to London",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": []
+  },
+  {
+    "name": "review: 11:00 Friday 10 Apr (New York time)",
+    "text": "11:00 Friday 10 Apr (New York time)",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-10T15:00:00Z"]
   }
 ]

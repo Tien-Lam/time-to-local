@@ -115,6 +115,15 @@ for (const [message, expected] of [
   ],
   ["3pm EST at Starbucks", "07:00 Thursday 24 Dec (Sydney time) at Starbucks"],
   ["Noon in Rome at Mario's", "22:00 Thursday 24 Dec (Sydney time) at Mario's"],
+  ["3pm UTC in Room 204", "02:00 Friday 25 Dec (Sydney time) in Room 204"],
+  [
+    "3pm UTC at the London office",
+    "02:00 Friday 25 Dec (Sydney time) at the London office",
+  ],
+  [
+    "3pm UTC in Paris Room 2",
+    "02:00 Friday 25 Dec (Sydney time) in Paris Room 2",
+  ],
   [
     "3pm UTC tomorrow at 10 Downing St",
     "02:00 Saturday 26 Dec (Sydney time) at 10 Downing St",
@@ -336,4 +345,11 @@ test("copied details name each timezone once", () => {
   expect(copied("Jan 5 2027 9am UTC")).toBe("Jan 5 2027 9am UTC");
   expect(copied("Jan 5 2027 9am in Tokyo")).toBe("Jan 5 2027 9am in Tokyo");
   expect(copied("Jan 5 2027 9am ET")).toBe("Jan 5 2027 9am ET — New York");
+});
+
+test("a long message of unreadable days converts without a long wait", () => {
+  const message = "Montag 3pm ".repeat(900);
+  const started = performance.now();
+  expect(convert(message, options).results).toEqual([]);
+  expect(performance.now() - started).toBeLessThan(2000);
 });

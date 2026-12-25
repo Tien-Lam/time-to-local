@@ -1,3 +1,4 @@
+import { monthStart } from "./calendar-words";
 import {
   abbreviations,
   calendarWord,
@@ -48,7 +49,7 @@ const writesClock = (text: string) => {
 
 const zoneAhead = `(?:${gap}(?:\\(?(?:${abbreviations})\\)?|${offset})(?![\\w/])|${gap}(?:${usRegions})(?:[ \\t]time)?\\b)?`;
 const oneClock = `(?:${clock}[ \\t]?(?:-|–|to)[ \\t]?)?(?:${clock}|noon|midnight)(?<=${clockEnd})`;
-const eitherDay = `(?<one>${weekday}|today|tomorrow|${month}[ \\t]\\d{1,2}(?:st|nd|rd|th)?|\\d{1,2}(?:st|nd|rd|th)?[ \\t]${month})[ \\t]or[ \\t](?:on[ \\t])?(?<two>${weekday}|today|tomorrow|${month}[ \\t]\\d{1,2}(?:st|nd|rd|th)?\\b|\\d{1,2}(?:(?:st|nd|rd|th)\\b)?(?:[ \\t]${month})?(?![\\d:.]|[ \\t]?[ap]\\.?m))(?<year>,?[ \\t]\\d{4}(?![\\d:]))?`;
+const eitherDay = `(?<!(?:${weekday}|\\d(?:st|nd|rd|th)?),[ \\t])(?<one>${weekday}|today|tomorrow|${month}[ \\t]\\d{1,2}(?:st|nd|rd|th)?|\\d{1,2}(?:st|nd|rd|th)?(?:[ \\t]${month}|(?=[ \\t]or[ \\t]\\d{1,2}(?:st|nd|rd|th)?[ \\t]${month})))[ \\t]or[ \\t](?:on[ \\t])?(?<two>${weekday}|today|tomorrow|${month}[ \\t]\\d{1,2}(?:st|nd|rd|th)?\\b|\\d{1,2}(?:(?:st|nd|rd|th)\\b)?(?:[ \\t]${month})?(?![\\d:.]|[ \\t]?[ap]\\.?m))(?<year>,?[ \\t]\\d{4}(?![\\d:]))?`;
 /** Both days of "Tue or Wed" and "Jan 5 or 6", each in full. */
 function twoDays(
   groups: Record<string, string | undefined>,
@@ -64,7 +65,12 @@ function bothDays(one: string, two: string): string[] | undefined {
       ? [`${one} ${two.replace(/^\S+[ \t]/, "")}`, two]
       : [one, two];
   const named = rule(`^(${month})[ \\t]\\d`, "i").exec(one)?.[1];
-  return named ? [one, `${named} ${two}`] : undefined;
+  if (!named) return;
+  // "Dec 31 or 1" goes into the next month.
+  const months = monthStart.split("|");
+  const at = months.indexOf(named.slice(0, 3).toLowerCase());
+  const next = parseInt(one.match(/\d+/)![0]) > parseInt(two);
+  return [one, `${next ? months[(at + 1) % 12] : named} ${two}`];
 }
 
 /** Two timezones written for one time, and a TV schedule's "8/7c". */

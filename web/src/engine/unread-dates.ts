@@ -38,9 +38,10 @@ const ENGLISH_MONTHS =
 const CAPITAL_MONTHS =
   /^(?:Januar|Jänner|Februar|März|Mai|Juni|Juli|Oktober|Dezember)$/;
 
-/** "15 mai 2026", "15. März", "15 de mayo de 2026": the day, month and year. */
+/** "15 mai 2026", "15. März", "15 de mayo de 2026": the day, month and year. In
+ * "3 mars bars" the month is another word. */
 export const FOREIGN_DATE = new RegExp(
-  `(?<![\\p{L}\\d/.:-])(?<day>\\d{1,2})(?:er|[.º°])?[ \\t]+(?:de[ \\t]+)?(?<month>${foreign.join("|")})(?![\\p{L}\\d-])\\.?(?:[ \\t]+(?:del?[ \\t]+)?(?<year>20\\d\\d)(?!\\d))?`,
+  `(?<![\\p{L}\\d/.:-])(?<day>\\d{1,2})(?:er|[.º°])?[ \\t]+(?:de[ \\t]+)?(?<month>${foreign.join("|")})(?![\\p{L}\\d-])\\.?(?:[ \\t]+(?:del?[ \\t]+)?(?<year>20\\d\\d)(?!\\d)|(?=[ \\t]*(?:$|[\\n,.;:!?)]|\\d|(?:à|a[ \\t]las?|alle|às|om|um|kl|в)(?!\\p{L}))))`,
   "giu",
 );
 export function inEnglish(match: RegExpMatchArray): string | undefined {
@@ -50,9 +51,14 @@ export function inEnglish(match: RegExpMatchArray): string | undefined {
   return `${day} ${english}${year ? ` ${year}` : ""}`;
 }
 
-/** Days named in other languages. They are too often names to translate. */
-const FOREIGN_DAY =
-  /(?<!\p{L})(?:(?:[Mm]on|[Dd]iens|[Dd]onners|[Ff]rei|[Ss]ams|[Ss]onn)tag|[Mm]ittwoch|[Ss]onnabend|[Üü]bermorgen|morgen|Morgen(?=[ \t]+um)|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|[Dd]emain|lunes|martes|mi[ée]rcoles|jueves|viernes|s[áa]bado|domingo|[Mm]añana|luned[ìi]|marted[ìi]|mercoled[ìi]|gioved[ìi]|venerd[ìi]|sabato|domenica|[Dd]omani|(?:segunda|terça|quarta|quinta|sexta)-feira|[Aa]manhã|(?:maan|dins|woens|donder|vrij|zater|zon)dag|(?:mån|tis|ons|tors|fre|lör|sön)dag|понедельник|вторник|сред[ау]|четверг|пятниц[ау]|суббот[ау]|воскресенье|завтра)(?!\p{L})|明日|明後日|明天|后天|내일|[月火水木金土日]曜日/gu;
+/** Days named in other languages. They are too often names to translate, and
+ * "Dr. Freitag at 4pm" is one: only beside a clock are they a day. */
+const FOREIGN_DAY_NAME =
+  /(?:(?:[Mm]on|[Dd]iens|[Dd]onners|[Ff]rei|[Ss]ams|[Ss]onn)tag|[Mm]ittwoch|[Ss]onnabend|[Üü]bermorgen|morgen|Morgen(?=[ \t]+um)|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|[Dd]emain|lunes|martes|mi[ée]rcoles|jueves|viernes|s[áa]bado|domingo|[Mm]añana|luned[ìi]|marted[ìi]|mercoled[ìi]|gioved[ìi]|venerd[ìi]|sabato|domenica|[Dd]omani|(?:segunda|terça|quarta|quinta|sexta)-feira|[Aa]manhã|(?:maan|dins|woens|donder|vrij|zater|zon)dag|(?:mån|tis|ons|tors|fre|lör|sön)dag|понедельник|вторник|сред[ау]|четверг|пятниц[ау]|суббот[ау]|воскресенье|завтра)|明日|明後日|明天|后天|내일|[月火水木金土日]曜日/;
+const FOREIGN_DAY = new RegExp(
+  `(?<!\\p{L})(?:(?:${FOREIGN_DAY_NAME.source})(?!\\p{L})(?=[ \\t]*[,:]?\\s*(?:(?:à|a[ \\t]las?|alle|às|om|um|kl\\.?|ab|в|の)\\s*)?\\d{1,2}(?:[:.h]\\d\\d|[ \\t]?[ap]\\.?m\\b|[ \\t]?Uhr\\b|[ \\t]?h\\b))|(?<=\\d(?:[:.]\\d\\d|[ \\t]?[ap]m)(?:[ \\t][A-Z]{2,5})?,?[ \\t](?:am[ \\t])?)(?:${FOREIGN_DAY_NAME.source})(?!\\p{L}))`,
+  "gu",
+);
 
 const NUMERIC_DATE =
   /(?<![\d/.:-])(?:(\d{4})-(\d{1,2})-(\d{1,2})|(\d{1,2})([/.-])(\d{1,2})\5(\d{4}))(?![\d/-])/g;

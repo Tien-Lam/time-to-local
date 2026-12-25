@@ -126,6 +126,11 @@ export const offset = "(?:UTC|GMT)[ \\t]?[+-]\\d{1,2}(?::?[0-5]\\d)?";
 export const DAY_OF_MONTH_ENDS =
   "[ \\t]*(?:$|[\\n,.;:!?)@]|(?:at|from|after|before|by|between|until|to|and|on|in|for)\\b|\\d|noon\\b|midnight\\b)";
 
+/** What follows "the 20th" where nothing else says that it is a day: "the 2nd
+ * and final call" and "the 3rd in the series" count something. */
+export const BARE_DAY_ENDS =
+  "[ \\t]*(?:$|[\\n,.;:!?)@]|(?:(?:at|from)[ \\t]+)?(?:\\d{1,2}(?::\\d\\d|[ \\t]?[ap]\\.?m\\b|[ \\t][A-Z]{2,4}\\b)|noon\\b|midnight\\b))";
+
 export const iana = "(?:[A-Z][A-Za-z0-9_+-]*/)+[A-Za-z0-9_+-]+";
 export const weekday = `(?:${daySpellings})\\b`;
 export const month = `(?:${monthSpellings})\\b\\.?`;

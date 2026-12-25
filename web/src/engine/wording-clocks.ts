@@ -1,4 +1,4 @@
-import { dateStart, dayStem, monthStart } from "./calendar-words";
+import { dayStem, monthStart } from "./calendar-words";
 import {
   cityZones,
   explicitZones,
@@ -268,8 +268,22 @@ export const CLOCKS: Rule[] = [
       `(?<![\\w:.,/$€£+-])(?<hour>[01]?\\d|2[0-3])(?:h|\\.)(?<minute>[0-5]\\d)${cityAhead}`,
       "gu",
     ),
-    ({ groups }) =>
-      namesCity(groups!.city) ? `${groups!.hour}:${groups!.minute}` : undefined,
+    ({ groups, input, index }) =>
+      namesCity(groups!.city) &&
+      // "2h30 Paris to London" takes that long.
+      !new RegExp(`^\\S+[ \\t]${groups!.city}[ \\t]to\\b`).test(
+        input!.slice(index!, index! + 80),
+      ) &&
+      !/\b(?:room|costs?|gate|version)[ \t]$/i.test(
+        input!.slice(Math.max(0, index! - 9), index),
+      )
+        ? `${groups!.hour}:${groups!.minute}`
+        : undefined,
+  ],
+  // "Noon-1:00 ET" is a range, not an offset.
+  [
+    /(?<keep>\b(?:noon|midnight))[ \t]?[-–][ \t]?(?=(?:[1-9]|1[0-2])(?:(?::[0-5]\d)?[ \t]?[ap]\.?m\b|:[0-5]\d\b|[ \t][A-Z]{2,4}\b))/gi,
+    () => " to ",
   ],
   // "13pm" too.
   [/(?<keep>(?<![\d:.,/$€£-])(?:1[3-9]|2[0-3]))[ \t]?pm\b/gi, () => ":00"],
@@ -278,7 +292,7 @@ export const CLOCKS: Rule[] = [
   // "9 or 10am PT", "11 or 12:30pm": the first hour comes before the second.
   [
     rule(
-      `(?<![\\w:.,/$€£+-]|(?:${dateStart})[a-z]{0,6}[ \\t])(?<from>(?:1[0-2]|[1-9])(?::[0-5]\\d)?)(?=[ \\t]or[ \\t](?<to>(?:1[0-2]|[1-9])(?::[0-5]\\d)?[ \\t]?(?<half>[ap])\\.?m\\b))`,
+      `(?<![\\w:.,/$€£+-]|\\d,[ \\t]|(?:${monthStart})[a-z]{0,6}[ \\t])(?<from>(?:1[0-2]|[1-9])(?::[0-5]\\d)?)(?=[ \\t]or[ \\t](?<to>(?:1[0-2]|[1-9])(?::[0-5]\\d)?[ \\t]?(?<half>[ap])\\.?m\\b))`,
     ),
     ({ groups }) => {
       const { from, to, half } = groups!;

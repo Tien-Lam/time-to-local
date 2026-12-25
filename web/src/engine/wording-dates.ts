@@ -62,7 +62,7 @@ export const DATES: Rule[] = [
   // "12 at night" is midnight, not noon.
   [
     /(?<![\d:.,])12(?::00)?[ \t]?(?:a\.?m\b\.?[ \t])?(?:at|in[ \t]the)[ \t]night\b/gi,
-    () => "midnight",
+    () => "night 12am",
   ],
   // "Dec 01 '26".
   [

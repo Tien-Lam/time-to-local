@@ -2,7 +2,7 @@ import { clockAt } from "./pick";
 import { targetRepeats } from "./presentation";
 import { formatResult, formatter } from "./time";
 import type { ConversionOptions, TimeResult } from "./types";
-import { DAY_OF_MONTH_ENDS } from "./wording-patterns";
+import { BARE_DAY_ENDS, DAY_OF_MONTH_ENDS } from "./wording-patterns";
 import { explicitZones, zoneName } from "./zones";
 
 /** A stretch of the message, as sent or with its time converted. */
@@ -80,7 +80,7 @@ const namesZone = (text: string) =>
   );
 /** A day that is not simply today, which a time without its date assumes. */
 const OTHER_DAY = new RegExp(
-  `\\b(?:${WEEKDAY}|tomorrow\\b|yesterday\\b)|${MONTH_DAY}|\\bthe[ \\t]\\d{1,2}(?:st|nd|rd|th)\\b(?=${DAY_OF_MONTH_ENDS})|\\b\\d{4}-\\d\\d-\\d\\d\\b`,
+  `\\b(?:${WEEKDAY}|tomorrow\\b|yesterday\\b)|${MONTH_DAY}|\\b(?:on[ \\t]the[ \\t]\\d{1,2}(?:st|nd|rd|th)\\b(?=${DAY_OF_MONTH_ENDS})|the[ \\t]\\d{1,2}(?:st|nd|rd|th)\\b(?=${BARE_DAY_ENDS}))|\\b\\d{4}-\\d\\d-\\d\\d\\b`,
   "i",
 );
 /** "Saturday or Sunday 8pm", "April 10 and 11 at 8pm": one of several days. */

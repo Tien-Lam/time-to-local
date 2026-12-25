@@ -6,6 +6,7 @@ import type { ParsedComponents } from "chrono-node";
 import type { Temporal as TemporalTypes } from "@js-temporal/polyfill";
 import { temporal as Temporal } from "./temporal";
 import {
+  BARE_DAY_ENDS,
   DAY_OF_MONTH_ENDS,
   REPEATING,
   abbreviations,
@@ -46,7 +47,7 @@ function weekdayBeside(
 }
 /** A weekday straight before a date with its month, or in brackets after it. */
 const DATED_WEEKDAY = new RegExp(
-  `\\b${dayName}\\b\\.?,?[ \\t]+(?:the[ \\t]+)?(?=\\d{1,2}(?:st|nd|rd|th)?[ \\t]+(?:of[ \\t]+)?(?:${month})|(?:${month})[ \\t]+\\d|\\d{1,2}[/.-]\\d|\\d{4}-\\d)`,
+  `(?<![-–/&][ \\t]?)\\b${dayName}\\b\\.?,?[ \\t]+(?:the[ \\t]+)?(?=\\d{1,2}(?:st|nd|rd|th)?[ \\t]+(?:of[ \\t]+)?(?:${month})|(?:${month})[ \\t]+\\d|\\d{1,2}[/.-]\\d|\\d{4}-\\d)`,
   "gi",
 );
 const BRACKETED_WEEKDAY = new RegExp(`\\d[ \\t]?\\(${dayName}\\)`, "i");
@@ -59,9 +60,11 @@ export function wrongWeekday(
   const { index, text: own, start } = result;
   if (!start.isCertain("day") || !start.isCertain("month")) return;
   const end = index + own.length;
-  const names = [
-    ...text.slice(Math.max(0, index - 14), end).matchAll(DATED_WEEKDAY),
-  ];
+  const from = Math.max(0, index - 14);
+  const names = [...text.slice(from, end).matchAll(DATED_WEEKDAY)].filter(
+    // In "Wed 4/8, 4/9" the weekday belongs to the date before.
+    (match) => from + match.index + match[0].length >= index,
+  );
   const name =
     names.length > 1
       ? undefined
@@ -210,7 +213,9 @@ function endWithinHalfDay(
   );
   if (
     !close ||
-    !/\d[ \t]?[ap]\.?m\b/i.test(text.slice(0, close.index)) ||
+    !/\d[ \t]?[ap]\.?m\b|\b(?:noon|midnight)\b/i.test(
+      text.slice(0, close.index),
+    ) ||
     /\d[ \t]?[ap]\.?m\b/i.test(close[0]) ||
     end.isCertain("day") ||
     end.isCertain("weekday") ||
@@ -246,7 +251,10 @@ function rollOvernightEnd(
     day: start.get("day")!,
   });
   setDate(date);
-  if (end.date() < start.date()) setDate(date.add({ days: 1 }));
+  // "00:00-24:00" is a whole day.
+  const wholeDay =
+    end.date().getTime() === start.date().getTime() && !start.get("hour");
+  if (end.date() < start.date() || wholeDay) setDate(date.add({ days: 1 }));
 }
 /** Read a clock within a named night: midnight and the hours after it belong to
  * the next calendar day, unless they are still to come in this one. */
@@ -1155,7 +1163,8 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
   });
   // "24:00" ends the date it is written with.
   parser.parsers.unshift({
-    pattern: () => /(?<![\d:.+-])24:00(?::00)?(?![\d:])/,
+    pattern: () =>
+      /(?<![\d:.+-])(?:\bat[ \t]+)?(?<![\d:.+-])24:00(?::00)?(?![\d:]|[ \t]*(?:h(?:ou)?rs?|left|remaining)\b)/,
     extract: (context) =>
       context
         .createParsingComponents({ hour: 0, minute: 0, meridiem: 0 })
@@ -1167,7 +1176,7 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
     pattern: () =>
       new RegExp(
         // "20th at 3pm" needs its clock beside it: "the 5th floor" is no day.
-        `(?<![\\w-])(?:(?:on[ \\t]+)?${dayName},?[ \\t]+(?:the[ \\t]+)?|(?:on[ \\t]+)?the[ \\t]+|(?:on[ \\t]+|(?<=(?:^|[\\n,;:(]|\\b(?:by|until|till|before|after|from|for))[ \\t]*))(?=\\d{1,2}[a-z]{2},?[ \\t]+(?:at[ \\t]+|from[ \\t]+|@[ \\t]*)?(?:\\d{1,2}(?::\\d\\d|[ \\t]?[ap]\\.?m\\b)|noon\\b|midnight\\b))|(?<=${clockEnd}(?:[ \\t]*(?:\\(?(?:${abbreviations})\\)?|${offset}))?,?[ \\t]+))(\\d{1,2})(?:st|nd|rd|th)\\b(?=${DAY_OF_MONTH_ENDS})`,
+        `(?<![\\w-])(?:(?:on[ \\t]+)?${dayName},?[ \\t]+(?:the[ \\t]+)?|on[ \\t]+the[ \\t]+|the[ \\t]+(?=\\d{1,2}[a-z]{2}${BARE_DAY_ENDS})|(?:on[ \\t]+|(?<=(?:^|[\\n,;:(]|\\b(?:by|until|till|before|after|from|for))[ \\t]*))(?=\\d{1,2}[a-z]{2},?[ \\t]+(?:at[ \\t]+|from[ \\t]+|@[ \\t]*)?(?:\\d{1,2}(?::\\d\\d|[ \\t]?[ap]\\.?m\\b)|noon\\b|midnight\\b))|(?<=${clockEnd}(?:[ \\t]*(?:\\(?(?:${abbreviations})\\)?|${offset}))?,?[ \\t]+))(\\d{1,2})(?:st|nd|rd|th)\\b(?=${DAY_OF_MONTH_ENDS})`,
         "i",
       ),
     extract: (context, match) => {
