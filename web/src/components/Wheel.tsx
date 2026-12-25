@@ -42,6 +42,9 @@ export function Wheel({
   const pressing = useRef(false);
   /** The wheel moved and its row is not committed yet. */
   const pending = useRef(false);
+  /** How far the value moved under a wheel that the user was still turning. */
+  const drift = useRef(0);
+  const shown = useRef({ index, items });
   const latest = useRef({ index, count, onChange });
   latest.current = { index, count, onChange };
 
@@ -89,8 +92,8 @@ export function Wheel({
     const wheel = element.current;
     const height = rowHeight();
     if (!wheel || !height) return;
+    commitStopped();
     if (target.current !== undefined) {
-      commitStopped();
       const top = target.current * height;
       if (Math.abs(wheel.scrollTop - top) >= 1) {
         scrollToRow(target.current, false);
@@ -109,11 +112,15 @@ export function Wheel({
     }
     returns.current = 0;
     const row = Math.round(wheel.scrollTop / height);
-    const next = modulo(row, count);
+    const next = modulo(row + drift.current, count);
     // Moving the rows under a resting finger would interrupt its gesture.
     if (cyclic && row !== middle + next && !touching.current)
       scrollToRow(middle + next, false);
+    if (touching.current) return;
+    drift.current = 0;
     commit(next);
+    // The present moves on again once the finger is done with it.
+    if (document.activeElement === wheel) wheel.blur();
   }
 
   function cancelSettle() {
@@ -137,7 +144,11 @@ export function Wheel({
   function commitStopped() {
     const row = stopped.current;
     stopped.current = undefined;
-    if (row !== undefined && row === target.current) commit(modulo(row, count));
+    if (row === undefined || row !== target.current) return;
+    const next = modulo(row + drift.current, count);
+    if (drift.current) scrollToRow(middle + next, false);
+    drift.current = 0;
+    commit(next);
   }
 
   /** Commit the user's own movement now. A chosen row is already committed. */
@@ -175,13 +186,25 @@ export function Wheel({
     commit(next);
   }
 
-  // Follow values chosen elsewhere: typing, taps, other wheels and Now.
+  // Follow values chosen elsewhere: typing, taps, other wheels and Now. A list
+  // of days that moves along puts another day on the row in use.
   useLayoutEffect(() => {
     const height = rowHeight();
     const wheel = element.current;
-    const smooth = animate.current;
+    const before = shown.current;
+    shown.current = { index, items };
+    const smooth = animate.current && before.items === items;
     animate.current = false;
     if (!wheel || !height) return;
+    // Another wheel can settle while this one still turns: pm moves the hour by
+    // twelve. Keep the turn, and add the move once it comes to rest. A wheel
+    // with ends means the row it stops on, whatever changed.
+    const turned =
+      touching.current || (pending.current && target.current === undefined);
+    if (turned && before.items === items) {
+      if (cyclic) drift.current += index - before.index;
+      return;
+    }
     const current = target.current ?? Math.round(wheel.scrollTop / height);
     // The first and last turn have an end in sight, so neither is a place to rest.
     const inside = cyclic
@@ -195,7 +218,7 @@ export function Wheel({
         if (Math.abs(other - current) < Math.abs(next - current)) next = other;
       }
     scrollToRow(next, smooth);
-  }, [index, count, turns]);
+  }, [index, items, turns]);
 
   // Text size, rotation and returning from About change or reset the geometry.
   useEffect(() => {
@@ -306,12 +329,7 @@ export function Wheel({
     >
       {Array.from({ length: turns }, (_, turn) =>
         items.map((text, position) => (
-          <div
-            className="wheel-row"
-            // Days that move along keep their rows, because browsers hold on to
-            // the row that a wheel has snapped to.
-            key={cyclic ? `${turn}-${position}` : text}
-          >
+          <div className="wheel-row" key={`${turn}-${position}`}>
             {text}
           </div>
         )),

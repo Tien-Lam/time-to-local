@@ -284,14 +284,58 @@ test("a finger turns the wheels and the fields follow", async ({
     element.scrollTop = 0;
   });
   await expect(part(page, "dayPeriod")).toHaveText("am");
-  // The list of days moves along, however far it is turned.
-  for (const day of ["9 May", "8 Jun"]) {
-    await flick(page, "date", 30);
-    await expect.poll(() => wheelRow(page, "date")).toContain(day);
-  }
-  await part(page, "year").focus();
-  await page.keyboard.type("2031");
-  await expect.poll(() => wheelRow(page, "date")).toMatch(/^Sun, 8 Jun/);
+});
+
+test("the day wheel and the date agree however far either one moves", async ({
+  page,
+}) => {
+  await open(page);
+  await type(page, "09032026", "1500");
+  test.skip(!(await usesTouch(page)), "Wheels are for a finger");
+  const agree = async (day: string, month: string, name: RegExp) => {
+    // Longer than the wheel takes to settle, so that it could object.
+    await page.waitForTimeout(400);
+    await expect(part(page, "day")).toHaveText(day);
+    await expect(part(page, "month")).toHaveText(month);
+    expect(await wheelRow(page, "date")).toMatch(name);
+  };
+  await agree("09", "03", /9 Mar/);
+  // A month away is still on the list that the wheel shows.
+  await part(page, "month").focus();
+  await page.keyboard.type("04");
+  await agree("09", "04", /9 Apr/);
+  await part(page, "month").focus();
+  await page.keyboard.type("02");
+  await agree("09", "02", /9 Feb/);
+  await flick(page, "date", 45);
+  await agree("26", "03", /26 Mar/);
+  await flick(page, "date", 60);
+  await agree("25", "05", /25 May/);
+  await flick(page, "date", -20);
+  await agree("05", "05", /5 May/);
+});
+
+test("turning the hour keeps its turn while am or pm settles", async ({
+  page,
+}) => {
+  await open(page, { hourCycle: "12" });
+  await type(page, "09042026", "920a");
+  test.skip(!(await usesTouch(page)), "Wheels are for a finger");
+  await expect.poll(() => wheelRow(page, "hour")).toBe("9");
+  await flick(page, "period", 1);
+  const hour = wheel(page, "hour");
+  await hour.evaluate((element) => {
+    const row = parseFloat(getComputedStyle(element.children[0]).height);
+    element.dispatchEvent(new Event("touchstart", { bubbles: true }));
+    element.scrollBy({ top: row * 2 });
+  });
+  await expect(part(page, "dayPeriod")).toHaveText("pm");
+  await hour.evaluate((element) =>
+    element.dispatchEvent(new Event("touchcancel", { bubbles: true })),
+  );
+  await expect(part(page, "hour")).toHaveText("11");
+  await expect(part(page, "dayPeriod")).toHaveText("pm");
+  await expect.poll(() => wheelRow(page, "hour")).toBe("11");
 });
 
 test("the present stands still under a finger on a wheel", async ({ page }) => {
@@ -305,9 +349,9 @@ test("the present stands still under a finger on a wheel", async ({ page }) => {
   );
   await page.clock.runFor(120_000);
   await expect(part(page, "minute")).toHaveText("07");
-  await page
-    .locator(":focus")
-    .evaluate((element: HTMLElement) => element.blur());
+  await minute.evaluate((element) =>
+    element.dispatchEvent(new Event("touchcancel", { bubbles: true })),
+  );
   await page.clock.runFor(10_000);
   await expect(part(page, "minute")).toHaveText("09");
 });

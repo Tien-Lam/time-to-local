@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { test, expect, stillBox } from "./fixtures";
-import { flick, step, usesTouch, wheelRow } from "./time-controls";
+import { flick, step, usesTouch, wheel, wheelRow } from "./time-controls";
 
 async function open(page: Page, text: string, hourCycle = "12") {
   await page.addInitScript(
@@ -469,6 +469,21 @@ for (const design of [undefined, "aqua"])
         .analyze();
       expect(violations).toEqual([]);
     });
+
+test("every day on the wheel shows whole beside seconds", async ({ page }) => {
+  await page.setViewportSize({ width: 280, height: 800 });
+  await open(page, "April 9, 2026 3:07:09pm UTC");
+  test.skip(!(await usesTouch(page)), "Wheels are for a finger");
+  await expect
+    .poll(() =>
+      wheel(page, "date").evaluate((element) =>
+        [...element.children].every(
+          (row) => row.scrollWidth <= row.clientWidth,
+        ),
+      ),
+    )
+    .toBe(true);
+});
 
 test("wheels in the editor correct a detected time", async ({ page }) => {
   await open(page, "April 9, 2026 3:07:09pm UTC", "24");
