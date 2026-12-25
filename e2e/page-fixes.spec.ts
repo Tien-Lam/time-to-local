@@ -43,6 +43,55 @@ test("both times stay in sight while a timezone is being typed", async ({
   await expect(page.locator(".sky-city")).toHaveText(["UTC", "Paris"]);
 });
 
+test("a name left unfinished says so, and never shows or saves another timezone", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await enterZone(page, "Asia/Tokyo");
+  await page
+    .getByLabel("Message with a date or time")
+    .fill("April 9, 2026 3pm UTC");
+  const target = page.locator("#target-zone");
+  const time = page.locator(".hero-time");
+  await expect(time).toHaveText(/12:00 am/i);
+  for (const key of ["Escape", "Enter", "Tab"]) {
+    // On the way it passes through "CAT", a timezone.
+    await target.fill("");
+    await target.fill("Asia/Tokyo");
+    await target.press("Tab");
+    await target.focus();
+    await page.keyboard.type("Catania");
+    await expect(target).toHaveValue("Catania");
+    await expect(time).toHaveText(/12:00 am/i);
+    await target.press(key);
+    await expect(target).toHaveAttribute("aria-invalid", "true");
+    await expect(time).toHaveCount(0);
+    // The Tab key lands on something that stays.
+    expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe(
+      "BODY",
+    );
+  }
+  await page.reload();
+  await expect(target).toHaveValue("Tokyo");
+});
+
+test("a chosen timezone can be pressed and replaced again", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto("/#time");
+  const to = page.locator("#pick-to");
+  await press(page, isMobile)("#pick-to");
+  await page.keyboard.type("Lond");
+  await page.getByRole("option", { name: "London" }).first().click();
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await expect(to).toBeFocused();
+  await press(page, isMobile)("#pick-to");
+  await expect(to).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.type("Tokyo");
+  await expect(to).toHaveValue("Tokyo");
+});
+
 test("the logo keeps the message", async ({ page }) => {
   await page.goto("/");
   const input = page.getByLabel("Message with a date or time");
@@ -106,6 +155,41 @@ test("a 24-hour time typed into a 12-hour field is taken as meant", async ({
     for (const digit of typed) await page.keyboard.press(digit);
     await expect(time).toHaveText(shown);
   }
+});
+
+test("typing through the seconds is no 24-hour time", async ({ page }) => {
+  await page.goto("/");
+  await enterZone(page, "UTC");
+  await page
+    .getByLabel("Message with a date or time")
+    .fill("April 9, 2026 3:15:30pm UTC");
+  await segment(page, "Time format", "12").click();
+  await page.locator(".detected-trigger").first().click();
+  await page.locator('.date-time-time [data-type="hour"]').click();
+  for (const digit of "23015") await page.keyboard.press(digit);
+  await expect(page.locator(".hero-time")).toHaveText(/2:30:15 pm/i);
+});
+
+test("a 24-hour time from a phone keyboard, which names no keys", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "Uses Chromium's input protocol.");
+  await page.goto("/#time");
+  await segment(page, "Time format", "12").click();
+  await page.locator('.date-time-time [data-type="hour"]').click();
+  const keyboard = await page.context().newCDPSession(page);
+  for (const text of "1530") {
+    await keyboard.send("Input.dispatchKeyEvent", {
+      type: "rawKeyDown",
+      key: "Unidentified",
+      windowsVirtualKeyCode: 229,
+    });
+    await keyboard.send("Input.insertText", { text });
+  }
+  await expect(page.locator(".sky .hero-time").first()).toHaveText(
+    /^3:30 pm$/i,
+  );
 });
 
 test("a day past the end of its month gives one date everywhere", async ({

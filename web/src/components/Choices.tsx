@@ -2,6 +2,7 @@ import { ResizeSafePopover } from "./ResizeSafePopover";
 import {
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -157,21 +158,30 @@ export function AppearanceChoice({
 
 /** Pressing a field that holds a timezone is asking for another one: its text
  * is selected, so that typing replaces it, and the list opens. */
-function ZoneInput(props: ComponentProps<typeof Input>) {
+function ZoneInput({
+  typed,
+  ...props
+}: ComponentProps<typeof Input> & {
+  /** The text is being written, rather than a finished choice. */
+  typed: boolean;
+}) {
   const list = useContext(ComboBoxStateContext);
   const entering = useRef(false);
   return (
     <Input
       {...props}
       onPointerDown={({ currentTarget }) => {
-        entering.current = document.activeElement !== currentTarget;
+        entering.current =
+          document.activeElement !== currentTarget || (!list?.isOpen && !typed);
       }}
       onClick={({ currentTarget }) => {
         // A second press places the caret, and a drag selects a part.
-        if (!entering.current) return;
-        entering.current = false;
-        if (currentTarget.selectionStart === currentTarget.selectionEnd)
+        if (
+          entering.current &&
+          currentTarget.selectionStart === currentTarget.selectionEnd
+        )
           currentTarget.setSelectionRange(0, currentTarget.value.length);
+        entering.current = false;
         if (!list?.isOpen) list?.open(null, "manual");
       }}
     />
@@ -187,14 +197,15 @@ export function ZoneChoice({
   describedBy,
   invalid,
   triggerLabel,
-  onEditingChange,
+  onTypingChange,
 }: ChoiceProps & {
   placeholder: string;
   describedBy?: string;
   invalid?: boolean;
   triggerLabel: string;
-  /** Whether the text is being typed, and may not name a timezone yet. */
-  onEditingChange?: (editing: boolean) => void;
+  /** Whether a name is being typed with its suggestions open. It may not name
+   * a timezone yet. */
+  onTypingChange?: (typing: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
   // React Aria builds ListBox collections even while their popovers are closed.
@@ -209,6 +220,11 @@ export function ZoneChoice({
    * the other choices as soon as it named one. */
   const [typed, setTyped] = useState(false);
   const [draft, setDraft] = useState(value);
+  const typing = open && typed;
+  const reportTyping = useRef(onTypingChange);
+  reportTyping.current = onTypingChange;
+  // Before the Tab key moves on, so that it lands on what stays.
+  useLayoutEffect(() => reportTyping.current?.(typing), [typing, draft]);
   const selectedOptions = useMemo(
     () => timezoneOptions.filter((option) => option.id === optionId(value)),
     [value],
@@ -253,6 +269,7 @@ export function ZoneChoice({
           setQuery(next);
           setTyped(true);
           setChoicesLoaded(true);
+          onTypingChange?.(true);
           commit(next);
         }
       }}
@@ -272,6 +289,7 @@ export function ZoneChoice({
     >
       <Group className="choice-control">
         <ZoneInput
+          typed={typed}
           id={id}
           placeholder={placeholder}
           aria-describedby={describedBy}
@@ -285,15 +303,15 @@ export function ZoneChoice({
             // that changes the text/caret while the user starts an edit.
             setDraft(displayValue);
             setEditing(true);
-            onEditingChange?.(true);
             diagnostic("ui.zone-focus", {
               field: id === "target-zone" ? "target-zone" : "source-zone",
             });
           }}
-          onBlur={() => {
+          onBlur={({ currentTarget }) => {
+            // Another window took over. The field is still in use here.
+            if (document.activeElement === currentTarget) return;
             setEditing(false);
             setTyped(false);
-            onEditingChange?.(false);
           }}
         />
         <Button

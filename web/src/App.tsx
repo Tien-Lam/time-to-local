@@ -82,6 +82,7 @@ const currentView = (): View =>
       : "message";
 
 const ZONE_KEYS = ["target", "source", "pickFrom", "pickTo"] as const;
+type ZoneKey = (typeof ZONE_KEYS)[number];
 
 /** Examples about a month ahead, so that none of them is in the past. */
 function example(index: number): string {
@@ -133,6 +134,15 @@ export default function App({ booting = false }: AppProps) {
     booting ? DEFAULTS : loadPreferences(),
   );
   const savedZones = useRef<Partial<Preferences>>({});
+  /** Zones as they were before a name was typed. "Catania" passes through
+   * "CAT", which must not stay behind when the rest names no timezone. */
+  const settledZones = useRef<Partial<Preferences>>({});
+  const typingZone = useRef<ZoneKey>(undefined);
+  function typeZone(key: ZoneKey, typing: boolean) {
+    if (typing === (typingZone.current === key)) return;
+    typingZone.current = typing ? key : undefined;
+    settledZones.current[key] = savedZones.current[key];
+  }
   /** What this tab last saved or loaded. */
   const savedPrefs = useRef<Preferences>(undefined);
   const [device, setDevice] = useState(() =>
@@ -234,7 +244,7 @@ export default function App({ booting = false }: AppProps) {
   const [typingTarget, setTypingTarget] = useState(false);
   const lastTarget = useRef<string>(undefined);
   const namedTarget = resolveZone(prefs.target, device);
-  if (namedTarget) lastTarget.current = namedTarget;
+  if (namedTarget && !typingTarget) lastTarget.current = namedTarget;
   const sourceZone = resolveZone(prefs.source, device),
     targetZone = namedTarget ?? (typingTarget ? lastTarget.current : undefined);
   const displayOptions: ConversionOptions = {
@@ -352,8 +362,11 @@ export default function App({ booting = false }: AppProps) {
     // Text that names no timezone is not saved. It must not hold up the other
     // choices either, as its field may be on another tab.
     for (const key of ZONE_KEYS)
-      if (resolveZone(prefs[key], device) !== undefined)
+      if (resolveZone(prefs[key], device) !== undefined) {
         savedZones.current[key] = prefs[key];
+        if (typingZone.current !== key) settledZones.current[key] = prefs[key];
+      } else if (settledZones.current[key] !== undefined)
+        savedZones.current[key] = settledZones.current[key];
     const next = { ...prefs, ...savedZones.current };
     const saved = savePreferences(
       withChanges(savedPrefs.current ?? next, next),
@@ -1024,6 +1037,7 @@ export default function App({ booting = false }: AppProps) {
             <PopoverVisibilityContext.Provider value>
               <SimpleConverter
                 picked={picked}
+                onTypingZone={typeZone}
                 onPick={(time) => {
                   clearCopy();
                   setPicked(time);
@@ -1290,7 +1304,10 @@ export default function App({ booting = false }: AppProps) {
                         invalidateDisplay();
                       }}
                       invalid={!targetZone}
-                      onEditingChange={setTypingTarget}
+                      onTypingChange={(typing) => {
+                        typeZone("target", typing);
+                        setTypingTarget(typing);
+                      }}
                       describedBy="target-zone-help"
                       placeholder={
                         initializing
@@ -1491,6 +1508,7 @@ export default function App({ booting = false }: AppProps) {
                   placeholder={`${zoneName(device)} (your timezone)`}
                   describedBy="source-zone-help"
                   invalid={!sourceZone}
+                  onTypingChange={(typing) => typeZone("source", typing)}
                   triggerLabel="Show source timezones"
                 />
                 <span className="field-note" id="source-zone-help">

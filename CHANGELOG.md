@@ -40,7 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Timezone fields find abbreviations and everyday names, such as PST, Pacific Time and California.
 - The logo no longer erases the message.
 - Changing a setting in one tab no longer undoes one changed in another.
-- Pick a time reads four typed digits, such as 1530, as a 24-hour time, and moves a day past the end of its month to the last day.
+- Pick a time reads a typed afternoon time such as 1530 as a 24-hour time, and moves a day past the end of its month to the last day.
 - A date after a city is no longer dropped when the city is in lower case, follows "at", or stands before a numeric date or "next Friday".
 
 ### Removed

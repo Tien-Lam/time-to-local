@@ -143,3 +143,9 @@ test("saving keeps what another tab has changed meanwhile", () => {
   savePreferences(withChanges(opened, { ...opened, pickTo: "Paris" }));
   expect(stored()).toMatchObject({ pickFrom: "Tokyo", pickTo: "Paris" });
 });
+
+test("Victoria is not guessed, as the city in Canada has another clock", () => {
+  expect(resolveZone("Victoria", "")).toBeUndefined();
+  expect(resolveZone("Victoria, Australia", "")).toBe("Australia/Melbourne");
+  expect(searchZones("Victoria")[0].id).toBe("Victoria, Australia");
+});

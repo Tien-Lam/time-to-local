@@ -461,10 +461,6 @@ test("timezone search preserves freeform offsets and recovers from empty and inv
   await expect(page.locator('[role="option"][data-value]')).toHaveCount(0);
   await target.press("Escape");
   await expect(target).toHaveValue("Definitely/Not-A-Timezone");
-  // The result waits while a name is being typed, and goes once it is left.
-  await expect(page.locator(".hero-time")).toHaveText(/3:00 pm/i);
-  await expect(page.getByRole("alert")).toHaveCount(0);
-  await target.press("Tab");
   await expect(target).toHaveAttribute("aria-invalid", "true");
   await expect(page.locator(".result")).toHaveCount(0);
   await expect(page.getByRole("alert")).toContainText(/timezone/i);

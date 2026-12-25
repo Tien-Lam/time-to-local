@@ -195,8 +195,12 @@ export const stateNames: {
   .filter(([name]) => !cities.has(normalizeName(name)))
   .flatMap(([state, code, ...zones]) => {
     const shown =
-      { Washington: "Washington State", Georgia: "Georgia, US" }[state] ??
-      state;
+      {
+        Washington: "Washington State",
+        Georgia: "Georgia, US",
+        // The city in Canada is on another clock.
+        Victoria: "Victoria, Australia",
+      }[state] ?? state;
     return zones.map((zone) => ({
       name:
         zones.length === 1

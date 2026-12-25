@@ -181,7 +181,8 @@ export function DateTimeChoice({
       });
       return;
     }
-    if (!/^\d$/.test(event.data ?? "")) {
+    // "2 30 15" ends in seconds, which are no part of such a time.
+    if (part === "second" || !/^\d$/.test(event.data ?? "")) {
       digits.current = "";
       return;
     }
@@ -217,7 +218,9 @@ export function DateTimeChoice({
           digits.current = "";
         }}
         onKeyDown={({ key }) => {
-          if (key.length > 1) digits.current = "";
+          // Phone keyboards do not say which key it was, also for a digit.
+          if (key.length > 1 && key !== "Unidentified" && key !== "Process")
+            digits.current = "";
         }}
       >
         <DatePicker
