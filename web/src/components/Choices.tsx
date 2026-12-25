@@ -8,6 +8,7 @@ import {
   useState,
   type ComponentProps,
 } from "react";
+import { flushSync } from "react-dom";
 import {
   Select,
   SelectValue,
@@ -160,10 +161,13 @@ export function AppearanceChoice({
  * is selected, so that typing replaces it, and the list opens. */
 function ZoneInput({
   typed,
+  onLeave,
   ...props
 }: ComponentProps<typeof Input> & {
   /** The text is being written, rather than a finished choice. */
   typed: boolean;
+  /** The Tab key is about to move on, and no suggestion is in focus. */
+  onLeave: () => void;
 }) {
   const list = useContext(ComboBoxStateContext);
   const entering = useRef(false);
@@ -173,6 +177,10 @@ function ZoneInput({
       onPointerDown={({ currentTarget }) => {
         entering.current =
           document.activeElement !== currentTarget || (!list?.isOpen && !typed);
+      }}
+      onKeyDown={({ key }) => {
+        if (key === "Tab" && list?.selectionManager.focusedKey == null)
+          onLeave();
       }}
       onMouseUp={(event) => {
         // Safari would now place the caret in the text that focusing selected.
@@ -306,6 +314,9 @@ export function ZoneChoice({
       <Group className="choice-control">
         <ZoneInput
           typed={typed}
+          // What an unfinished name takes away must be gone before the browser
+          // looks for the next control.
+          onLeave={() => flushSync(() => onTypingChange?.(false))}
           id={id}
           placeholder={placeholder}
           aria-describedby={describedBy}

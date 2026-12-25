@@ -38,72 +38,87 @@ export async function verifyProductionFixtures(page: Page) {
     },
     { asset, fixtures },
   );
-  for (let i = 0; i < fixtures.length; i++) {
-    const f = fixtures[i],
-      output = outputs[i];
-    expect(output.error, f.name).toBeUndefined();
-    expect(
-      output.conversion.results.flatMap((r: any) =>
-        r.instant ? [r.instant] : [],
-      ),
-      f.name,
-    ).toEqual(f.instants);
-    expect(
-      output.conversion.results.flatMap((r: any) =>
-        r.dateOnly ? [r.dateOnly] : [],
-      ),
-      f.name,
-    ).toEqual(("dates" in f ? f.dates : []) || []);
+  // One comparison for all of them. Playwright records every expect() as a step,
+  // and thousands of those took longer than the conversions.
+  const actual: Record<string, unknown>[] = [];
+  const expected: Record<string, unknown>[] = [];
+  fixtures.forEach((f, i) => {
+    const { error, conversion } = outputs[i];
+    const results: any[] = conversion?.results ?? [];
+    const got: Record<string, unknown> = { name: f.name, error };
+    const want: Record<string, unknown> = { name: f.name, error: undefined };
+    const compare = (key: string, value: unknown, wanted: unknown) => {
+      got[key] = value;
+      want[key] = wanted;
+    };
+    /** The whole text stands in the difference when it lacks the part. */
+    const contains = (key: string, text: string, part: string) =>
+      compare(key, text.includes(part) ? part : text, part);
+    compare(
+      "instants",
+      results.flatMap((r) => (r.instant ? [r.instant] : [])),
+      f.instants,
+    );
+    compare(
+      "dates",
+      results.flatMap((r) => (r.dateOnly ? [r.dateOnly] : [])),
+      ("dates" in f ? f.dates : []) || [],
+    );
     if ("endpoints" in f)
-      expect(
-        output.conversion.results.map((r: any) => String(r.endpoint)),
-        f.name,
-      ).toEqual(f.endpoints);
+      compare(
+        "endpoints",
+        results.map((r) => String(r.endpoint)),
+        f.endpoints,
+      );
     if ("sourceIndices" in f)
-      expect(
-        output.conversion.results.map((r: any) => r.sourceIndex),
-        f.name,
-      ).toEqual(f.sourceIndices);
+      compare(
+        "sourceIndices",
+        results.map((r) => r.sourceIndex),
+        f.sourceIndices,
+      );
     if ("originals" in f)
-      expect(
-        output.conversion.results.map((r: any) => r.original),
-        f.name,
-      ).toEqual(f.originals);
+      compare(
+        "originals",
+        results.map((r) => r.original),
+        f.originals,
+      );
     if ("assumptions" in f)
-      expect(
-        output.conversion.results.map((r: any) => r.assumptions),
-        f.name,
-      ).toEqual(f.assumptions);
+      compare(
+        "assumptions",
+        results.map((r) => r.assumptions),
+        f.assumptions,
+      );
     if ("sourceZones" in f)
-      expect(
-        output.conversion.results.map((r: any) => r.sourceZone),
-        f.name,
-      ).toEqual(f.sourceZones);
+      compare(
+        "sourceZones",
+        results.map((r) => r.sourceZone),
+        f.sourceZones,
+      );
     if (f.rangeIds !== undefined)
-      expect(
-        output.conversion.results.map((r: any) => r.rangeId),
-        f.name,
-      ).toEqual(f.rangeIds.map((id: string | null) => id ?? undefined));
+      compare(
+        "rangeIds",
+        results.map((r) => r.rangeId),
+        f.rangeIds.map((id: string | null) => id ?? undefined),
+      );
     if (f.interpretations !== undefined)
-      expect(
-        output.conversion.results.map((r: any) => r.interpretation),
-        f.name,
-      ).toEqual(
+      compare(
+        "interpretations",
+        results.map((r) => r.interpretation),
         f.interpretations.map((value: string | null) => value ?? undefined),
       );
     if ("assumption" in f)
-      expect(
-        output.conversion.results.flatMap((r: any) => r.assumptions).join("\n"),
-        f.name,
-      ).toContain(f.assumption!);
+      contains(
+        "assumption",
+        results.flatMap((r) => r.assumptions).join("\n"),
+        f.assumption!,
+      );
     if ("occurrences" in f)
-      expect(output.conversion.results[0].occurrences, f.name).toBe(
-        f.occurrences!,
-      );
-    if ("warning" in f)
-      expect(output.conversion.warnings.join("\n"), f.name).toContain(
-        f.warning!,
-      );
-    else expect(output.conversion.warnings, f.name).toEqual([]);
-  }
+      compare("occurrences", results[0]?.occurrences, f.occurrences);
+    const warnings: string[] = conversion?.warnings ?? [];
+    if ("warning" in f) contains("warnings", warnings.join("\n"), f.warning!);
+    else compare("warnings", warnings, []);
+    actual.push(got);
+    expected.push(want);
+  });
+  expect(actual).toEqual(expected);
 }
