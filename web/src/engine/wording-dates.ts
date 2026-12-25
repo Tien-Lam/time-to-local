@@ -45,7 +45,7 @@ export const DATES: Rule[] = [
   // "Room 7 May 14" is on 14 May, not in 2014.
   [
     rule(
-      `(?<keep>\\b(?:booth|court|floor|gate|hall|level|pier|platform|room|stage|studio|suite|table|track)[ \\t])\\d{1,3}(?=,?[ \\t]${month}[ \\t]\\d{1,2}\\b)`,
+      `(?<keep>\\b(?:bay|booth|court|floor|gate|hall|level|pier|platform|room|section|stage|studio|suite|table|track)[ \\t])\\d{1,3}(?=,?[ \\t]${month}[ \\t]\\d{1,2}\\b)`,
     ),
     () => "#",
   ],

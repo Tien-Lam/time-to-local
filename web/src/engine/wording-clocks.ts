@@ -457,7 +457,7 @@ export const OFFSETS: Rule[] = [
 
 const zoneToken = `(?:${abbreviations}|${offset}|${iana})`;
 const DAY_THEN_ZONE = rule(
-  `^\\S+[ \\t]or[ \\t]\\S+(?:[ \\t][ap]\\.?m\\b\\.?)?,?[ \\t](?:on[ \\t])?(?:today|tomorrow|${weekday})[ \\t]\\(?${zoneToken}\\b`,
+  `^\\S+[ \\t]or[ \\t]\\S+(?:[ \\t][ap]\\.?m\\b\\.?)?,?[ \\t](?:on[ \\t])?(?:today|tomorrow|${weekday})[ \\t](?:\\(?${zoneToken}\\b|in[ \\t][a-z])`,
   "i",
 );
 /** Labels in front of a time: "London: 4pm", "EMEA: 15:00 CEST". */

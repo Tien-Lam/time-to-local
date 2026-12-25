@@ -698,6 +698,26 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
           tag.startsWith("chronoshift/iso-offset:"),
       ),
     );
+    // "Noon-2pm PT Friday" is on Friday, and "noon to midnight
+    // Friday" ends with that day.
+    const endNamesDay =
+      result.end.isCertain("weekday") &&
+      !result.start.isCertain("weekday") &&
+      // "9am to Friday 5pm" starts today, and so does "PDT 3pm to JST noon
+      // Friday", where spaces stand for a timezone that the end has of its own.
+      /^\W*(?:at[ \t]+)?(?:\d|noon|midnight)/i.test(to.text) &&
+      !/[ \t]{3}/.test(between + to.text) &&
+      ![...from.start.tags()].some((tag) =>
+        /^casualReference\/(?!noon|midnight|morning|afternoon|evening)/.test(
+          tag,
+        ),
+      );
+    if (endNamesDay) {
+      for (const part of dateParts)
+        result.start.imply(part, result.end.get(part)!);
+      result.start.assign("weekday", result.end.get("weekday")!);
+      result.end.delete(["weekday"]);
+    }
     endWithinHalfDay(`${from.text} ${to.text}`, result.start, result.end);
     let startReference = referenceDateParts(from.start);
     let endReference = referenceDateParts(to.start);
@@ -722,23 +742,7 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
       c.imply("month", date.month);
       c.imply("day", date.day);
     };
-    // "Noon-2pm PT Friday" is on Friday.
-    const endNamesDay =
-      result.end.isCertain("weekday") &&
-      !result.start.isCertain("weekday") &&
-      // "9am to Friday 5pm" starts today, and so does "PDT 3pm to JST noon
-      // Friday", where spaces stand for a timezone that the end has of its own.
-      /^\W*(?:at[ \t]+)?(?:\d|noon|midnight)/i.test(to.text) &&
-      !/[ \t]{3}/.test(between + to.text) &&
-      ![...from.start.tags()].some((tag) =>
-        /^casualReference\/(?!noon|midnight|morning|afternoon|evening)/.test(
-          tag,
-        ),
-      );
-    if (
-      !result.start.isCertain("day") &&
-      (result.end.isCertain("day") || endNamesDay)
-    ) {
+    if (!result.start.isCertain("day") && result.end.isCertain("day")) {
       let date = dateOf(result.end);
       // "Midnight to 2am tonight": the start is in the same night.
       const starts = result.start.get("hour")!;

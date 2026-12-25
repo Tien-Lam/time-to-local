@@ -24496,5 +24496,47 @@
     "sourceZone": "America/New_York",
     "instants": ["2026-12-30T01:00:00Z"],
     "warning": "29 December 2026 is a Tuesday, not a Friday"
+  },
+  {
+    "name": "review 3: noon to midnight Saturday",
+    "text": "noon to midnight Saturday",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-11T16:00:00Z", "2026-04-12T04:00:00Z"]
+  },
+  {
+    "name": "review 3: 8pm-midnight ET on Saturday",
+    "text": "8pm-midnight ET on Saturday",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-12T00:00:00Z", "2026-04-12T04:00:00Z"]
+  },
+  {
+    "name": "review 3: 6pm until midnight PT Friday",
+    "text": "6pm until midnight PT Friday",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-11T01:00:00Z", "2026-04-11T07:00:00Z"]
+  },
+  {
+    "name": "review 3: noon to 1:30 ET Friday",
+    "text": "noon to 1:30 ET Friday",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-10T16:00:00Z", "2026-04-10T17:30:00Z"]
+  },
+  {
+    "name": "review 3: 3 or 4pm tomorrow in Tokyo",
+    "text": "3 or 4pm tomorrow in Tokyo",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-09T07:00:00Z"]
+  },
+  {
+    "name": "review 3: 3pm ET in Section 9 May 5",
+    "text": "3pm ET in Section 9 May 5",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-05-05T19:00:00Z"]
   }
 ]
