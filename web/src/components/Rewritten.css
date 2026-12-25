@@ -68,3 +68,12 @@
   color: var(--muted);
   font-size: var(--text-small);
 }
+.reading-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  margin: 4px 0 0;
+  color: var(--caution);
+  font-size: var(--text-small);
+}

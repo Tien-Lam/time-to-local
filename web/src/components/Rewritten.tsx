@@ -1,3 +1,6 @@
+import type { ConversionOptions, TimeResult } from "../engine/types";
+import { assumedDate, humanDate } from "../engine/presentation";
+import { ActionButton } from "./ui/ActionButton";
 import type { Passage } from "../engine/rewrite";
 import { clockAt } from "../engine/pick";
 import { minuteOf, skyAt } from "./skyline";
@@ -51,6 +54,57 @@ export function Rewritten({
           Underlined times are as sent.
           {undated &&
             ` “${undated.text}” may be on another day. To convert it, set its date below.`}
+        </p>
+      )}
+    </>
+  );
+}
+
+const ORDERS = { mdy: "month/day", dmy: "day/month" } as const;
+
+/** How the converted dates were read, where the message leaves that open. */
+export function ReadingNotes({
+  results,
+  locale,
+  dateOrder,
+  onDateOrder,
+  onDate,
+}: {
+  results: readonly TimeResult[];
+  locale: string;
+  /** In use now. The message itself can settle on the other one. */
+  dateOrder: NonNullable<ConversionOptions["dateOrder"]>;
+  onDateOrder: (order: "mdy" | "dmy") => void;
+  onDate: () => void;
+}) {
+  const order = results.find(({ numericDate }) => numericDate)?.numericDate
+    ?.order;
+  const other = order === "mdy" ? "dmy" : "mdy";
+  const days = [
+    ...new Set(results.map(assumedDate).filter((day) => day !== undefined)),
+  ];
+  return (
+    <>
+      {order && (
+        <p className="reading-note">
+          Read as {ORDERS[order]}
+          {order === dateOrder && (
+            <ActionButton
+              type="button"
+              className="text-button"
+              onPress={() => onDateOrder(other)}
+            >
+              Use {ORDERS[other]}
+            </ActionButton>
+          )}
+        </p>
+      )}
+      {days.length > 0 && (
+        <p className="reading-note">
+          Assuming {days.map((day) => humanDate(day, locale)).join(" and ")}
+          <ActionButton type="button" className="text-button" onPress={onDate}>
+            Change date
+          </ActionButton>
         </p>
       )}
     </>

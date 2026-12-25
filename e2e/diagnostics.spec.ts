@@ -271,6 +271,8 @@ cacheTest(
     await page
       .getByRole("combobox", { name: "Convert to", exact: true })
       .click();
+    // The open list hides the rest of the page from the queries below.
+    await page.keyboard.press("Escape");
     await expect(page.locator(".message.warning")).toContainText(
       "Offline assets could not be confirmed.",
     );

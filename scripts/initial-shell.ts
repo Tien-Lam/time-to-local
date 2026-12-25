@@ -17,13 +17,9 @@ Bun.plugin({
   },
 });
 
-export async function initialShell(base: string) {
+export async function initialShell() {
   const { default: App } = await import("../web/src/App.tsx");
   return renderToString(
-    createElement(
-      StrictMode,
-      null,
-      createElement(App, { booting: true, base }),
-    ),
+    createElement(StrictMode, null, createElement(App, { booting: true })),
   );
 }

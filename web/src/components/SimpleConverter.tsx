@@ -35,15 +35,19 @@ function ZoneField({
   label,
   value,
   device,
+  typing,
+  onTyping,
   onChange,
 }: {
   id: string;
   label: string;
   value: string;
   device: string;
+  typing: boolean;
+  onTyping: (typing: boolean) => void;
   onChange: (value: string) => void;
 }) {
-  const known = resolveZone(value, device) !== undefined;
+  const known = typing || resolveZone(value, device) !== undefined;
   return (
     <>
       <label htmlFor={id}>{label}</label>
@@ -54,6 +58,7 @@ function ZoneField({
         onChange={onChange}
         placeholder={`${zoneName(device)} (your timezone)`}
         invalid={!known}
+        onTypingChange={onTyping}
         triggerLabel={`Show timezones to convert ${label.toLowerCase()}`}
       />
     </>
@@ -74,6 +79,7 @@ export function SimpleConverter({
   locale,
   copyState,
   onCopy,
+  onTypingZone,
 }: {
   /** Undefined follows the present. */
   picked: PickedTime | undefined;
@@ -84,6 +90,7 @@ export function SimpleConverter({
   locale: string;
   copyState: CopyState;
   onCopy: (result: TimeResult, options: ConversionOptions) => void;
+  onTypingZone: (key: "pickFrom" | "pickTo", typing: boolean) => void;
 }) {
   const [now, setNow] = useState(() => new Date().toISOString());
   useEffect(() => {
@@ -100,14 +107,25 @@ export function SimpleConverter({
       window.removeEventListener("focus", refresh);
     };
   }, [picked]);
-  const from = resolveZone(choices.pickFrom, device);
-  const to = resolveZone(choices.pickTo, device);
-  // The fields keep showing a date while a timezone's name is being typed.
-  const lastFrom = useRef(from ?? device);
-  if (from) lastFrom.current = from;
-  const civil = picked?.civil ?? clockAt(now, lastFrom.current);
+  // Everything waits in place while a timezone's name is being typed.
+  const [typing, setTyping] = useState<"from" | "to">();
+  const namedFrom = resolveZone(choices.pickFrom, device);
+  const namedTo = resolveZone(choices.pickTo, device);
+  const lastFrom = useRef(namedFrom ?? device);
+  const lastTo = useRef(namedTo ?? device);
+  // "Catania" passes through "CAT", which is not a choice.
+  if (namedFrom && typing !== "from") lastFrom.current = namedFrom;
+  if (namedTo && typing !== "to") lastTo.current = namedTo;
+  const type = (side: "from" | "to", active: boolean) => {
+    onTypingZone(side === "from" ? "pickFrom" : "pickTo", active);
+    setTyping((now) => (active ? side : now === side ? undefined : now));
+  };
+  const shownFrom = namedFrom ?? lastFrom.current;
+  const from = namedFrom ?? (typing === "from" ? lastFrom.current : undefined);
+  const to = namedTo ?? (typing === "to" ? lastTo.current : undefined);
+  const civil = picked?.civil ?? clockAt(now, shownFrom);
   const options: ConversionOptions = {
-    sourceZone: lastFrom.current,
+    sourceZone: shownFrom,
     targetZone: to ?? device,
     hourCycle: choices.hourCycle,
     // The result counts in the same calendar as the fields.
@@ -184,6 +202,8 @@ export function SimpleConverter({
             label="From"
             value={choices.pickFrom}
             device={device}
+            typing={typing === "from"}
+            onTyping={(next) => type("from", next)}
             onChange={(pickFrom) => onChoose({ pickFrom })}
           />
           <ZoneField
@@ -191,6 +211,8 @@ export function SimpleConverter({
             label="To"
             value={choices.pickTo}
             device={device}
+            typing={typing === "to"}
+            onTyping={(next) => type("to", next)}
             onChange={(pickTo) => onChoose({ pickTo })}
           />
           <ActionButton
@@ -223,7 +245,7 @@ export function SimpleConverter({
               ground={here && <span>{here.zone}</span>}
             >
               <div className="result-output">
-                <p className="sky-city">{zoneName(lastFrom.current)}</p>
+                <p className="sky-city">{zoneName(shownFrom)}</p>
                 <HeroTime time={clock.time} />
                 <p className="result-date">{clock.date}</p>
                 {!repeats && results[0]?.interpretation && (

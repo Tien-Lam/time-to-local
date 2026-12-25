@@ -387,10 +387,6 @@ main > :not(.workspace),
   min-width: 0;
   scroll-margin-top: 16px;
 }
-#settings-title:focus-visible + .target-field {
-  outline: 2px solid var(--focus);
-  outline-offset: 3px;
-}
 .result-heading {
   display: flex;
   align-items: center;
@@ -398,11 +394,12 @@ main > :not(.workspace),
   flex-wrap: wrap;
   gap: 8px 12px;
 }
-.settings-shortcut.action-button {
-  margin-block: -8px;
-  margin-inline-end: -12px;
-  flex-shrink: 0;
-  color: var(--muted);
+/* Above what it changes, so that it needs no way back to. */
+.result-heading > .target-field {
+  flex: 0 1 26rem;
+}
+.live-indicator:empty {
+  display: none;
 }
 .live-indicator {
   display: inline-flex;
@@ -717,14 +714,6 @@ footer .text-button {
   .input-heading h2 {
     color: var(--muted);
     font-size: var(--text-body);
-  }
-  /* The message says where and when, and the skies follow it at once. */
-  .result-heading {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
 }
 .muted {
@@ -1088,14 +1077,14 @@ footer p {
 .about-page h1 {
   font-size: 1.625rem;
   line-height: 1.3;
-  margin: 0 0 20px;
+  margin-block: 0 20px;
 }
 .about-page h2 {
   font-size: 1.125rem;
-  margin: 28px 0 8px;
+  margin-block: 28px 8px;
 }
 .about-page p {
-  margin: 0 0 12px;
+  margin-block: 0 12px;
 }
 .about-page footer {
   margin-top: 24px;
@@ -1158,10 +1147,12 @@ footer p {
   }
 }
 @media (max-width: 819px) {
-  /* The jump link takes the place of a status that adds nothing: ambiguity
-     has its own notice just below. */
-  .result-heading:has(.settings-shortcut)
-    .live-indicator:is([data-state="ready"], [data-state="ambiguous"]) {
+  /* The skies say as much, and ambiguity has its own notice just below. */
+  .result-heading > .target-field {
+    flex: 1 1 100%;
+  }
+  .result-heading
+    > .live-indicator:is([data-state="ready"], [data-state="ambiguous"]) {
     display: none;
   }
 }
@@ -1285,13 +1276,6 @@ footer p {
   margin-top: 8px;
   color: var(--muted);
 }
-.choice-guidance {
-  padding: 12px 12px 4px;
-  margin: 0;
-  font-size: var(--text-small);
-  line-height: 1.5;
-  color: var(--muted);
-}
 @media (max-width: 359px) {
   .header-tools {
     gap: 8px;
@@ -1402,6 +1386,15 @@ footer p {
     gap: 8px;
   }
   .target-field > .field-note {
+    grid-column: 1;
+  }
+}
+@container (max-width: 18rem) {
+  .result-heading > .target-field {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .result-heading > .target-field > .field-note {
     grid-column: 1;
   }
 }

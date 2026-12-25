@@ -1230,13 +1230,17 @@ test("example sequence fills directly, advances on repeated pointer and keyboard
   await input.fill("User draft: April 9, 2026 3pm UTC");
   await beginMotionProbe(page, [".example-button"]);
   await button.click();
-  await expect(input).toHaveValue("April 9, 2026 3pm in Tokyo");
+  await expect(input).toHaveValue(/^\w+ \d+, \d{4} 3pm in Tokyo$/);
+  // No example is in the past.
+  expect(
+    Date.parse((await input.inputValue()).split(" 3pm")[0]),
+  ).toBeGreaterThan(Date.now());
   await expect(input).toBeFocused();
   await expect(button).not.toHaveAttribute("aria-haspopup");
   await expect(page.getByRole("menu")).toHaveCount(0);
   await button.focus();
   await page.keyboard.press("Enter");
-  await expect(input).toHaveValue("April 9, 2026 9am–11am UTC");
+  await expect(input).toHaveValue(/^\w+ \d+, \d{4} 9am–11am UTC$/);
   await expect(input).toBeFocused();
   await button.focus();
   await page.keyboard.press("Space");

@@ -25,17 +25,19 @@ import {
 } from "./engine/choices";
 import { clockName, rewriteMessage, rewrittenText } from "./engine/rewrite";
 import { ResultCard } from "./components/Results";
-import { Rewritten } from "./components/Rewritten";
+import { ReadingNotes, Rewritten } from "./components/Rewritten";
 import { ReadingQuestion } from "./components/ReadingQuestion";
 import { CopyFeedback } from "./components/ConvertedTime";
 import { resolveZone, zoneName } from "./engine/zones";
 import {
   DEFAULTS,
+  defaultPreferences,
   type Preferences,
   deviceTimezone,
   loadPreferences,
   resetPreferences,
   savePreferences,
+  withChanges,
 } from "./platform/preferences";
 import {
   clearAbandonedShares,
@@ -80,12 +82,24 @@ const currentView = (): View =>
       : "message";
 
 const ZONE_KEYS = ["target", "source", "pickFrom", "pickTo"] as const;
+type ZoneKey = (typeof ZONE_KEYS)[number];
 
-const examples = [
-  "April 9, 2026 3pm in Tokyo",
-  "April 9, 2026 9am–11am UTC",
-  "Tomorrow at 3pm in Tokyo",
-];
+/** Examples about a month ahead, so that none of them is in the past. */
+function example(index: number): string {
+  const ahead = new Date();
+  ahead.setDate(ahead.getDate() + 30);
+  const date = ahead.toLocaleDateString("en-US", {
+    calendar: "gregory",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+  return [
+    `${date} 3pm in Tokyo`,
+    `${date} 9am–11am UTC`,
+    "Tomorrow at 3pm in Tokyo",
+  ][index % 3];
+}
 const MESSAGE_COPY = "message";
 const RESET_NOTICE = "Preferences reset.";
 const UPDATE_STORAGE_WARNING =
@@ -93,13 +107,9 @@ const UPDATE_STORAGE_WARNING =
 
 export interface AppProps {
   booting?: boolean;
-  base?: string;
 }
 
-export default function App({
-  booting = false,
-  base = import.meta.env.BASE_URL,
-}: AppProps) {
+export default function App({ booting = false }: AppProps) {
   useTouchFeedback();
   const [initializing, setInitializing] = useState(booting);
   const [text, setText] = useState("");
@@ -124,6 +134,17 @@ export default function App({
     booting ? DEFAULTS : loadPreferences(),
   );
   const savedZones = useRef<Partial<Preferences>>({});
+  /** Zones as they were before a name was typed. "Catania" passes through
+   * "CAT", which must not stay behind when the rest names no timezone. */
+  const settledZones = useRef<Partial<Preferences>>({});
+  const typingZone = useRef<ZoneKey>(undefined);
+  function typeZone(key: ZoneKey, typing: boolean) {
+    if (typing === (typingZone.current === key)) return;
+    typingZone.current = typing ? key : undefined;
+    settledZones.current[key] = savedZones.current[key];
+  }
+  /** What this tab last saved or loaded. */
+  const savedPrefs = useRef<Preferences>(undefined);
   const [device, setDevice] = useState(() =>
     booting ? "UTC" : deviceTimezone(),
   );
@@ -177,7 +198,6 @@ export default function App({
   const inputFocused = useRef(false);
   /** Results whose details are unfolded, so a changed setting keeps them so. */
   const openDetails = useRef(new Set<string>());
-  const settingsHeading = useRef<HTMLHeadingElement>(null);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
   const [exampleIndex, setExampleIndex] = useState(0);
@@ -220,8 +240,13 @@ export default function App({
   const currentSourcePreference = useRef(prefs.source);
   currentSourcePreference.current = prefs.source;
   const shareRead = useRef(false);
+  // A half-typed name is no timezone. The results wait for one meanwhile.
+  const [typingTarget, setTypingTarget] = useState(false);
+  const lastTarget = useRef<string>(undefined);
+  const namedTarget = resolveZone(prefs.target, device);
+  if (namedTarget && !typingTarget) lastTarget.current = namedTarget;
   const sourceZone = resolveZone(prefs.source, device),
-    targetZone = resolveZone(prefs.target, device);
+    targetZone = namedTarget ?? (typingTarget ? lastTarget.current : undefined);
   const displayOptions: ConversionOptions = {
     sourceZone: sourceZone || device,
     targetZone: targetZone || device,
@@ -337,9 +362,17 @@ export default function App({
     // Text that names no timezone is not saved. It must not hold up the other
     // choices either, as its field may be on another tab.
     for (const key of ZONE_KEYS)
-      if (resolveZone(prefs[key], device) !== undefined)
+      if (resolveZone(prefs[key], device) !== undefined) {
         savedZones.current[key] = prefs[key];
-    setPreferenceError(!savePreferences({ ...prefs, ...savedZones.current }));
+        if (typingZone.current !== key) settledZones.current[key] = prefs[key];
+      } else if (settledZones.current[key] !== undefined)
+        savedZones.current[key] = settledZones.current[key];
+    const next = { ...prefs, ...savedZones.current };
+    const saved = savePreferences(
+      withChanges(savedPrefs.current ?? next, next),
+    );
+    if (saved) savedPrefs.current = next;
+    setPreferenceError(!saved);
   }, [initializing, prefs, device]);
   useLayoutEffect(() => {
     if (initializing) return;
@@ -946,7 +979,9 @@ export default function App({
       <header className="topbar">
         <a
           className="brand"
-          href={aboutOpen ? VIEWS[tab.current].hash : base}
+          // Within the page, as loading it again would lose the message.
+          href={VIEWS[aboutOpen ? tab.current : "message"].hash}
+          onClick={() => window.scrollTo(0, 0)}
           aria-label="Time to Local home"
         >
           <span className="brand-clock" aria-hidden="true" />
@@ -1002,6 +1037,7 @@ export default function App({
             <PopoverVisibilityContext.Provider value>
               <SimpleConverter
                 picked={picked}
+                onTypingZone={typeZone}
                 onPick={(time) => {
                   clearCopy();
                   setPicked(time);
@@ -1009,6 +1045,12 @@ export default function App({
                 choices={prefs}
                 onChoose={(choices) => {
                   clearCopy();
+                  // Swapped. An unfinished name has a timezone behind it too.
+                  if ("pickFrom" in choices && "pickTo" in choices) {
+                    const { pickFrom, pickTo } = settledZones.current;
+                    settledZones.current.pickFrom = pickTo;
+                    settledZones.current.pickTo = pickFrom;
+                  }
                   setPrefs((current) => ({ ...current, ...choices }));
                 }}
                 device={device}
@@ -1070,7 +1112,29 @@ export default function App({
                   </ActionButton>
                 </div>
               </div>
-              {rewriting && <Rewritten passages={passages} zone={targetZone} />}
+              {rewriting && (
+                <>
+                  <Rewritten passages={passages} zone={targetZone} />
+                  <ReadingNotes
+                    results={results.filter(({ instant }) =>
+                      passages.some(
+                        (passage) =>
+                          passage.kind === "converted" &&
+                          passage.instant === instant,
+                      ),
+                    )}
+                    locale={displayOptions.locale!}
+                    dateOrder={prefs.dateOrder}
+                    onDateOrder={(dateOrder) => {
+                      setPrefs({ ...prefs, dateOrder });
+                      invalidate();
+                      // The button goes away until the message is read again.
+                      inputHeading.current?.focus({ preventScroll: true });
+                    }}
+                    onDate={() => openInterpretation("reference-date")}
+                  />
+                </>
+              )}
               <label className="sr-only" htmlFor="message">
                 Message with a date or time
               </label>
@@ -1079,7 +1143,7 @@ export default function App({
                 hidden={rewriting}
                 id="message"
                 value={text}
-                placeholder="e.g. April 9, 2026 3pm in Tokyo"
+                placeholder="e.g. Tomorrow at 3pm in Tokyo"
                 onChange={(e) => {
                   const pasted = pastedWhole.current;
                   pastedWhole.current = false;
@@ -1166,7 +1230,7 @@ export default function App({
                       type="button"
                       className="example-button muted"
                       onPress={() => {
-                        edit(examples[exampleIndex % examples.length]);
+                        edit(example(exampleIndex));
                         setExampleIndex(exampleIndex + 1);
                         input.current?.focus();
                       }}
@@ -1225,6 +1289,7 @@ export default function App({
                   id="result-title"
                   ref={resultHeading}
                   tabIndex={-1}
+                  className="sr-only"
                   aria-label={
                     !initializing && targetZone
                       ? `Converted time in ${zoneName(targetZone)}`
@@ -1235,6 +1300,46 @@ export default function App({
                     ? `In ${zoneName(targetZone)}`
                     : "Converted time"}
                 </h2>
+                <div className="target-field">
+                  <label htmlFor="target-zone">Convert to</label>
+                  <div className="conversion-controls">
+                    <ZoneChoice
+                      id="target-zone"
+                      label="Convert to"
+                      value={prefs.target}
+                      onChange={(target) => {
+                        setPrefs({ ...prefs, target });
+                        invalidateDisplay();
+                      }}
+                      invalid={!targetZone}
+                      onTypingChange={(typing) => {
+                        typeZone("target", typing);
+                        setTypingTarget(typing);
+                      }}
+                      describedBy="target-zone-help"
+                      placeholder={
+                        initializing
+                          ? "Your timezone"
+                          : `${zoneName(device)} (your timezone)`
+                      }
+                      triggerLabel="Show target timezones"
+                    />
+                  </div>
+                  <span
+                    className={
+                      initializing || targetZone ? "sr-only" : "field-note"
+                    }
+                    id="target-zone-help"
+                  >
+                    {initializing
+                      ? "Preparing your timezone…"
+                      : targetZone
+                        ? targetZone.includes("/")
+                          ? targetZone
+                          : zoneName(targetZone)
+                        : "Choose a timezone or city from the list"}
+                  </span>
+                </div>
                 <StatusIndicator state={liveState}>
                   {initializing
                     ? "Preparing"
@@ -1246,23 +1351,10 @@ export default function App({
                           ? "Check input"
                           : liveState === "warning"
                             ? "Check time"
-                            : summary}
+                            : liveState === "idle"
+                              ? ""
+                              : summary}
                 </StatusIndicator>
-                {/* On one column the settings follow the results. */}
-                {(groups.length > 0 || (!!text.trim() && settingInvalid)) && (
-                  <ActionButton
-                    type="button"
-                    className="text-button settings-shortcut"
-                    onPress={() => {
-                      settingsHeading.current?.focus({ preventScroll: true });
-                      settingsHeading.current?.parentElement?.scrollIntoView({
-                        block: "start",
-                      });
-                    }}
-                  >
-                    Settings <ControlIcon name="down" />
-                  </ActionButton>
-                )}
               </div>
               <div role="status" className="sr-only">
                 {busy
@@ -1297,7 +1389,6 @@ export default function App({
                             ? "Finish typing to convert"
                             : "Ready to convert"}
                     </h3>
-                    <p>Date, time and timezone appear here.</p>
                   </div>
                 )}
               <div className="skies">
@@ -1371,51 +1462,9 @@ export default function App({
               aria-labelledby="settings-title"
               data-options-open={optionsOpen || undefined}
             >
-              <h2
-                id="settings-title"
-                className="sr-only"
-                ref={settingsHeading}
-                tabIndex={-1}
-              >
+              <h2 id="settings-title" className="sr-only">
                 Settings
               </h2>
-              <div className="target-field">
-                <label htmlFor="target-zone">Convert to</label>
-                <div className="conversion-controls">
-                  <ZoneChoice
-                    id="target-zone"
-                    label="Convert to"
-                    value={prefs.target}
-                    onChange={(target) => {
-                      holdHeight();
-                      setPrefs({ ...prefs, target });
-                      invalidateDisplay();
-                    }}
-                    invalid={!targetZone}
-                    describedBy="target-zone-help"
-                    placeholder={
-                      initializing
-                        ? "Your timezone"
-                        : `${zoneName(device)} (your timezone)`
-                    }
-                    triggerLabel="Show target timezones"
-                  />
-                </div>
-                <span
-                  className={
-                    initializing || targetZone ? "sr-only" : "field-note"
-                  }
-                  id="target-zone-help"
-                >
-                  {initializing
-                    ? "Preparing your timezone…"
-                    : targetZone
-                      ? targetZone.includes("/")
-                        ? targetZone
-                        : zoneName(targetZone)
-                      : "Choose a timezone or city from the list"}
-                </span>
-              </div>
               <SegmentedChoice
                 id="date-order"
                 label="Date order"
@@ -1467,6 +1516,7 @@ export default function App({
                   placeholder={`${zoneName(device)} (your timezone)`}
                   describedBy="source-zone-help"
                   invalid={!sourceZone}
+                  onTypingChange={(typing) => typeZone("source", typing)}
                   triggerLabel="Show source timezones"
                 />
                 <span className="field-note" id="source-zone-help">
@@ -1642,7 +1692,7 @@ export default function App({
                   setDetailedLogs(false);
                   setDetailedLogsChecked(false);
                   resetPreferences();
-                  setPrefs({ ...DEFAULTS });
+                  setPrefs(defaultPreferences());
                   setPicked(undefined);
                   setReferenceDate("");
                   referenceValidity.current = true;

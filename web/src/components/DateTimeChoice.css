@@ -11,6 +11,15 @@
 .date-time-time {
   flex: 4 1 8.5rem;
 }
+/* Without arrows they fit beside each other on the narrowest phones. */
+@media (pointer: coarse) {
+  .date-time-date {
+    flex-basis: 9.5rem;
+  }
+  .date-time-time {
+    flex-basis: 7.5rem;
+  }
+}
 .date-time .date-choice-label {
   margin-block: 0 6px;
 }

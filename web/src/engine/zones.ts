@@ -161,6 +161,79 @@ export const countryNames = Object.entries(COUNTRIES).map(([name, zone]) => ({
 for (const { name, zone } of placeNames)
   cities.set(normalizeName(name), new Set([zone]));
 
+const titled = (name: string) =>
+  name.replace(/\b\p{L}/gu, (letter) => letter.toUpperCase());
+/** "Pacific Time", for the zone behind it. */
+const REGION_TIMES = new Map(
+  Object.entries({ ...US_REGIONS, atlantic: "AT" }).map(([region, token]) => [
+    REGIONAL[token],
+    `${titled(region)} Time`,
+  ]),
+);
+/** Names of clocks that change with the season, by abbreviation. */
+export const REGIONAL_NAMES: Record<string, string> = Object.fromEntries(
+  Object.entries(REGIONAL).map(([token, zone]) => [
+    token,
+    token === "AET"
+      ? "Australian Eastern Time"
+      : token === "NZT"
+        ? "New Zealand Time"
+        : REGION_TIMES.get(zone)!,
+  ]),
+);
+/**
+ * States and provinces for a timezone field. One with two clocks is listed once
+ * for each. In a message they are read only after a city.
+ */
+export const stateNames: {
+  name: string;
+  state: string;
+  code: string;
+  zone: string;
+}[] = [...STATES, ...AUSTRALIAN_STATES]
+  // A place already goes by this name: the city of New York is in the state.
+  .filter(([name]) => !cities.has(normalizeName(name)))
+  .flatMap(([state, code, ...zones]) => {
+    const shown =
+      {
+        Washington: "Washington State",
+        Georgia: "Georgia, US",
+        // The city in Canada is on another clock.
+        Victoria: "Victoria, Australia",
+      }[state] ?? state;
+    return zones.map((zone) => ({
+      name:
+        zones.length === 1
+          ? shown
+          : `${shown} (${REGION_TIMES.get(zone) ?? zoneName(zone)})`,
+      state,
+      code,
+      zone,
+    }));
+  });
+/** Abbreviations that are IANA names too, read as those in a timezone field:
+ * settings saved as "CET" rely on its clocks changing. */
+const IANA_ABBREVIATION = /^(?:UTC|GMT|ZULU|EST|MST|HST|CET|EET|WET)$/;
+const abbreviationZone = (token: string) =>
+  IANA_ABBREVIATION.test(token) ? token : offsetZone(FIXED[token]);
+/** Names that only a timezone field reads, as messages use them more loosely. */
+const fieldNames = new Map<string, string>([
+  ...Object.entries(REGIONAL).flatMap(([token, zone]): [string, string][] => [
+    [token.toLowerCase(), zone],
+    [REGIONAL_NAMES[token].toLowerCase(), zone],
+    [`us ${REGIONAL_NAMES[token].toLowerCase()}`, zone],
+  ]),
+  ...Object.entries(ZONE_NAMES).map(([name, token]): [string, string] => [
+    name,
+    // The rest are offsets, "UTC+08:00".
+    Object.hasOwn(FIXED, token) ? abbreviationZone(token) : token.slice(3),
+  ]),
+  ...stateNames.map(({ name, zone }): [string, string] => [
+    normalizeName(name),
+    zone,
+  ]),
+]);
+
 export function validZone(zone: string): boolean {
   try {
     Temporal.Instant.from("2026-01-01T00:00:00Z").toZonedDateTimeISO(zone);
@@ -327,7 +400,12 @@ export function resolveZone(
       ? explicitZones(offset)?.[0]?.zone
       : undefined;
   }
+  // Read before zone IDs, as some browsers have a "PST" that moves its clocks.
+  const abbreviation = value.trim().toUpperCase();
+  if (Object.hasOwn(FIXED, abbreviation)) return abbreviationZone(abbreviation);
   if (validZone(value.trim())) return value.trim();
+  const named = fieldNames.get(normalizeName(value));
+  if (named) return named;
   const country = COUNTRIES[value.trim().toLowerCase()];
   if (country) return country;
   const [, city, region] = value.match(/^\s*([^,]+),\s*([^,]+?)\s*$/) ?? [];

@@ -194,6 +194,12 @@ function referenceDate(result: TimeResult): string | undefined {
     ?.slice(21);
 }
 
+/** The day taken for a time that came without one. */
+export const assumedDate = (result: TimeResult): string | undefined =>
+  result.assumptions
+    .find((value) => value.startsWith("Date assumed: "))
+    ?.slice(14);
+
 const repeated = /^Repeats (.+): next on (\d{4}-\d\d-\d\d)$/;
 function assumedSummary(
   result: TimeResult,
@@ -204,9 +210,7 @@ function assumedSummary(
     .find((match) => match);
   if (repeat)
     return `Next of ${repeat[1]}: ${humanDate(repeat[2], locale)} in ${result.sourceLabel}`;
-  const date = result.assumptions
-    .find((value) => value.startsWith("Date assumed: "))
-    ?.slice(14);
+  const date = assumedDate(result);
   if (date)
     // A corrected timezone did not choose the date.
     return `Assuming ${humanDate(date, locale)} in ${(result.edited && contextZone(result)) || result.sourceLabel}`;
