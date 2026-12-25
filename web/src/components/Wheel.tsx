@@ -44,6 +44,8 @@ export function Wheel({
   const pending = useRef(false);
   /** How far the value moved under a wheel that the user was still turning. */
   const drift = useRef(0);
+  /** The row such a move left, on a wheel with ends. */
+  const overtaken = useRef<number>(undefined);
   const shown = useRef({ index, items });
   const latest = useRef({ index, count, onChange });
   latest.current = { index, count, onChange };
@@ -79,7 +81,19 @@ export function Wheel({
   function commit(next: number) {
     if (next === latest.current.index) return;
     latest.current.index = next;
+    // Only a change from elsewhere moves the value under this wheel.
+    shown.current.index = next;
     latest.current.onChange(next);
+  }
+
+  /** The value that a row now stands for, after any move under the wheel. */
+  function valueAt(row: number) {
+    const value = modulo(row + drift.current, count);
+    const kept = value === overtaken.current;
+    drift.current = 0;
+    overtaken.current = undefined;
+    // Resting on the row that it had was not a choice.
+    return kept ? latest.current.index : value;
   }
 
   /** Read the row under the band once movement stops. */
@@ -112,12 +126,10 @@ export function Wheel({
     }
     returns.current = 0;
     const row = Math.round(wheel.scrollTop / height);
-    const next = modulo(row + drift.current, count);
     // Moving the rows under a resting finger would interrupt its gesture.
-    if (cyclic && row !== middle + next && !touching.current)
-      scrollToRow(middle + next, false);
     if (touching.current) return;
-    drift.current = 0;
+    const next = valueAt(row);
+    if (row !== middle + next) scrollToRow(middle + next, false);
     commit(next);
     // The present moves on again once the finger is done with it.
     if (document.activeElement === wheel) wheel.blur();
@@ -145,9 +157,8 @@ export function Wheel({
     const row = stopped.current;
     stopped.current = undefined;
     if (row === undefined || row !== target.current) return;
-    const next = modulo(row + drift.current, count);
-    if (drift.current) scrollToRow(middle + next, false);
-    drift.current = 0;
+    const next = valueAt(row);
+    if (modulo(row, count) !== next) scrollToRow(middle + next, false);
     commit(next);
   }
 
@@ -198,11 +209,16 @@ export function Wheel({
     if (!wheel || !height) return;
     // Another wheel can settle while this one still turns: pm moves the hour by
     // twelve. Keep the turn, and add the move once it comes to rest. A wheel
-    // with ends means the row it stops on, whatever changed.
+    // with ends means the row it is turned to, whatever changed.
     const turned =
-      touching.current || (pending.current && target.current === undefined);
-    if (turned && before.items === items) {
+      touching.current ||
+      stopped.current !== undefined ||
+      (pending.current && target.current === undefined);
+    // Other names for the same hours leave the turn alone too, but a list of
+    // days only moves for a choice.
+    if (turned && (cyclic || before.items === items)) {
       if (cyclic) drift.current += index - before.index;
+      else if (index !== before.index) overtaken.current ??= before.index;
       return;
     }
     const current = target.current ?? Math.round(wheel.scrollTop / height);
@@ -256,6 +272,15 @@ export function Wheel({
       pressing.current = false;
       turning.current.finishTurn();
     };
+    const click = (event: MouseEvent) => {
+      // A radio button would be drawn again before its own choice arrives.
+      if (
+        event.target instanceof Element &&
+        event.target.closest("label, input")
+      )
+        setTimeout(finish);
+      else finish();
+    };
     const press = (event: PointerEvent) => {
       // A context menu can swallow the release of any other button.
       if (event.button !== 0) return;
@@ -277,14 +302,14 @@ export function Wheel({
     document.addEventListener("pointerdown", press, true);
     document.addEventListener("pointerup", released, true);
     document.addEventListener("pointercancel", released, true);
-    document.addEventListener("click", finish, true);
+    document.addEventListener("click", click, true);
     document.addEventListener("keydown", finish, true);
     return () => {
       clearTimeout(release);
       document.removeEventListener("pointerdown", press, true);
       document.removeEventListener("pointerup", released, true);
       document.removeEventListener("pointercancel", released, true);
-      document.removeEventListener("click", finish, true);
+      document.removeEventListener("click", click, true);
       document.removeEventListener("keydown", finish, true);
     };
   }, []);

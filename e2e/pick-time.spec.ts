@@ -315,27 +315,83 @@ test("the day wheel and the date agree however far either one moves", async ({
   await agree("05", "05", /5 May/);
 });
 
-test("turning the hour keeps its turn while am or pm settles", async ({
-  page,
-}) => {
+/** Turns a wheel with a finger that stays down until it is lifted. */
+const turn = (page: Page, name: string, rows: number) =>
+  wheel(page, name).evaluate((element, rows) => {
+    const row = parseFloat(getComputedStyle(element.children[0]).height);
+    element.dispatchEvent(new Event("touchstart", { bubbles: true }));
+    if (rows) element.scrollBy({ top: row * rows, behavior: "instant" });
+  }, rows);
+const lift = (page: Page, name: string) =>
+  wheel(page, name).evaluate((element) =>
+    element.dispatchEvent(new Event("touchcancel", { bubbles: true })),
+  );
+async function morning(page: Page) {
   await open(page, { hourCycle: "12" });
   await type(page, "09042026", "920a");
   test.skip(!(await usesTouch(page)), "Wheels are for a finger");
   await expect.poll(() => wheelRow(page, "hour")).toBe("9");
+}
+/** The fields and wheels, once no wheel could still change them. */
+async function rests(page: Page, hour: string, period: string) {
+  await expect(part(page, "hour")).toHaveText(hour);
+  await page.waitForTimeout(500);
+  await expect(part(page, "hour")).toHaveText(hour);
+  await expect(part(page, "dayPeriod")).toHaveText(period);
+  expect(await wheelRow(page, "hour")).toBe(hour);
+  expect(await wheelRow(page, "period")).toBe(period);
+}
+
+test("turning the hour keeps its turn while am or pm settles", async ({
+  page,
+}) => {
+  await morning(page);
   await flick(page, "period", 1);
-  const hour = wheel(page, "hour");
-  await hour.evaluate((element) => {
-    const row = parseFloat(getComputedStyle(element.children[0]).height);
-    element.dispatchEvent(new Event("touchstart", { bubbles: true }));
-    element.scrollBy({ top: row * 2 });
+  await turn(page, "hour", 2);
+  await expect(part(page, "dayPeriod")).toHaveText("pm");
+  await lift(page, "hour");
+  // A press that never clicks, as one that turns into scrolling.
+  await page.evaluate(() => {
+    for (const type of ["pointerdown", "pointercancel"])
+      document.body.dispatchEvent(new PointerEvent(type, { bubbles: true }));
   });
-  await expect(part(page, "dayPeriod")).toHaveText("pm");
-  await hour.evaluate((element) =>
-    element.dispatchEvent(new Event("touchcancel", { bubbles: true })),
+  await rests(page, "11", "pm");
+});
+
+test("a finger resting on am or pm does not undo a turn past noon", async ({
+  page,
+}) => {
+  await morning(page);
+  await turn(page, "hour", 4);
+  await lift(page, "hour");
+  await turn(page, "period", 0);
+  await expect(part(page, "hour")).toHaveText("1");
+  await lift(page, "period");
+  await rests(page, "1", "pm");
+});
+
+test("two wheels still turning as a button is pressed both count", async ({
+  page,
+}) => {
+  await morning(page);
+  await flick(page, "hour", 2);
+  await flick(page, "period", 1);
+  await page.getByRole("button", { name: "Swap timezones" }).click();
+  // 11:20 pm in UTC is 9:20 am in Sydney on this date.
+  await expect(page.locator(".picked-result .hero-time")).toHaveText(
+    "11:20 pm",
   );
+  await rests(page, "9", "am");
+});
+
+test("a setting tapped before a wheel settles is taken with its turn", async ({
+  page,
+}) => {
+  await morning(page);
+  await flick(page, "hour", 2, true);
+  await page.getByRole("radio", { name: "24-hour" }).click();
+  await expect(page.getByRole("radio", { name: "24-hour" })).toBeChecked();
   await expect(part(page, "hour")).toHaveText("11");
-  await expect(part(page, "dayPeriod")).toHaveText("pm");
-  await expect.poll(() => wheelRow(page, "hour")).toBe("11");
 });
 
 test("the present stands still under a finger on a wheel", async ({ page }) => {

@@ -154,7 +154,7 @@
   -webkit-user-select: none;
   outline: none;
   /* No larger than lets the longest day fit whole beside every other wheel. */
-  font-size: min(1.25rem, 6.4cqi);
+  font-size: min(1.25rem, 6cqi);
   font-variant-numeric: tabular-nums;
   -webkit-mask-image: linear-gradient(
     transparent,
