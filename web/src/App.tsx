@@ -1107,6 +1107,8 @@ export default function App({
                   edit(event.currentTarget.value);
                 }}
                 onKeyDown={(event) => {
+                  // What is typed next was not pasted.
+                  pastedWhole.current = false;
                   // Enter alone stays a new line, as pasted messages have many.
                   if (
                     event.key !== "Enter" ||

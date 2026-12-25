@@ -3,6 +3,7 @@ import { applyChoices, questions } from "../web/src/engine/choices";
 import { convert } from "../web/src/engine/convert";
 import { shiftClock } from "../web/src/engine/pick";
 import { rewriteMessage, rewrittenText } from "../web/src/engine/rewrite";
+import { copyText } from "../web/src/engine/time";
 import type { ConversionOptions } from "../web/src/engine/types";
 
 const options: ConversionOptions = {
@@ -93,6 +94,44 @@ for (const [message, expected] of [
     "Raid 8pm EST. Saturday is the finals.",
     "Raid 12:00 Thursday 24 Dec (Sydney time). Saturday is the finals.",
   ],
+  // Both of two days or times are there.
+  [
+    "Saturday or Sunday 8pm EST",
+    "12:00 Sunday 27 Dec / 12:00 Monday 28 Dec (Sydney time)",
+  ],
+  [
+    "Moved from Friday 7pm EST to Saturday 8pm EST",
+    "Moved from 11:00 Saturday 26 Dec to 12:00 Sunday 27 Dec (Sydney time)",
+  ],
+  ["3 or 4pm PT", "10:00 Thursday 24 Dec (Sydney time) or 11:00 (Sydney time)"],
+  // The night a time is in, and the day that it ends.
+  ["Friday night at midnight EST", "16:00 Saturday 26 Dec (Sydney time)"],
+  ["24:00 UTC 31 Dec 2026", "11:00 Friday 1 Jan 2027 (Sydney time)"],
+  ["First Monday of March 2pm EST", "06:00 Tuesday 2 Mar 2027 (Sydney time)"],
+  // A place that names no timezone keeps its words.
+  [
+    "Lunch at 12pm EST in the office",
+    "Lunch at 04:00 Thursday 24 Dec (Sydney time) in the office",
+  ],
+  ["3pm EST at Starbucks", "07:00 Thursday 24 Dec (Sydney time) at Starbucks"],
+  ["Noon in Rome at Mario's", "22:00 Thursday 24 Dec (Sydney time) at Mario's"],
+  ["3pm UTC in Room 204", "02:00 Friday 25 Dec (Sydney time) in Room 204"],
+  [
+    "3pm UTC at the London office",
+    "02:00 Friday 25 Dec (Sydney time) at the London office",
+  ],
+  [
+    "3pm UTC at the Berlin lab, bring notes",
+    "02:00 Friday 25 Dec (Sydney time) at the Berlin lab, bring notes",
+  ],
+  [
+    "3pm UTC in Paris Room 2",
+    "02:00 Friday 25 Dec (Sydney time) in Paris Room 2",
+  ],
+  [
+    "3pm UTC tomorrow at 10 Downing St",
+    "02:00 Saturday 26 Dec (Sydney time) at 10 Downing St",
+  ],
   // What follows a time keeps its words.
   [
     "3pm UTC morning standup",
@@ -125,16 +164,15 @@ for (const [message, expected] of [
     "Hi April, 8pm EST works",
     "**Friday:** 8pm EST\n**Saturday:** 9pm EST",
     "8pm EST raid tomorrow",
-    "Saturday or Sunday 8pm EST",
     "April 10 and 11 at 8pm EST",
     "Boss 2 - 9pm EST Friday",
     "open 24/7, reset 00:00 UTC",
     "2pm my time (EST)",
     "8pm EST Friday\n9pm EST Saturday",
-    "Moved from Friday 7pm EST to Saturday 8pm EST",
+    "Every Friday night at 8pm EST",
+    "See you the 28th. Backup slot 3pm UTC",
     "1st Monday of every month 7pm ET",
     "every other Friday at 5pm PT",
-    "3 or 4pm PT",
     "Raid 8pm EST may change",
     "Friday: raid 8pm EST, Saturday: boss 9pm EST",
   ].map((message) => [message, message] as const),
@@ -289,4 +327,33 @@ test("a corrected time still takes its place in the message", () => {
   expect(rewrittenText(rewriteMessage(message, [edited], options), "UTC")).toBe(
     "01:00 Saturday 11 Apr (UTC), sharp",
   );
+});
+
+test("a time says when only its day is unclear", () => {
+  const message = "Raid is Jan 8, 2027 8pm EST. Backup slot 3pm EST.";
+  const { results } = convert(message, options);
+  expect(
+    rewriteMessage(message, results, options).filter(
+      ({ kind }) => kind === "open",
+    ),
+  ).toEqual([{ kind: "open", text: "3pm EST", dayUnclear: true }]);
+  const open = convert("Vote by Tuesday 3pm CST.", options).results;
+  expect(
+    rewriteMessage("Vote by Tuesday 3pm CST.", open, options),
+  ).toContainEqual({ kind: "open", text: "Tuesday 3pm CST" });
+});
+
+test("copied details name each timezone once", () => {
+  const copied = (message: string) =>
+    copyText(convert(message, options).results[0], options).split("\n")[1];
+  expect(copied("Jan 5 2027 9am UTC")).toBe("Jan 5 2027 9am UTC");
+  expect(copied("Jan 5 2027 9am in Tokyo")).toBe("Jan 5 2027 9am in Tokyo");
+  expect(copied("Jan 5 2027 9am ET")).toBe("Jan 5 2027 9am ET — New York");
+});
+
+test("a long message of unreadable days converts without a long wait", () => {
+  const message = "Montag 3pm ".repeat(900);
+  const started = performance.now();
+  expect(convert(message, options).results).toEqual([]);
+  expect(performance.now() - started).toBeLessThan(2000);
 });

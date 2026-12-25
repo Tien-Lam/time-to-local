@@ -235,6 +235,10 @@ export const PLACES: [zone: string, shown: string, ...others: string[]][] = [
 export const EVERYDAY_NAMES =
   /^(?:bristol|buffalo|cali|casey|center|charlotte|christmas|cork|davis|easter|florence|knox|kobe|madison|medina|midway|nice|orlando|reunion|savannah|troll|wake)$/i;
 
+/** Well-known places in several timezones, which PLACES leaves out. */
+export const SHARED_NAMES =
+  /^(?:birmingham|cambridge|fayetteville|huntsville|richmond|san jose|springfield|wilmington|worcester)$/i;
+
 /** Browsers may list a zone under its former name; it is shown once. */
 export const FORMER_ZONES: Record<string, string> = {
   "Africa/Asmera": "Africa/Asmara",

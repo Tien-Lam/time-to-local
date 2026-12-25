@@ -40,6 +40,20 @@ export function civilInstants(
     nonexistent: false,
   };
 }
+const formatters = new Map<string, Intl.DateTimeFormat>();
+/** The browser is slow to make these, and a long message needs hundreds. */
+export function formatter(
+  locale: string,
+  options: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormat {
+  const key = locale + JSON.stringify(options);
+  let format = formatters.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, options);
+    formatters.set(key, format);
+  }
+  return format;
+}
 export function formatResult(
   result: TimeResult,
   options: ConversionOptions,
@@ -68,7 +82,7 @@ export function formatResult(
     : date;
   const timeZone = fixed ? "UTC" : options.targetZone;
   return {
-    time: new Intl.DateTimeFormat(locale, {
+    time: formatter(locale, {
       timeZone,
       hour: "numeric",
       minute: "2-digit",
@@ -80,7 +94,7 @@ export function formatResult(
         ? { hour12: options.hourCycle === "12" }
         : {}),
     }).format(displayDate),
-    date: new Intl.DateTimeFormat(locale, {
+    date: formatter(locale, {
       timeZone,
       weekday: "short",
       day: "numeric",
@@ -104,5 +118,9 @@ export function copyText(
 ): string {
   const d = formatResult(result, options);
   const range = rangeLabel(result);
-  return `${range ? range + ": " : ""}${d.time ? d.time + " · " : ""}${d.date} · ${d.zone}\n${result.original} — ${result.sourceLabel}${result.interpretation ? " (" + result.interpretation + ")" : ""}${result.assumptions.length ? "\n" + result.assumptions.join("; ") : ""}`;
+  // "3pm UTC — UTC" says its timezone twice.
+  const label = result.original.endsWith(result.sourceLabel)
+    ? ""
+    : ` — ${result.sourceLabel}`;
+  return `${range ? range + ": " : ""}${d.time ? d.time + " · " : ""}${d.date} · ${d.zone}\n${result.original}${label}${result.interpretation ? " (" + result.interpretation + ")" : ""}${result.assumptions.length ? "\n" + result.assumptions.join("; ") : ""}`;
 }

@@ -13,6 +13,7 @@ import {
   weekday,
   writtenDate,
 } from "./wording-patterns";
+import { FOREIGN_DATE, inEnglish } from "./unread-dates";
 import type { Rule } from "./wording-patterns";
 
 const zone = `(?:${abbreviations}|${offset}|${iana})\\b`;
@@ -41,12 +42,48 @@ const hasClock = rule(clockEnd, "i");
 
 /** Dates and weekdays written where the parser does not look for them. */
 export const DATES: Rule[] = [
+  // "Room 7 May 14" is on 14 May, not in 2014.
+  [
+    rule(
+      `(?<keep>\\b(?:bay|booth|court|floor|gate|hall|level|pier|platform|room|section|stage|studio|suite|table|track)[ \\t])\\d{1,3}(?=,?[ \\t]${month}[ \\t]\\d{1,2}\\b)`,
+    ),
+    () => "#",
+  ],
+  // "15 mai 2026", "15 de mayo".
+  [FOREIGN_DATE, inEnglish],
   // "Reds vs. Blues": a full stop that ends no sentence keeps the date heading.
   [/(?<keep>\b(?:vs?|dr|mrs?|ms|prof|mt|feat|ft)\b)\.(?=[ \t]\S)/gi, () => " "],
   [/(?<keep>\bno)\.(?=[ \t]?\d)/gi, () => " "],
   [
     /(?<keep>(?:^|[\n,;–—-][ \t]?|\bvs?[ .]{1,3})St)\.(?=[ \t]\p{Lu})/gu,
     () => " ",
+  ],
+  // "10pm-1am ET Friday night": the night is that of the start.
+  [
+    rule(
+      `(?<![\\d:.,/-])\\b(?<range>(?:noon|midnight|\\d{1,2}(?::[0-5]\\d)?(?:[ \\t]?[ap]\\.?m\\b\\.?)?)(?:${gap}${zone})?[ \\t]?(?:[-–—]|to\\b|until\\b|till?\\b)[ \\t]?(?:midnight|\\d{1,2}(?::[0-5]\\d)?[ \\t]?[ap]\\.?m\\b\\.?|(?<twelve>12(?::[0-5]\\d)?))(?<zone>(?:${gap}${zone})?))[ \\t](?:on[ \\t])?(?<night>(?:tomorrow|${weekday})[ \\t]night)\\b`,
+    ),
+    ({ groups }) => {
+      const { night, range, twelve, zone: named } = groups!;
+      // A night that ends at 12 ends at midnight.
+      const ending = twelve
+        ? `${range.slice(0, range.length - named.length)}am${named}`
+        : range;
+      return `${night} at ${ending}`;
+    },
+  ],
+  // "Midnight tomorrow night", "1am ET Friday night": the night comes first, so
+  // that the clock is read as one within it.
+  [
+    rule(
+      `\\b(?<clock>(?:midnight|(?:12|0?[1-5])(?::[0-5]\\d)?[ \\t]?a\\.?m\\b\\.?|12(?::[0-5]\\d)?)(?:${gap}${zone})?)[ \\t](?:on[ \\t])?(?<night>(?:tomorrow|${weekday})[ \\t]night)\\b`,
+    ),
+    ({ groups }) => `${groups!.night} at ${groups!.clock}`,
+  ],
+  // "12 at night" is midnight, not noon.
+  [
+    /(?<![\d:.,])12(?::00)?[ \t]?(?:a\.?m\b\.?[ \t])?(?:at|in[ \t]the)[ \t]night\b/gi,
+    () => "night 12am",
   ],
   // "Dec 01 '26".
   [

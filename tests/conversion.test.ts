@@ -93,14 +93,15 @@ test("short fuzzy city and unknown guesses are rejected", () => {
   expect(resolveCity("Tok")).toEqual({ zones: [] });
   expect(resolveCity("Atlantis")).toEqual({ zones: [] });
 });
-test("valid input at limit converts; arbitrary numbers and milliseconds stay unparsed", () => {
+test("valid input at limit converts; arbitrary numbers stay unparsed", () => {
   const text = "April 9, 2026 3pm UTC";
   expect(
     convert(text + " ".repeat(MAX_INPUT - text.length), options).results[0]
       .instant,
   ).toBe("2026-04-09T15:00:00Z");
   for (const text of [
-    "1775736000000",
+    "3775736000000",
+    "177573600000",
     "1200000000",
     "2082758400",
     "Room 1500",
