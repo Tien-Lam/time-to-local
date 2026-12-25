@@ -51,14 +51,31 @@ export function inEnglish(match: RegExpMatchArray): string | undefined {
   return `${day} ${english}${year ? ` ${year}` : ""}`;
 }
 
-/** Days named in other languages. They are too often names to translate, and
- * "Dr. Freitag at 4pm" is one: only beside a clock are they a day. */
+/** Days named in other languages. They are too often names to translate. */
 const FOREIGN_DAY_NAME =
   /(?:(?:[Mm]on|[Dd]iens|[Dd]onners|[Ff]rei|[Ss]ams|[Ss]onn)tag|[Mm]ittwoch|[Ss]onnabend|[Üü]bermorgen|morgen|Morgen(?=[ \t]+um)|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|[Dd]emain|lunes|martes|mi[ée]rcoles|jueves|viernes|s[áa]bado|domingo|[Mm]añana|luned[ìi]|marted[ìi]|mercoled[ìi]|gioved[ìi]|venerd[ìi]|sabato|domenica|[Dd]omani|(?:segunda|terça|quarta|quinta|sexta)-feira|[Aa]manhã|(?:maan|dins|woens|donder|vrij|zater|zon)dag|(?:mån|tis|ons|tors|fre|lör|sön)dag|понедельник|вторник|сред[ау]|четверг|пятниц[ау]|суббот[ау]|воскресенье|завтра)|明日|明後日|明天|后天|내일|[月火水木金土日]曜日/;
 const FOREIGN_DAY = new RegExp(
-  `(?<!\\p{L})(?:(?:${FOREIGN_DAY_NAME.source})(?!\\p{L})(?=[ \\t]*[,:]?\\s*(?:(?:à|a[ \\t]las?|alle|às|om|um|kl\\.?|ab|в|の)\\s*)?\\d{1,2}(?:[:.h]\\d\\d|[ \\t]?[ap]\\.?m\\b|[ \\t]?Uhr\\b|[ \\t]?h\\b))|(?<=\\d(?:[:.]\\d\\d|[ \\t]?[ap]m)(?:[ \\t][A-Z]{2,5})?,?[ \\t](?:am[ \\t])?)(?:${FOREIGN_DAY_NAME.source})(?!\\p{L}))`,
+  `(?<!\\p{L})(?:${FOREIGN_DAY_NAME.source})(?!\\p{L})(?! gras\\b)`,
   "gu",
 );
+const ENGLISH =
+  /\b(?:and|at|by|for|from|is|meet|meeting|opens|our|presents|speaks|starts|the|to|with|your)\b/i;
+/** "Dr. Freitag", "with Lisa Sonntag" and "Café Demain" in an English line. */
+function isName(text: string, { index, 0: word }: RegExpMatchArray): boolean {
+  const from = text.lastIndexOf("\n", index! - 1) + 1;
+  const before = text.slice(Math.max(from, index! - 30), index);
+  if (/\b(?:dr|mrs?|ms|prof|herr|frau|ask|with)[. \t]+$/i.test(before))
+    return true;
+  const line = text.slice(from).match(/^[^\n]{0,300}/)![0];
+  if (!ENGLISH.test(line)) return false;
+  return (
+    /\p{Lu}\p{Ll}+[ \t]$/u.test(before) ||
+    // "The sabado party is at 3pm", unlike "sabado: 3pm" and "3pm on sabado".
+    (/\p{L}[ \t]$/u.test(before) &&
+      !/(?:\bon|\bam|[A-Z]{2,5}|\d[ap]m)[ \t]$/.test(before) &&
+      !/^[ \t]*[,:]?[ \t]*\d/.test(text.slice(index! + word.length)))
+  );
+}
 
 const NUMERIC_DATE =
   /(?<![\d/.:-])(?:(\d{4})-(\d{1,2})-(\d{1,2})|(\d{1,2})([/.-])(\d{1,2})\5(\d{4}))(?![\d/-])/g;
@@ -116,11 +133,12 @@ export function unreadDates(text: string): UnreadDate[] {
       missing(match);
   }
   for (const match of text.matchAll(FOREIGN_DAY))
-    add(
-      match,
-      `Couldn't read the day “${match[0]}”. Write the date in English, such as 15 May 2026.`,
-      true,
-    );
+    if (!isName(text, match))
+      add(
+        match,
+        `Couldn't read the day “${match[0]}”. Write the date in English, such as 15 May 2026.`,
+        true,
+      );
   return found.sort((a, b) => a.index - b.index);
 }
 const NUMBERED_DAY = new RegExp(

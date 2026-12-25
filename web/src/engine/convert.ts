@@ -348,7 +348,11 @@ function readColonClocks(
         +clocks[1][1] >= +clocks[0][1]) &&
         writesFullDay(words, index))
       ? undefined
-      : { hour: +clocks[0][1], minute: +clocks[0][2], ends: !!clocks[1] };
+      : {
+          hour: +clocks[0][1],
+          minute: +clocks[0][2],
+          ends: clocks[1] && +clocks[1][1] % 12,
+        };
   });
   // Rows of one list, where each time follows the one above it.
   const heads = times.map(({ index }) =>
@@ -384,12 +388,16 @@ function readColonClocks(
       return [length > 0 && length <= 720 ? 0 : 12];
     }
     // "12:30-1:30" is over lunch, as "12:30" is.
-    const noon = clock?.hour === 12 && clock.ends ? 12 : undefined;
+    const noon = clock?.hour === 12 && clock.ends && clock.ends <= 3;
     if (!clock || !heads[i] || rows < 3) {
       const { start } = time;
       if (!clock && start.isCertain("hour") && heads[i])
         last = start.get("hour")! * 60 + (start.get("minute") ?? 0);
-      return noon ? [noon] : clock && clock.hour < 12 ? "open" : undefined;
+      return noon
+        ? [12]
+        : clock && (clock.hour < 12 || clock.ends)
+          ? "open"
+          : undefined;
     }
     const am = (clock.hour % 12) * 60 + clock.minute;
     const pm = am + 720;
@@ -463,7 +471,7 @@ const NO_CITY =
 
 /** From a clock to the day after it, with only a place between them. */
 const PLACE_BETWEEN =
-  /^\d[^\n,;.!?]{0,20}?[ \t](?:in|at)[ \t](?:(?:the|our|my)[ \t])?[\p{L}'’]+(?:[ \t][\p{L}'’]+){0,2}[ \t]+(?:on[ \t])?$/u;
+  /^\d[^\n,;.!?]{0,20}?[ \t](?:in|at)[ \t](?:(?:the|our|my)[ \t])?[\p{L}'’]+(?:[ \t][\p{L}'’#]+){0,2},?[ \t]+(?:on[ \t])?$/u;
 const unknownCity = (query: string) =>
   `Couldn't identify the city “${query}”. Correct or remove the city, then choose a source timezone under “No timezone or date?”.`;
 
@@ -785,7 +793,10 @@ function withoutNextWords(text: string, next: string): string {
 }
 /** Words that make a city part of a venue: "the London office". */
 const VENUE =
-  /^[ \t]+(?:airport|arena|branch|campus|cent(?:er|re)|channel|club|hall|hotel|hq|lounge|office|room|site|stadium|station|store|studio|venue|voice)\b/i;
+  /\p{L}[ \t]+(?:airport|arena|branch|campus|cent(?:er|re)|channel|club|hall|hotel|hq|lounge|office|room|site|stadium|station|store|studio|venue|voice)\b/iu;
+/** "At the Berlin lab": a word that starts nothing new belongs to the place. */
+const PLACE_GOES_ON =
+  /^[ \t]+(?!(?:and|as|at|because|but|by|daily|each|every|for|from|if|in|is|next|on|or|please|sharp|so|then|this|through|till?|time|to|today|tomorrow|tonight|until|weekly|with)\b)\p{Ll}/u;
 const isPlace = (words: string) =>
   !!explicitZones(words)?.length ||
   cityZones(words, true).length > 0 ||
@@ -811,7 +822,12 @@ function withoutPlace(text: string, named: boolean, next: string): string {
   )
     return before;
   // "At the London office", of which the time took only the city.
-  if (endsWithZone(before) && (VENUE.test(next) || VENUE_WITHIN.test(name)))
+  if (
+    endsWithZone(before) &&
+    (PLACE_GOES_ON.test(next) ||
+      (/^(?:the|our|my|your)\b/i.test(name) && /^[ \t]+\p{Lu}/u.test(next)) ||
+      VENUE.test(name))
+  )
     return before;
   // "In Rome at Mario's" and "at the office in London" give two places.
   const two = name.match(/^(.+?)([ \t]+(?:[Ii]n|[Aa]t)[ \t]+(.+))$/);
@@ -833,7 +849,6 @@ function withoutPlace(text: string, named: boolean, next: string): string {
     return address;
   return isPlace(name) ? address : before;
 }
-const VENUE_WITHIN = new RegExp(`\\p{L}${VENUE.source.slice(1)}`, "iu");
 const HAS_DAY = rule(`\\b(?:today|tonight|tomorrow|${calendarWord})`, "i");
 const PART_OF_DAY =
   /\b(?:morning|noon|afternoon|evening|night|midnight|time|daily|nightly|weekdays?|weekends?|every|each)\b/;

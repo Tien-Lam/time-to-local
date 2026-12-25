@@ -56,7 +56,9 @@ function twoDays(
 ): string[] | undefined {
   const [one, two, year = ""] = [groups.one!, groups.two!, groups.year];
   const days = bothDays(one, two);
-  return year && !/\d/.test(one) ? undefined : days?.map((day) => day + year);
+  // A year after "Dec 31 or 1" could be either.
+  const unclear = year && (!/\d/.test(one) || days?.[1].startsWith("jan "));
+  return unclear ? undefined : days?.map((day) => day + year);
 }
 function bothDays(one: string, two: string): string[] | undefined {
   if (!/^\d+(?:st|nd|rd|th)?$/i.test(two))
@@ -69,7 +71,7 @@ function bothDays(one: string, two: string): string[] | undefined {
   // "Dec 31 or 1" goes into the next month.
   const months = monthStart.split("|");
   const at = months.indexOf(named.slice(0, 3).toLowerCase());
-  const next = parseInt(one.match(/\d+/)![0]) > parseInt(two);
+  const next = parseInt(one.match(/\d+/)![0]) > 24 && parseInt(two) < 8;
   return [one, `${next ? months[(at + 1) % 12] : named} ${two}`];
 }
 

@@ -42,6 +42,13 @@ const hasClock = rule(clockEnd, "i");
 
 /** Dates and weekdays written where the parser does not look for them. */
 export const DATES: Rule[] = [
+  // "Room 7 May 14" is on 14 May, not in 2014.
+  [
+    rule(
+      `(?<keep>\\b(?:booth|court|floor|gate|hall|level|pier|platform|room|stage|studio|suite|table|track)[ \\t])\\d{1,3}(?=,?[ \\t]${month}[ \\t]\\d{1,2}\\b)`,
+    ),
+    () => "#",
+  ],
   // "15 mai 2026", "15 de mayo".
   [FOREIGN_DATE, inEnglish],
   // "Reds vs. Blues": a full stop that ends no sentence keeps the date heading.

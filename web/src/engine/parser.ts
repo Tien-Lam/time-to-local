@@ -18,6 +18,7 @@ import {
   dateStart,
   dayIndex,
   dayName,
+  dayStart,
   monthSpellings,
   monthStart,
 } from "./calendar-words";
@@ -47,7 +48,7 @@ function weekdayBeside(
 }
 /** A weekday straight before a date with its month, or in brackets after it. */
 const DATED_WEEKDAY = new RegExp(
-  `(?<![-–/&][ \\t]?)\\b${dayName}\\b\\.?,?[ \\t]+(?:the[ \\t]+)?(?=\\d{1,2}(?:st|nd|rd|th)?[ \\t]+(?:of[ \\t]+)?(?:${month})|(?:${month})[ \\t]+\\d|\\d{1,2}[/.-]\\d|\\d{4}-\\d)`,
+  `(?<!(?:${dayStart})[a-z]*[ \\t]?[-–/&][ \\t]?)\\b${dayName}\\b\\.?,?[ \\t]+(?:the[ \\t]+)?(?=\\d{1,2}(?:st|nd|rd|th)?[ \\t]+(?:of[ \\t]+)?(?:${month})|(?:${month})[ \\t]+\\d|\\d{1,2}[/.-]\\d|\\d{4}-\\d)`,
   "gi",
 );
 const BRACKETED_WEEKDAY = new RegExp(`\\d[ \\t]?\\(${dayName}\\)`, "i");
@@ -721,7 +722,23 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
       c.imply("month", date.month);
       c.imply("day", date.day);
     };
-    if (!result.start.isCertain("day") && result.end.isCertain("day")) {
+    // "Noon-2pm PT Friday" is on Friday.
+    const endNamesDay =
+      result.end.isCertain("weekday") &&
+      !result.start.isCertain("weekday") &&
+      // "9am to Friday 5pm" starts today, and so does "PDT 3pm to JST noon
+      // Friday", where spaces stand for a timezone that the end has of its own.
+      /^\W*(?:at[ \t]+)?(?:\d|noon|midnight)/i.test(to.text) &&
+      !/[ \t]{3}/.test(between + to.text) &&
+      ![...from.start.tags()].some((tag) =>
+        /^casualReference\/(?!noon|midnight|morning|afternoon|evening)/.test(
+          tag,
+        ),
+      );
+    if (
+      !result.start.isCertain("day") &&
+      (result.end.isCertain("day") || endNamesDay)
+    ) {
       let date = dateOf(result.end);
       // "Midnight to 2am tonight": the start is in the same night.
       const starts = result.start.get("hour")!;

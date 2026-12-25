@@ -282,7 +282,7 @@ export const CLOCKS: Rule[] = [
   ],
   // "Noon-1:00 ET" is a range, not an offset.
   [
-    /(?<keep>\b(?:noon|midnight))[ \t]?[-–][ \t]?(?=(?:[1-9]|1[0-2])(?:(?::[0-5]\d)?[ \t]?[ap]\.?m\b|:[0-5]\d\b|[ \t][A-Z]{2,4}\b))/gi,
+    /(?<keep>\b(?:noon|midnight))[ \t]?[-–][ \t]?(?=(?:[1-9]|1[0-2])(?:(?::[0-5]\d)?[ \t]?[ap]\.?m\b|:[0-5]\d\b))/gi,
     () => " to ",
   ],
   // "13pm" too.
@@ -294,8 +294,10 @@ export const CLOCKS: Rule[] = [
     rule(
       `(?<![\\w:.,/$€£+-]|\\d,[ \\t]|(?:${monthStart})[a-z]{0,6}[ \\t])(?<from>(?:1[0-2]|[1-9])(?::[0-5]\\d)?)(?=[ \\t]or[ \\t](?<to>(?:1[0-2]|[1-9])(?::[0-5]\\d)?[ \\t]?(?<half>[ap])\\.?m\\b))`,
     ),
-    ({ groups }) => {
+    ({ groups, input, index }) => {
       const { from, to, half } = groups!;
+      // "9 or 10am tomorrow PT" would give the first hour another timezone.
+      if (DAY_THEN_ZONE.test(input!.slice(index!, index! + 60))) return;
       const same = minutesOf(from) % 720 < minutesOf(to) % 720;
       const first = half.toLowerCase();
       return `${from}${same ? first : first === "a" ? "p" : "a"}m`;
@@ -454,6 +456,10 @@ export const OFFSETS: Rule[] = [
 ];
 
 const zoneToken = `(?:${abbreviations}|${offset}|${iana})`;
+const DAY_THEN_ZONE = rule(
+  `^\\S+[ \\t]or[ \\t]\\S+(?:[ \\t][ap]\\.?m\\b\\.?)?,?[ \\t](?:on[ \\t])?(?:today|tomorrow|${weekday})[ \\t]\\(?${zoneToken}\\b`,
+  "i",
+);
 /** Labels in front of a time: "London: 4pm", "EMEA: 15:00 CEST". */
 export const LABELS: Rule[] = [
   // The hyphen of a list item would join the time above it into a range.

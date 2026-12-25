@@ -24395,5 +24395,106 @@
     "now": "2026-04-08T12:00:00Z",
     "sourceZone": "America/New_York",
     "instants": ["2026-04-10T15:00:00Z"]
+  },
+  {
+    "name": "review 2: noon-2pm PT Friday",
+    "text": "noon-2pm PT Friday",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-10T19:00:00Z", "2026-04-10T21:00:00Z"]
+  },
+  {
+    "name": "review 2: midnight to 4:00 ET Friday",
+    "text": "midnight to 4:00 ET Friday",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-10T04:00:00Z", "2026-04-10T08:00:00Z"]
+  },
+  {
+    "name": "review 2: noon-3 PT",
+    "text": "noon-3 PT",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T19:00:00Z"]
+  },
+  {
+    "name": "review 2: 5pm PT in Room 7 May 14",
+    "text": "5pm PT in Room 7 May 14",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-05-15T00:00:00Z"]
+  },
+  {
+    "name": "review 2: 9 or 10am tomorrow PT",
+    "text": "9 or 10am tomorrow PT",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-09T17:00:00Z"]
+  },
+  {
+    "name": "review 2: 12:00-6:00 UTC",
+    "text": "12:00-6:00 UTC",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": [
+      "2026-04-08T00:00:00Z",
+      "2026-04-08T12:00:00Z",
+      "2026-04-08T06:00:00Z",
+      "2026-04-08T18:00:00Z"
+    ]
+  },
+  {
+    "name": "review 2: Call with Lisa Sonntag, 3pm ET",
+    "text": "Call with Lisa Sonntag, 3pm ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-08T19:00:00Z"]
+  },
+  {
+    "name": "review 2: Freitag Abend 20:00 CET",
+    "text": "Freitag Abend 20:00 CET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": [],
+    "warning": "Couldn't read the day “Freitag”"
+  },
+  {
+    "name": "review 2: vendredi soir 20:00 CET",
+    "text": "vendredi soir 20:00 CET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": [],
+    "warning": "Couldn't read the day “vendredi”"
+  },
+  {
+    "name": "review 2: 3pm EST el viernes",
+    "text": "3pm EST el viernes",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": [],
+    "warning": "Couldn't read the day “viernes”"
+  },
+  {
+    "name": "review 2: Treffen am Freitag gegen 15:00 CET",
+    "text": "Treffen am Freitag gegen 15:00 CET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": [],
+    "warning": "Couldn't read the day “Freitag”"
+  },
+  {
+    "name": "review 2: May 6 or 5, 9am PT",
+    "text": "May 6 or 5, 9am PT",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-05-06T16:00:00Z", "2026-05-05T16:00:00Z"]
+  },
+  {
+    "name": "review 2: Raid - Friday 29 December 2026 8pm EST",
+    "text": "Raid - Friday 29 December 2026 8pm EST",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-12-30T01:00:00Z"],
+    "warning": "29 December 2026 is a Tuesday, not a Friday"
   }
 ]

@@ -121,6 +121,10 @@ for (const [message, expected] of [
     "02:00 Friday 25 Dec (Sydney time) at the London office",
   ],
   [
+    "3pm UTC at the Berlin lab, bring notes",
+    "02:00 Friday 25 Dec (Sydney time) at the Berlin lab, bring notes",
+  ],
+  [
     "3pm UTC in Paris Room 2",
     "02:00 Friday 25 Dec (Sydney time) in Paris Room 2",
   ],
