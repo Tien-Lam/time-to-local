@@ -1177,7 +1177,7 @@ function convertWording(
               date.quiet ? Math.min(line, date.index) : date.end,
               index,
             )
-          : !/[\n;]/.test(text.slice(index + own.length, date.index)) &&
+          : !/[\n;]|[.!?]\s/.test(text.slice(index + own.length, date.index)) &&
             !datedBetween(line, date.index),
       )
       .at(-1);

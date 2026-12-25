@@ -24222,5 +24222,12 @@
     "now": "2026-04-08T12:00:00Z",
     "sourceZone": "America/New_York",
     "instants": ["2026-04-08T15:00:00Z"]
+  },
+  {
+    "name": "report: an unreal date leaves the sentence before it alone",
+    "text": "Meet at 17:00 EST. Then 30 Feb 2027 5pm UTC",
+    "now": "2026-04-08T12:00:00Z",
+    "instants": ["2026-04-08T22:00:00Z"],
+    "warning": "“30 Feb 2027” isn't a date in the calendar"
   }
 ]
