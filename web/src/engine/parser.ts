@@ -210,7 +210,7 @@ function endWithinHalfDay(
   end: ParsingResult["start"],
 ) {
   const close = text.match(
-    /(?<![\d:.])([1-9]|1[0-2]):[0-5]\d(?![:.]?\d)[^\d]*$/,
+    /(?:(?<![\d:.])(?=\d{1,2}:)|(?<=(?:[-–—]|\b(?:to|until|till?))[ \t]*))([1-9]|1[0-2])(?::[0-5]\d)?(?![:.]?\d)[^\d]*$/i,
   );
   if (
     !close ||
@@ -494,6 +494,12 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
           date === from ? to : from,
           date.reference.getDateWithAdjustedTimezone(),
         );
+      // "10pm-3" ends at 3am, which the date does not change.
+      const { end } = date === from ? to : from;
+      if (result.end && end && !end.isCertain("meridiem"))
+        result.end.imply("meridiem", end.get("hour")! < 12 ? 0 : 1);
+      if (result.end && end && result.end.get("hour") !== end.get("hour"))
+        result.end.assign("hour", end.get("hour")!);
       // Leave impossible dates such as 0/5 for Chrono's later validity filter.
       if (result.end && !date.end && result.start.isValidDate())
         rollOvernightEnd(result.start, result.end);
@@ -782,8 +788,11 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
         // "Noon to noon Saturday" is a whole day.
         (endNamesDay &&
           clock(result.end) === clock(result.start) &&
-          result.end.get("timezoneOffset") ===
-            result.start.get("timezoneOffset"))
+          // Two timezones put the same clock at two times.
+          /(?:noon|midnight|\d|[ap]\.?m\.?)\s*$/i.test(from.text) &&
+          (result.start.get("timezoneOffset") ??
+            result.end.get("timezoneOffset")) ===
+            result.end.get("timezoneOffset"))
       )
         date = date.add({ days: 1 });
       implyDate(result.end, date);

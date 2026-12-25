@@ -61,9 +61,16 @@ export const DATES: Rule[] = [
   // "10pm-1am ET Friday night": the night is that of the start.
   [
     rule(
-      `(?<![\\d:.,/-])\\b(?<range>(?:noon|midnight|\\d{1,2}(?::[0-5]\\d)?(?:[ \\t]?[ap]\\.?m\\b\\.?)?)(?:${gap}${zone})?[ \\t]?(?:[-–—]|to\\b|until\\b|till?\\b)[ \\t]?(?:midnight|\\d{1,2}(?::[0-5]\\d)?[ \\t]?[ap]\\.?m\\b\\.?)(?:${gap}${zone})?)[ \\t](?:on[ \\t])?(?<night>(?:tomorrow|${weekday})[ \\t]night)\\b`,
+      `(?<![\\d:.,/-])\\b(?<range>(?:noon|midnight|\\d{1,2}(?::[0-5]\\d)?(?:[ \\t]?[ap]\\.?m\\b\\.?)?)(?:${gap}${zone})?[ \\t]?(?:[-–—]|to\\b|until\\b|till?\\b)[ \\t]?(?:midnight|\\d{1,2}(?::[0-5]\\d)?[ \\t]?[ap]\\.?m\\b\\.?|(?<twelve>12(?::[0-5]\\d)?))(?<zone>(?:${gap}${zone})?))[ \\t](?:on[ \\t])?(?<night>(?:tomorrow|${weekday})[ \\t]night)\\b`,
     ),
-    ({ groups }) => `${groups!.night} at ${groups!.range}`,
+    ({ groups }) => {
+      const { night, range, twelve, zone: named } = groups!;
+      // A night that ends at 12 ends at midnight.
+      const ending = twelve
+        ? `${range.slice(0, range.length - named.length)}am${named}`
+        : range;
+      return `${night} at ${ending}`;
+    },
   ],
   // "Midnight tomorrow night", "1am ET Friday night": the night comes first, so
   // that the clock is read as one within it.
