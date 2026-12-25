@@ -1045,6 +1045,12 @@ export default function App({ booting = false }: AppProps) {
                 choices={prefs}
                 onChoose={(choices) => {
                   clearCopy();
+                  // Swapped. An unfinished name has a timezone behind it too.
+                  if ("pickFrom" in choices && "pickTo" in choices) {
+                    const { pickFrom, pickTo } = settledZones.current;
+                    settledZones.current.pickFrom = pickTo;
+                    settledZones.current.pickTo = pickFrom;
+                  }
                   setPrefs((current) => ({ ...current, ...choices }));
                 }}
                 device={device}

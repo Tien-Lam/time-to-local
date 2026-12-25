@@ -174,6 +174,13 @@ function ZoneInput({
         entering.current =
           document.activeElement !== currentTarget || (!list?.isOpen && !typed);
       }}
+      onTouchEnd={(event) => {
+        // React Aria can take a touch for a screen reader's repeated one, as in
+        // a page's first half second. It then focuses, and there is no click.
+        if (!entering.current || !event.defaultPrevented) return;
+        entering.current = false;
+        list?.open(null, "manual");
+      }}
       onClick={({ currentTarget }) => {
         // A second press places the caret, and a drag selects a part.
         if (
@@ -224,7 +231,12 @@ export function ZoneChoice({
   const reportTyping = useRef(onTypingChange);
   reportTyping.current = onTypingChange;
   // Before the Tab key moves on, so that it lands on what stays.
-  useLayoutEffect(() => reportTyping.current?.(typing), [typing, draft]);
+  const wasOpen = useRef(false);
+  useLayoutEffect(() => {
+    // The first letter shows a moment before the list opens for it.
+    if (typing || !typed || wasOpen.current) reportTyping.current?.(typing);
+    wasOpen.current = open;
+  }, [typing, typed, open, draft]);
   const selectedOptions = useMemo(
     () => timezoneOptions.filter((option) => option.id === optionId(value)),
     [value],

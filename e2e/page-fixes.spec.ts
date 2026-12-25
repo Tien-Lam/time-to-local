@@ -75,6 +75,33 @@ test("a name left unfinished says so, and never shows or saves another timezone"
   await expect(target).toHaveValue("Tokyo");
 });
 
+test("an unfinished name keeps the timezone before it, however it is typed", async ({
+  page,
+}) => {
+  await page.goto("/#time");
+  const from = page.locator("#pick-from");
+  const saved = () =>
+    page.evaluate(() => {
+      const { pickFrom, pickTo } = JSON.parse(
+        localStorage.getItem("chronoshift.preferences.v1") ?? "{}",
+      );
+      return [pickFrom, pickTo];
+    });
+  await enterZone(page, "Asia/Tokyo", "From timezone");
+  await enterZone(page, "Europe/Paris", "To timezone");
+  await expect.poll(saved).toEqual(["Asia/Tokyo", "Europe/Paris"]);
+  // The list is closed, and the first change already names a timezone.
+  await from.focus();
+  await page.keyboard.insertText("Cat");
+  await page.keyboard.type("ania");
+  await from.press("Tab");
+  await expect(from).toHaveAttribute("aria-invalid", "true");
+  await expect.poll(saved).toEqual(["Asia/Tokyo", "Europe/Paris"]);
+  await page.getByRole("button", { name: "Swap timezones" }).click();
+  await expect(from).toHaveValue("Paris");
+  await expect.poll(saved).toEqual(["Europe/Paris", "Asia/Tokyo"]);
+});
+
 test("a chosen timezone can be pressed and replaced again", async ({
   page,
   isMobile,
