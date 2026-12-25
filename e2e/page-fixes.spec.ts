@@ -67,9 +67,7 @@ test("a name left unfinished says so, and never shows or saves another timezone"
     await expect(target).toHaveAttribute("aria-invalid", "true");
     await expect(time).toHaveCount(0);
     // The Tab key lands on something that stays.
-    expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe(
-      "BODY",
-    );
+    await expect(page.locator(":focus"), `after ${key}`).toHaveCount(1);
   }
   await page.reload();
   await expect(target).toHaveValue("Tokyo");

@@ -174,6 +174,10 @@ function ZoneInput({
         entering.current =
           document.activeElement !== currentTarget || (!list?.isOpen && !typed);
       }}
+      onMouseUp={(event) => {
+        // Safari would now place the caret in the text that focusing selected.
+        if (entering.current) event.preventDefault();
+      }}
       onTouchEnd={(event) => {
         // React Aria can take a touch for a screen reader's repeated one, as in
         // a page's first half second. It then focuses, and there is no click.
@@ -310,7 +314,14 @@ export function ZoneChoice({
             // As the Tab key does. The list's button and a tap on the middle
             // of the field move focus here without a press of their own. Focus
             // is also announced again while someone types.
-            if (!editing) currentTarget.select();
+            if (!editing) {
+              currentTarget.select();
+              // Safari moves the caret after a focus that the page asked for.
+              queueMicrotask(() => {
+                if (document.activeElement === currentTarget)
+                  currentTarget.select();
+              });
+            }
             // Focusing must not replace the displayed city with its IANA ID:
             // that changes the text/caret while the user starts an edit.
             setDraft(displayValue);
