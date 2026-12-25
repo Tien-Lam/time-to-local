@@ -24538,5 +24538,47 @@
     "now": "2026-04-08T12:00:00Z",
     "sourceZone": "America/New_York",
     "instants": ["2026-05-05T19:00:00Z"]
+  },
+  {
+    "name": "review 3: 10pm-1am ET Friday night",
+    "text": "10pm-1am ET Friday night",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-11T02:00:00Z", "2026-04-11T05:00:00Z"]
+  },
+  {
+    "name": "review 3: Party 9pm-2am Saturday night ET",
+    "text": "Party 9pm-2am Saturday night ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-12T01:00:00Z", "2026-04-12T06:00:00Z"]
+  },
+  {
+    "name": "review 3: 8pm to midnight Friday night EST",
+    "text": "8pm to midnight Friday night EST",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-11T01:00:00Z", "2026-04-11T05:00:00Z"]
+  },
+  {
+    "name": "review 3: midnight to 2am Friday night EST",
+    "text": "midnight to 2am Friday night EST",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-11T05:00:00Z", "2026-04-11T07:00:00Z"]
+  },
+  {
+    "name": "review 3: noon to noon Saturday ET",
+    "text": "noon to noon Saturday ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-11T16:00:00Z", "2026-04-12T16:00:00Z"]
+  },
+  {
+    "name": "review 3: midnight to midnight Friday ET",
+    "text": "midnight to midnight Friday ET",
+    "now": "2026-04-08T12:00:00Z",
+    "sourceZone": "America/New_York",
+    "instants": ["2026-04-10T04:00:00Z", "2026-04-11T04:00:00Z"]
   }
 ]

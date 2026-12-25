@@ -58,6 +58,13 @@ export const DATES: Rule[] = [
     /(?<keep>(?:^|[\n,;–—-][ \t]?|\bvs?[ .]{1,3})St)\.(?=[ \t]\p{Lu})/gu,
     () => " ",
   ],
+  // "10pm-1am ET Friday night": the night is that of the start.
+  [
+    rule(
+      `(?<![\\d:.,/-])\\b(?<range>(?:noon|midnight|\\d{1,2}(?::[0-5]\\d)?(?:[ \\t]?[ap]\\.?m\\b\\.?)?)(?:${gap}${zone})?[ \\t]?(?:[-–—]|to\\b|until\\b|till?\\b)[ \\t]?(?:midnight|\\d{1,2}(?::[0-5]\\d)?[ \\t]?[ap]\\.?m\\b\\.?)(?:${gap}${zone})?)[ \\t](?:on[ \\t])?(?<night>(?:tomorrow|${weekday})[ \\t]night)\\b`,
+    ),
+    ({ groups }) => `${groups!.night} at ${groups!.range}`,
+  ],
   // "Midnight tomorrow night", "1am ET Friday night": the night comes first, so
   // that the clock is read as one within it.
   [

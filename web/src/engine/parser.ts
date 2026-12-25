@@ -777,7 +777,14 @@ function extend(parser: Chrono, preference: "mdy" | "dmy"): Chrono {
         date = date.add({
           days: (weekday! - (date.dayOfWeek % 7) + 7) % 7,
         });
-      else if (clock(result.end) < clock(result.start))
+      else if (
+        clock(result.end) < clock(result.start) ||
+        // "Noon to noon Saturday" is a whole day.
+        (endNamesDay &&
+          clock(result.end) === clock(result.start) &&
+          result.end.get("timezoneOffset") ===
+            result.start.get("timezoneOffset"))
+      )
         date = date.add({ days: 1 });
       implyDate(result.end, date);
       endReference = { ...startReference };
