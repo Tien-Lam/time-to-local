@@ -102,7 +102,10 @@ export function zoneAfter(text: string, zone: string): number {
   let phrase = words[2].trimEnd();
   while (phrase) {
     const bare = phrase.replace(/\.$/, "");
-    if (phraseZone(bare)?.zones.some((own) => own === zone)) {
+    // Its zone is known already, so "4pm tokyo" needs no capital.
+    if (
+      (phraseZone(bare)?.zones ?? cityZones(bare)).some((own) => own === zone)
+    ) {
       const end = start + bare.length;
       if (!words[1]) return end;
       return text[end] === ")" ? end + 1 : 0;

@@ -31,6 +31,12 @@ for (const [message, expected] of [
     "3pm Tokyo, again 3pm Tokyo time!",
     "17:00 Thursday 24 Dec (Sydney time), again 17:00 (Sydney time)!",
   ],
+  // A place typed in lower case, as on a phone, is read and replaced too.
+  [
+    "Raid at 4pm tokyo, bring food",
+    "Raid at 18:00 Thursday 24 Dec (Sydney time), bring food",
+  ],
+  ["Raid 4pm tokyo tomorrow, ok", "Raid 18:00 Friday 25 Dec (Sydney time), ok"],
   ["Friday 9am (Tokyo) ok", "11:00 Friday 25 Dec (Sydney time) ok"],
   // A place that is not the time's own stays.
   [
