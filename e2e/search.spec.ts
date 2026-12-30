@@ -17,7 +17,7 @@ test("initial HTML is readable without JavaScript", async ({
     await expect(page.locator(".javascript-notice")).toHaveText(
       "Enable JavaScript to use the converter.",
     );
-    await expect(page.locator(".converter-intro")).toBeVisible();
+    await expect(page.locator("#input-title")).toBeVisible();
     // The guide unfolds natively, without the converter's script.
     await page.locator("details.help > summary").click();
     await expect(page.locator(".converter-guide")).toBeVisible();

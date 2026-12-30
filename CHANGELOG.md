@@ -23,6 +23,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- Each converted time starts with the time and place that were read, such as "4:00 pm Tokyo", in large text, and says when the message gave no timezone. On a phone the answer moved up, above the keyboard.
+- Places and US timezone letters typed in lower case are read: "tokyo 4pm", "4pm japan", "4pm tokyo tomorrow" and "4pm et".
+
 - A new look, Skyline, replaces Original: each converted time stands in the sky of its hour, across the page. Light is the default for new visitors, saved choices are kept, and Aqua remains. The Message and Pick a time tabs moved into the header.
 - In Pick a time, the date, time and timezones come first, above both skies.
 - Dates and times are set by typing or with a calendar. A mouse also gets arrows on each part, and a phone keeps its scrolling wheels.

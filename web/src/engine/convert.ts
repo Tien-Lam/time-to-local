@@ -35,6 +35,7 @@ import {
 import type { ZoneChoice } from "./zones";
 import { civilInstants } from "./time";
 import { withoutStrayClose } from "./quote";
+import { writtenPlace } from "./wording-places";
 import { reword, endsWithZone, zoneAfter } from "./wording";
 import { LAST_MINUTE } from "./wording-pairs";
 import { noteFor } from "./wording-notes";
@@ -734,13 +735,19 @@ export function convert(
         length: text.length + place + word,
       };
     });
+  /** "4pm boston" is in Boston, though its timezone is called New York. */
+  const placed = (mentions: Mention[], { sourceZone }: TimeResult) => {
+    const [{ index, length }] = mentions;
+    const name = writtenPlace(message.slice(index, index + length), sourceZone);
+    return name ? { place: { name, zone: sourceZone } } : {};
+  };
   if (wording.text === message)
     return {
       ...conversion,
-      results: conversion.results.map((result) => ({
-        ...result,
-        mentions: mentioned(result),
-      })),
+      results: conversion.results.map((result) => {
+        const mentions = mentioned(result);
+        return { ...result, mentions, ...placed(mentions, result) };
+      }),
     };
   // Quote the message as it was written, not the wording that was parsed.
   return {
@@ -753,11 +760,13 @@ export function convert(
       const lastMinute = wording.text
         .slice(result.sourceIndex, result.sourceIndex + result.original.length)
         .includes(LAST_MINUTE);
+      const mentions = mentioned(result);
       return {
         ...result,
+        ...placed(mentions, result),
         sourceIndex: written.index,
         original: written.text,
-        mentions: mentioned(result),
+        mentions,
         assumptions:
           lastMinute && !written.text.includes(":59")
             ? [...result.assumptions, "Time assumed: 23:59, the end of the day"]

@@ -38,7 +38,7 @@ test("the first interface paints before JavaScript and survives hydration", asyn
     await page.goto("/", { waitUntil: "commit" });
     const main = page.locator("main");
     await expect(main).toHaveAttribute("data-app-ready", "false");
-    await expect(page.locator(".converter-intro")).toBeVisible();
+    await expect(page.locator("#input-title")).toBeVisible();
     await expect(page.locator("details.help > summary")).toBeVisible();
     await expect(page.locator(".workspace")).toHaveAttribute("inert", "");
     await expect(page.locator(".appearance")).toHaveAttribute("inert", "");

@@ -172,6 +172,24 @@
   gap: 4px;
   container-type: normal;
 }
+/* What was read, and where, stands out as much as where it converts to. */
+.sky-city,
+.sky-source p {
+  margin: 0;
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.sky-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-bottom: 2px;
+}
+.sky-source p {
+  font-size: 1.375rem;
+}
 .sky .result-date {
   font-size: 1.0625rem;
   font-weight: 600;
@@ -202,7 +220,7 @@
 .sky .clock-suffix {
   font-size: max(1rem, 0.36em);
 }
-.sky :is(.day-shift, .reading-label, .range-label) {
+.sky :is(.day-shift, .reading-label, .range-label, .zone-missing) {
   margin: 0;
   padding: 3px 11px;
   border: 0;

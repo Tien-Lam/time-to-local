@@ -26,6 +26,7 @@ import type { ResultGroup } from "../engine/presentation";
 import type { Edit, Edits } from "../engine/edits";
 import { sourceCivil } from "../engine/edits";
 import type { ConversionOptions, TimeResult } from "../engine/types";
+import { zoneName } from "../engine/zones";
 
 /** Where the message's time applies: its zone, places and UTC offset. */
 function Source({
@@ -60,6 +61,34 @@ function Source({
           </>
         )}
       </p>
+    </div>
+  );
+}
+
+/** The time as it was read, where it was read: "4:00 pm Tokyo". */
+function ReadAs({
+  result,
+  options,
+}: {
+  result: TimeResult;
+  options: ConversionOptions;
+}) {
+  // A date has no clock to move, and "in 2 hours" is the same everywhere.
+  if (!result.instant || result.exact) return null;
+  const place =
+    result.place?.zone === result.sourceZone
+      ? result.place.name
+      : result.sourceLabel.split(" · ")[0];
+  return (
+    <div className="sky-source">
+      <p>
+        <span className="sr-only">From </span>
+        {describeReading(sourceCivil(result), options).time}{" "}
+        <span className="sky-place">{place}</span>
+      </p>
+      {assumesZone(result) && (
+        <span className="zone-missing">No timezone given</span>
+      )}
     </div>
   );
 }
@@ -269,6 +298,14 @@ export function ResultCard({
                             className="result-output"
                             data-precision={/\d:\d{2}:\d{2}/.test(d.time)}
                           >
+                            <ReadAs result={result} options={options} />
+                            {d.time && <HeroTime time={d.time} />}
+                            {result.instant && (
+                              <p className="sky-city">
+                                <span className="sr-only">in </span>
+                                {zoneName(options.targetZone)}
+                              </p>
+                            )}
                             <div className="result-when">
                               <p
                                 className={`result-date${result.dateOnly ? " hero-date" : ""}`}
@@ -285,7 +322,6 @@ export function ResultCard({
                                 <span className="target-offset">{d.zone}</span>
                               )}
                             </div>
-                            {d.time && <HeroTime time={d.time} />}
                             {range && <p className="range-label">{range}</p>}
                             {!settled && (
                               <p className="reading-label">

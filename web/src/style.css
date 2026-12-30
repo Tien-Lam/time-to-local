@@ -1189,11 +1189,26 @@ footer p {
   .skies {
     gap: 12px 0;
   }
+  /* The answer must show above the keyboard, so nothing before it takes more
+     room than it needs, and the message grows with what is in it. */
+  .converter-intro {
+    display: none;
+  }
+  .workspace:not([data-rewriting], .simple-converter) {
+    row-gap: 12px;
+  }
   #message {
-    min-height: 108px;
-    height: 108px;
+    min-height: 74px;
+    height: 74px;
+    max-height: 40svh;
     padding: 10px 14px;
     font-size: 1.125rem;
+  }
+  @supports (field-sizing: content) {
+    #message {
+      field-sizing: content;
+      height: auto;
+    }
   }
   .update-banner {
     align-items: flex-start;

@@ -31,6 +31,8 @@ export interface TimeResult {
   exact?: boolean;
   sourceZone: string;
   sourceLabel: string;
+  /** The place as the message names it, and the timezone that it gave. */
+  place?: { name: string; zone: string };
   interpretation?: string;
   assumptions: string[];
   occurrences: number;
