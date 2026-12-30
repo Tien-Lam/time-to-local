@@ -744,37 +744,61 @@ export function convert(
   if (wording.text === message)
     return {
       ...conversion,
-      results: conversion.results.map((result) => {
-        const mentions = mentioned(result);
-        return { ...result, mentions, ...placed(mentions, result) };
-      }),
+      results: samePlace(
+        conversion.results.map((result) => {
+          const mentions = mentioned(result);
+          return { ...result, mentions, ...placed(mentions, result) };
+        }),
+      ),
     };
   // Quote the message as it was written, not the wording that was parsed.
   return {
     ...conversion,
-    results: conversion.results.map((result) => {
-      const written = wording.written(
-        result.sourceIndex,
-        result.sourceIndex + result.original.length,
-      );
-      const lastMinute = wording.text
-        .slice(result.sourceIndex, result.sourceIndex + result.original.length)
-        .includes(LAST_MINUTE);
-      const mentions = mentioned(result);
-      return {
-        ...result,
-        ...placed(mentions, result),
-        sourceIndex: written.index,
-        original: written.text,
-        mentions,
-        assumptions:
-          lastMinute && !written.text.includes(":59")
-            ? [...result.assumptions, "Time assumed: 23:59, the end of the day"]
-            : result.assumptions,
-      };
-    }),
+    results: samePlace(
+      conversion.results.map((result) => {
+        const written = wording.written(
+          result.sourceIndex,
+          result.sourceIndex + result.original.length,
+        );
+        const lastMinute = wording.text
+          .slice(
+            result.sourceIndex,
+            result.sourceIndex + result.original.length,
+          )
+          .includes(LAST_MINUTE);
+        const mentions = mentioned(result);
+        return {
+          ...result,
+          ...placed(mentions, result),
+          sourceIndex: written.index,
+          original: written.text,
+          mentions,
+          assumptions:
+            lastMinute && !written.text.includes(":59")
+              ? [
+                  ...result.assumptions,
+                  "Time assumed: 23:59, the end of the day",
+                ]
+              : result.assumptions,
+        };
+      }),
+    ),
   };
 }
+
+/** "4pm Boston to 6pm" names the place of both ends once. */
+const samePlace = (results: TimeResult[]) =>
+  results.map((result) => {
+    const place =
+      result.place ??
+      results.find(
+        (other) =>
+          result.rangeId &&
+          other.rangeId === result.rangeId &&
+          other.place?.zone === result.sourceZone,
+      )?.place;
+    return place ? { ...result, place } : result;
+  });
 
 /** Words after a bracket or "AoE", which end a time unless they are a date. */
 const AFTER_ZONE = /(?<=\)|\bAoE|\bon[ \t-](?:the[ \t])?earth)[^)\d]*$/i;

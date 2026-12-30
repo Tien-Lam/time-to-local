@@ -81,6 +81,8 @@ test("names the place as the message does", () => {
     ["nyc 4pm", "NYC"],
     ["4pm san francisco", "San Francisco"],
     ["japan 4pm", "Japan"],
+    ["4pm rio de janeiro", "Rio de Janeiro"],
+    ["4pm st. louis", "St. Louis"],
     ["4pm EST", undefined],
     ["4pm", undefined],
   ] as const)
@@ -88,4 +90,9 @@ test("names the place as the message does", () => {
       text,
       name,
     ]);
+});
+
+test("both ends of a range share the place that it names once", () => {
+  const { results } = convert("4pm Boston to 6pm", options);
+  expect(results.map(({ place }) => place?.name)).toEqual(["Boston", "Boston"]);
 });

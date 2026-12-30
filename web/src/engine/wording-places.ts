@@ -37,7 +37,10 @@ function typedPlace(written: string): string | undefined {
   const country = COUNTRIES[name.toLowerCase()];
   if (country && !EVERYDAY_NAMES.test(name)) return country;
   return cityZones(name).length === 1
-    ? name.replace(/(?<![\p{L}'’])\p{L}/gu, (letter) => letter.toUpperCase())
+    ? // The dot of "st. louis" would end the name.
+      name
+        .replace(/^st\./i, "St")
+        .replace(/(?<![\p{L}'’])\p{L}/gu, (letter) => letter.toUpperCase())
     : undefined;
 }
 
@@ -171,6 +174,14 @@ export const PLACE_NAMES: Rule[] = [
   ],
 ];
 
+const capitals = (name: string) =>
+  /^(?:dc|hcmc|hk|la|nyc|sf|uae|uk|usa?)$/.test(name)
+    ? name.toUpperCase()
+    : name.replace(
+        /(?<![\p{L}'’])(?!(?:am|au|da|de|del|es|of|the)(?!\p{L}))\p{L}/gu,
+        (letter) => letter.toUpperCase(),
+      );
+
 /** The name of a place as the message has it, where a result's label is the
  * city that its timezone is called after: "boston" for New York. */
 export function writtenPlace(quote: string, zone: string): string | undefined {
@@ -181,12 +192,7 @@ export function writtenPlace(quote: string, zone: string): string | undefined {
       if (!quote.includes(name)) continue;
       const country = COUNTRIES[name.toLowerCase()];
       if (country !== zone && !cityZones(name, true).includes(zone)) continue;
-      if (name !== name.toLowerCase()) return name;
-      return name.length < 4
-        ? name.toUpperCase()
-        : name.replace(/(?<![\p{L}'’])\p{L}/gu, (letter) =>
-            letter.toUpperCase(),
-          );
+      return name === name.toLowerCase() ? capitals(name) : name;
     }
   return undefined;
 }
